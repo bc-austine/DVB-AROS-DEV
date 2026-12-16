@@ -49,8 +49,9 @@ Copy `.env.example` to `.env` only if local configuration is needed. Do not comm
 
 ## Documentation
 - [System architecture](documentation/architecture/SYSTEM_ARCHITECTURE.md)
+- [AFNB notification bridge specification](documentation/architecture/AFNB_NOTIFICATION_BRIDGE.md)
 - [Phase 1 implementation brief](documentation/implementation/PHASE_1_OPENCODE_BRIEF.md)
 - [Decision records](documentation/decisions/)
 
 ## Current limitations
-Provider APIs, quota telemetry, Kaggle/Colab execution adapters, the workforce orchestrator and dashboard are future phases. Their availability and free-tier terms must be revalidated before implementation.
+Provider APIs, quota telemetry, Kaggle/Colab execution adapters, the workforce orchestrator, AFNB push delivery and dashboard are future increments. AFNB's initial ntfy/Android design is specified but not implemented. Availability and free-tier terms must be revalidated before implementation.
