@@ -50,6 +50,8 @@ Copy `.env.example` to `.env` only if local configuration is needed. Do not comm
 ## Documentation
 - [System architecture](documentation/architecture/SYSTEM_ARCHITECTURE.md)
 - [AFNB notification bridge specification](documentation/architecture/AFNB_NOTIFICATION_BRIDGE.md)
+- [CI/CD architecture and implementation specification](documentation/architecture/CI_CD_ARCHITECTURE.md)
+- [ADR-0003: GitHub Actions CI/CD decision](documentation/decisions/ADR-0003-github-actions-ci-cd.md)
 - [Phase 1 implementation brief](documentation/implementation/PHASE_1_OPENCODE_BRIEF.md)
 - [Decision records](documentation/decisions/)
 
