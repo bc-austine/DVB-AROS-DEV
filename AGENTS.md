@@ -1,21 +1,28 @@
-# DVB-AROS — OpenCode Development Instructions
+# DVB-AROS — Coding Agent Instructions
 
 ## Authority and roles
 - The Project Director is the human owner and final authority for strategy, priorities, budget, external submissions and material baseline changes.
 - Best-Chinoziem Austine Chukwuemeka acts as Technical Lead and Solution Architect: he prepares specifications and reviews implementation evidence.
-- OpenCode is the implementation environment. It may inspect, code, test and report, but it does not acquire approval authority.
+- Coding agents (currently OpenCode may be used; Aider or other authorised tools may also be selected) implement bounded tasks but do not acquire approval authority.
 - GitHub is the engineering source of truth.
+
+## Foundational architecture
+DVB-AROS has two separate planes:
+1. **Development Plane:** environments, coding agents, build tools and CI used to build, test, maintain and release DVB-AROS.
+2. **Operations Plane:** the deployed DVB-AROS application and the workloads, specialist agents, providers and compute environments it coordinates.
+
+Never conflate a development workspace (for example, Codespaces or a local coding workspace) with an operational execution environment (for example, Kaggle or Colab). Development and operational dependencies, credentials, configurations, permissions and lifecycles must be managed separately. Normal Operations Plane operation must not depend on a Development Plane workspace remaining online.
 
 ## Non-negotiable constraints
 1. Zero-budget operation. Do not add paid services, paid APIs, paid hosting, paid model routes or automatic upgrades.
 2. Never expose, commit, print or log secrets, tokens, passwords or private keys.
-3. Read configuration from environment variables. Commit only `.env.example`, never `.env`.
+3. Read configuration from environment variables. Commit only .env.example, never .env.
 4. Do not bypass provider, Kaggle, Colab, GitHub or other platform quotas, account limits or terms.
 5. Do not automate consumer web interfaces or account rotation to evade limits.
 6. Do not submit to Kaggle, deploy, publish releases, merge protected branches or make external changes without explicit Project Director approval.
 7. Do not claim tests, benchmarks, provider access or integrations succeeded unless they were actually executed and evidence is supplied.
-8. Keep provider integrations behind interfaces. No provider-specific model is a permanent dependency.
-9. Specialist identities and task histories must remain independent of the LLM used to execute a task.
+8. Keep provider and coding-agent integrations behind replaceable interfaces. No provider-specific model or coding tool is a permanent dependency.
+9. Specialist identities and task histories must remain independent of the LLM or coding tool used to execute a task.
 10. Prefer a small, understandable implementation over premature frameworks or distributed infrastructure.
 
 ## Engineering rules
@@ -29,16 +36,16 @@
 - Make approval-required actions fail closed when approval is absent.
 - Use UTC timestamps internally and ISO 8601 strings at interfaces.
 - Keep configuration explicit and validate it at startup.
-- Document important architectural decisions in `documentation/decisions/`.
+- Document important architectural decisions in documentation/decisions/.
 - Avoid unnecessary dependencies. Explain each new dependency in the implementation report.
 - Do not silently change public interfaces or persisted schema semantics.
 
 ## Git workflow
-- Work on a feature branch; do not push directly to protected `main`.
+- Work on a feature branch; do not push directly to protected main.
 - Keep changes focused and reviewable.
 - Do not merge pull requests unless explicitly authorised.
 - Report changed files, commands run, test results, limitations and remaining risks.
 
 ## Phase 1 scope boundary
-Implement the project foundation only: package skeleton, configuration, domain schemas, local SQLite persistence, audit events, approval gate primitives, tests, documentation and lightweight CI.
-Do not implement autonomous multi-agent execution, live model-provider calls, quota scraping, browser automation, Kaggle/Colab automation, dashboard deployment or competition submission workflows in Phase 1.
+Implement the Operations Plane's local foundation only: package skeleton, configuration, domain schemas, local SQLite persistence, audit events, approval gate primitives, tests, documentation and lightweight CI.
+Do not implement autonomous multi-agent execution, live model-provider calls, quota scraping, browser automation, Kaggle/Colab automation, Development Plane workspace provisioning, live coding-agent control, dashboard deployment or competition submission workflows in Phase 1.
