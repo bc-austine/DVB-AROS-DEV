@@ -2,20 +2,28 @@
 
 ## Assignment
 
-Act as the software implementation agent for DVB-AROS. Implement only the Phase 1 foundation described below. The Project Director retains approval authority; the Technical Lead will review your diff and evidence.
+Act as a replaceable coding agent implementing the Phase 1 foundation for DVB-AROS. OpenCode is the current implementation tool, not a permanent architectural dependency. The Project Director retains approval authority; the Technical Lead will review your diff and evidence.
+
+## Architectural boundary
+
+DVB-AROS has two separate planes:
+- **Development Plane:** tools and environments used to build, test and release DVB-AROS (for example OpenCode/Aider and Codespaces).
+- **Operations Plane:** the deployed DVB-AROS application and the research, AI and compute workloads it coordinates.
+
+This Phase 1 assignment builds a local software foundation for future Operations Plane capabilities. Do not build a Codespaces-dependent runtime or confuse the development workstation with operational compute. Read ADR-0002 and the system architecture before coding.
 
 ## First actions
 
 1. Inspect the repository and report its current state.
-2. Read `AGENTS.md`, `README.md` and `documentation/architecture/SYSTEM_ARCHITECTURE.md`.
+2. Read AGENTS.md, README.md, the system architecture, ADR-0001 and ADR-0002.
 3. If the repository is not empty, do not overwrite existing work. Report conflicts and propose a safe plan.
-4. Work on a feature branch. Do not push to `main`.
+4. Work on a feature branch. Do not push directly to main.
 
 ## Required deliverables
 
 Create a maintainable Python package with a structure similar to:
 
-```text
+~~~text
 src/dvbaros/
   __init__.py
   config.py
@@ -47,32 +55,37 @@ pyproject.toml
 .gitignore
 README.md
 AGENTS.md
-```
+~~~
 
 You may improve this layout if there is a clear reason. Explain deviations.
 
 ### A. Project and configuration
-- Python 3.11+ package using `pyproject.toml`.
+- Python 3.11+ package using pyproject.toml.
 - Runtime dependencies kept minimal: Pydantic v2 and a suitable settings package only if justified.
 - pytest as a development dependency.
 - Typed settings with safe defaults and validation.
-- SQLite database path configurable by environment variable.
-- `.env.example` must contain placeholders only.
-- `.env`, database files, caches, virtual environments and secrets must be ignored by Git.
+- Local database path configurable by environment variable.
+- .env.example must contain placeholders only.
+- .env, database files, caches, virtual environments and secrets must be ignored by Git.
 
 ### B. Domain models
-Implement Pydantic models and enums for:
+
+Implement Pydantic models and enums for the initial Operations Plane foundation:
 - Specialist agent
 - Model provider/model assignment
-- Task and dependency
+- Task and task dependency
 - Approval request and decision
 - Provider/quota health event
 - Handover package
 - Experiment specification and result
+- Operational execution environment and capability profile (foundational metadata only)
+- Workload dependency specification and resolved environment snapshot (foundational metadata only)
 - Compute job/checkpoint
 - Audit event
 
 Include stable IDs, UTC timestamps, explicit status enums and validation. Avoid embedding credentials in model configuration. Keep schemas serialisable to JSON.
+
+Do not implement Development Plane workspace orchestration or live coding-agent integrations in Phase 1.
 
 ### C. Local persistence
 - SQLite initialisation and schema creation.
@@ -101,13 +114,14 @@ Use pytest and deterministic fixtures. Test:
 - Approval required / denied / approved paths
 - Audit event persistence
 - Configuration defaults and invalid configuration
+- Basic environment/dependency specification validation (no platform provisioning)
 
 Mock external interfaces. No API keys or internet access should be needed to run tests.
 
 ### F. CI and documentation
 - GitHub Actions workflow installs the package and runs pytest on supported Python.
 - Update README with setup, test and configuration instructions.
-- Add at least one concise Architecture Decision Record explaining local-first SQLite and provider-independent interfaces.
+- Add/update concise Architecture Decision Records.
 - Add a Phase 1 implementation report template or report.
 
 ## Explicit exclusions
@@ -119,6 +133,8 @@ Do not implement:
 - LangGraph or other orchestration framework
 - Kaggle/Colab browser automation or account switching
 - GPU scheduling or claims of available free compute
+- Development workspace provisioning or remote coding-agent control
+- Operational environment provisioning or automatic migration
 - Dashboard or deployment
 - Competition submissions
 - Automated merges, releases or external publication
@@ -127,12 +143,12 @@ Do not implement:
 
 Phase 1 is complete only when:
 1. Package installs cleanly in a fresh Python 3.11+ virtual environment.
-2. `pytest` passes and the exact command/output summary is reported.
+2. pytest passes and the exact command/output summary is reported.
 3. SQLite works locally without network access.
 4. Approval gate defaults to deny and is covered by tests.
 5. Secrets are absent from tracked files and logs.
 6. CI workflow is syntactically valid and runs tests.
-7. Documentation matches actual implementation.
+7. Documentation matches actual implementation and the two-plane boundary.
 8. No excluded feature has been silently introduced.
 
 ## Required completion report
