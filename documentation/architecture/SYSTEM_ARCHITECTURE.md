@@ -111,15 +111,27 @@ Every experiment must record its ID/objective, code commit, dataset/version and 
 - Push notifications contain only minimal, non-sensitive metadata and links to access-controlled GitHub records.
 - Notification topics and access tokens are secrets and must never be committed.
 
-## 14. Roadmap
-1. Foundation: schemas, config, local persistence, audit and CI.
-2. Task lifecycle and approval workflow.
+## 14. CI/CD and event-driven engineering
+
+GitHub Actions is the repository CI engine. Pull requests and feature-branch pushes trigger validation; main-branch pushes trigger post-merge validation; manual dispatch supports explicitly requested builds. Scheduled maintenance is optional and must not silently upgrade dependencies.
+
+CI validates code and reports evidence. AROS reconciles workflow outcomes against task IDs, commit SHAs and acceptance criteria. Required checks must pass before a task is eligible for review. CI success never grants human approval.
+
+Initial CD is continuous delivery of reviewable build artefacts. Automatic merges, public releases and production deployment remain disabled unless separately authorised.
+
+The detailed trigger catalogue, quality gates, security rules, event integration and acceptance criteria are in [CI/CD Architecture](CI_CD_ARCHITECTURE.md).
+
+## 15. Roadmap
+
+1. Foundation: schemas, configuration, local persistence, audit, tests and GitHub Actions CI.
+2. Task lifecycle and approval workflow, including CI-backed validation states.
 3. Specialist registry and queues.
 4. Model gateway and provider health.
 5. Context archive, checkpoint and handover.
-6. Agent Feedback and Notification Bridge: durable outbox, ntfy Android push MVP, delivery retries and review prompts.
-7. Experiment and compute management.
-8. Dashboard and GitHub reporting.
-9. Controlled end-to-end pilot for a cross-domain research pilot research.
+6. Engineering event reconciliation, GitHub workflow status and branch/PR traceability.
+7. Agent Feedback and Notification Bridge: durable outbox, ntfy Android push MVP, delivery retries and review prompts.
+8. Experiment and compute management.
+9. Dashboard and GitHub reporting.
+10. Controlled end-to-end pilot for a cross-domain research pilot research.
 
 Each phase requires acceptance evidence and Project Director approval before expanding scope.
