@@ -1,7 +1,8 @@
 # ADR-0002: Separate Development and Operations Planes
 
-- **Status:** Proposed — Project Director approval required
-- **Date:** 2026-12-16
+- **Status:** Accepted — Project Director approved
+- **Approval date:** 2026-12-16
+- **Date proposed:** 2026-12-16
 - **Supersedes:** No prior decision; clarifies the scope of ADR-0001
 
 ## Context
