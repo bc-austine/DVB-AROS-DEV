@@ -138,15 +138,27 @@ Never combine results from different code versions as if they were one run. Neve
 - No secret values in logs, test fixtures or handover exports.
 - Minimise personal and sensitive data in prompts and archives.
 
-## 14. Roadmap
+## 14. CI/CD and event-driven engineering
 
-1. Foundation: schemas, config, local persistence, audit and CI.
-2. Task lifecycle and approval workflow.
+GitHub Actions is the repository CI engine. Pull requests and feature-branch pushes trigger validation; main-branch pushes trigger post-merge validation; manual dispatch supports explicitly requested builds. Scheduled maintenance is optional and must not silently upgrade dependencies.
+
+CI validates code and reports evidence. AROS reconciles workflow outcomes against task IDs, commit SHAs and acceptance criteria. Required checks must pass before a task is eligible for review. CI success never grants human approval.
+
+Initial CD is continuous delivery of reviewable build artefacts. Automatic merges, public releases and production deployment remain disabled unless separately authorised.
+
+The detailed design, trigger catalogue, quality gates, security rules, event integration and acceptance criteria are in [CI/CD Architecture](CI_CD_ARCHITECTURE.md).
+
+## 15. Roadmap
+
+1. Foundation: schemas, configuration, local persistence, audit, tests and GitHub Actions CI.
+2. Task lifecycle and approval workflow, including CI-backed validation states.
 3. Specialist registry and queues.
 4. Model gateway and provider health.
-5. Context archive and handover.
-6. Experiment and compute management.
-7. Dashboard and GitHub reporting.
-8. Controlled end-to-end pilot for a cross-domain research pilot research.
+5. Context archive and handover, including CRCE.
+6. Engineering event reconciliation, GitHub workflow status and branch/PR traceability.
+7. AFNB notifications after durable reports and checkpoints.
+8. Experiment and compute management.
+9. Dashboard and GitHub reporting.
+10. Controlled end-to-end pilot for a cross-domain research pilot research.
 
 Each phase requires acceptance evidence and Project Director approval before expanding scope.
