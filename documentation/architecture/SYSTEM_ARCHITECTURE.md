@@ -15,7 +15,7 @@ A foundational distinction governs this architecture: **building DVB-AROS and ru
 | Role | Responsibility |
 |---|---|
 | Project Director | Strategy, priorities, budget, baseline approval, releases and external submissions |
-| Technical Lead | Architecture, specifications, technical review, QA and release recommendations |
+| Best-Chinoziem Austine Chukwuemeka (Technical Lead) | Architecture, specifications, technical review, QA and release recommendations |
 | Coding agents | Bounded implementation, test execution and implementation reporting |
 | GitHub | Versioned source, issues/PRs, decisions, evidence and releases |
 
@@ -177,7 +177,7 @@ Approval is mandatory for:
 - GitHub merges where protection or policy requires human review.
 - Changes to approved operational provider, compute or security policies.
 
-Phase 1 implements approval primitives only; it must not perform these external actions. A push notification, notification tap or the Technical Lead review prompt must never be treated as approval.
+Phase 1 implements approval primitives only; it must not perform these external actions. A push notification, notification tap or Technical Lead review prompt must never be treated as approval.
 
 ## 12. Reliability and continuity
 
