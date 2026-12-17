@@ -46,6 +46,24 @@ Never conflate a development workspace (for example, Codespaces or a local codin
 - Do not merge pull requests unless explicitly authorised.
 - Report changed files, commands run, test results, limitations and remaining risks.
 
+## PR completion reports (mandatory)
+For every pull request, implementation agents must produce a standardised, evidence-based completion report committed in the repository.
+
+- **Location/name:** `documentation/implementation/pr-reports/PR-<number>-completion-report.md` (one report per PR, named by PR number).
+- **Template:** follow the required structure used by repository PR reports (Executive Summary through Approval Required). Do not omit required sections.
+- **Evidence integrity:** distinguish verified results, agent-reported results not independently verified, tests not run, failed checks, and deferred work. Never invent test results, CI status, links, approvals, or evidence.
+- **Security:** never include secrets, tokens, passwords, private keys, or sensitive personal data.
+- **Process requirements:**
+  1. Create the correctly named report for the PR.
+  2. Update it as implementation progresses.
+  3. Record actual test commands and results.
+  4. Include failures and unresolved issues honestly.
+  5. Commit the report with the implementation.
+  6. Verify that the report is included in the PR.
+  7. Never declare completion merely because code changes have been committed.
+- **Reviewability:** the report must be understandable independently of the local machine or agent session and must preserve enough context for another authorised reviewer/LLM to continue the work.
+- **GitHub PRs:** the PR description must identify the exact report path and summarise tests/CI, limitations/deviations, and outstanding approvals. Do not merge, release, deploy, or take other approval-required external actions without explicit Project Director approval.
+
 ## Phase 1 scope boundary
 Implement the Operations Plane's local foundation only: package skeleton, configuration, domain schemas, local SQLite persistence, audit events, approval gate primitives, tests, documentation and lightweight CI.
 Do not implement autonomous multi-agent execution, live model-provider calls, quota scraping, browser automation, Kaggle/Colab automation, Development Plane workspace provisioning, live coding-agent control, dashboard deployment or competition submission workflows in Phase 1.
