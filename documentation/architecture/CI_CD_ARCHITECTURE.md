@@ -121,7 +121,7 @@ Rules:
 - Agent claims completion -> VALIDATING, not COMPLETED.
 - Required CI checks pass -> eligible for READY_FOR_REVIEW.
 - Required CI check fails -> REVISION_REQUIRED or BLOCKED, with failure evidence.
-- Technical Lead review -> recommendation, not Project Director approval.
+- Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) review -> recommendation, not Project Director approval.
 - Project Director approval -> APPROVED; completion follows the task's approval policy.
 - A CI pass alone must never transition a task to APPROVED.
 

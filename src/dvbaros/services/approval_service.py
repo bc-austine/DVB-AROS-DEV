@@ -26,6 +26,7 @@ from dvbaros.persistence.repositories import (
     ApprovalDecisionRepository,
     ApprovalRequestRepository,
 )
+from dvbaros.redaction import SafeMessageError
 from dvbaros.services.audit_service import AuditService
 
 T = TypeVar("T")
@@ -59,8 +60,8 @@ class DenyAllProjectDirectorAuthorityVerifier:
         raise ApprovalAuthorityError("Project Director authority is not verified")
 
 
-class ApprovalError(Exception):
-    """Base class for approval-governance failures."""
+class ApprovalError(SafeMessageError):
+    """Base class for approval-governance failures with redacted messages."""
 
 
 class ApprovalStateError(ApprovalError):

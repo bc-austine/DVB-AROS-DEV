@@ -10,7 +10,7 @@ The Project Director wants to remain in a review-and-approval position while cod
 ## Decision
 Introduce the Agent Feedback and Notification Bridge (AFNB) as a provider-independent subsystem. The first mobile channel will use ntfy and the Android ntfy app, subject to a successful end-to-end test and secure configuration.
 
-AFNB will receive verified task/phase and blocker/approval events; persist notification events in a durable outbox; deduplicate by stable event ID; publish minimal, non-sensitive messages; track provider responses and retry transient failures with bounded backoff; include links to private GitHub evidence and a ready-to-copy Technical Lead review prompt; and retain failed/pending events for inspection and later retry.
+AFNB will receive verified task/phase and blocker/approval events; persist notification events in a durable outbox; deduplicate by stable event ID; publish minimal, non-sensitive messages; track provider responses and retry transient failures with bounded backoff; include links to private GitHub evidence and a ready-to-copy Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) review prompt; and retain failed/pending events for inspection and later retry.
 
 Task completion evidence, reports and recovery checkpoints must be durably stored before a notification is attempted. A notification is not acceptance or approval. The Project Director remains the final approval authority.
 

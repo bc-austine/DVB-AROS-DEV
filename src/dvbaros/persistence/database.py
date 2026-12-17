@@ -71,6 +71,10 @@ CREATE INDEX IF NOT EXISTS idx_audit_events_entity ON audit_events(entity_type, 
 CREATE INDEX IF NOT EXISTS idx_audit_events_occurred_at ON audit_events(occurred_at);
 """
 
+SCHEMA_STATEMENTS: tuple[str, ...] = tuple(
+    statement.strip() for statement in SCHEMA_SQL.split(";") if statement.strip()
+)
+
 
 class Database:
     """Own a local SQLite connection and expose explicit transactions."""
@@ -117,26 +121,62 @@ class Database:
         else:
             connection.commit()
 
-    def initialize(self) -> None:
-        connection = self.connect()
-        connection.executescript(SCHEMA_SQL)
+    @staticmethod
+    def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
+        row = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+        ).fetchone()
+        return row is not None
+
+    @staticmethod
+    def _read_schema_version(connection: sqlite3.Connection) -> int | None:
+        """Read and validate an existing version before any DDL is executed."""
+        has_meta_table = Database._table_exists(connection, "schema_meta")
+        user_tables = [
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master "
+                "WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+        ]
+        if not has_meta_table:
+            if user_tables:
+                raise SchemaVersionError(
+                    "database contains unversioned tables; refusing to execute DDL"
+                )
+            return None
+
         row = connection.execute(
             "SELECT value FROM schema_meta WHERE key = 'schema_version'"
         ).fetchone()
         if row is None:
-            connection.execute(
-                "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?)",
-                (str(SCHEMA_VERSION),),
+            raise SchemaVersionError(
+                "schema_meta exists without a schema_version row; refusing to execute DDL"
             )
-            connection.commit()
-            return
         try:
-            current = int(row["value"])
+            current = int(row[0])
         except (TypeError, ValueError) as exc:
-            raise SchemaVersionError("schema_meta schema_version is not an integer") from exc
+            raise SchemaVersionError(
+                "schema_meta schema_version is not an integer; refusing to execute DDL"
+            ) from exc
         if current != SCHEMA_VERSION:
             raise SchemaVersionError(
                 f"unsupported schema version {current}; expected {SCHEMA_VERSION}"
+            )
+        return current
+
+    def initialize(self) -> None:
+        """Initialise an empty database; never run DDL on an unsupported schema."""
+        connection = self.connect()
+        with self.transaction() as active:
+            current = self._read_schema_version(active)
+            if current == SCHEMA_VERSION:
+                return
+            for statement in SCHEMA_STATEMENTS:
+                active.execute(statement)
+            active.execute(
+                "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?)",
+                (str(SCHEMA_VERSION),),
             )
 
     def close(self) -> None:

@@ -2,7 +2,7 @@
 
 - **Status:** Proposed — Project Director review required
 - **Date:** 16 December 2026
-- **Decision owners:** Project Director (approval), Technical Lead (recommendation)
+- **Decision owners:** Project Director (approval); Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) (recommendation)
 
 ## Context
 

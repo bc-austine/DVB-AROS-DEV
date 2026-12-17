@@ -1,6 +1,6 @@
 # ADR-0004: Phase 1 implementation boundary
 
-- **Status:** Proposed — Technical Lead review required; not an approval decision
+- **Status:** Proposed — Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) review required; not an approval decision
 - **Date:** 17 December 2026
 - **Related:** ADR-0001, ADR-0002 (both), ADR-0003, Phase 1 implementation brief
 

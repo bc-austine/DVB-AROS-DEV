@@ -156,6 +156,7 @@ class FoundationModel(BaseModel):
         extra="forbid",
         validate_assignment=True,
         str_strip_whitespace=True,
+        hide_input_in_errors=True,
     )
 
     @field_validator("metadata", "configuration", "metrics", check_fields=False)

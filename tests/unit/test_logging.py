@@ -8,6 +8,7 @@ import pytest
 
 from dvbaros.config import Settings
 from dvbaros.logging_config import JsonFormatter, SecretRedactingFilter, configure_logging
+from dvbaros.redaction import SafeMessageError, redact_exception
 
 
 def test_secret_environment_values_are_redacted(
@@ -15,10 +16,51 @@ def test_secret_environment_values_are_redacted(
 ) -> None:
     monkeypatch.setenv("DVB_AROS_MOCK_TOKEN", "redact-this-value")
     configure_logging(Settings())
-    logging.getLogger("dvbaros.test").info("using redact-this-value")
+    logging.getLogger("dvbaros.test").info("using %s", "redact-this-value")
     captured = capsys.readouterr()
     assert "redact-this-value" not in captured.err
     assert "[REDACTED]" in captured.err
+
+
+def test_exception_traceback_is_redacted(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret = "traceback-only-value"
+    monkeypatch.setenv("DVB_AROS_TRACE_TOKEN", secret)
+    configure_logging(Settings())
+    try:
+        raise RuntimeError(f"failure carrying {secret}")
+    except RuntimeError:
+        logging.getLogger("dvbaros.test").exception("operation failed")
+    captured = capsys.readouterr()
+    assert secret not in captured.err
+    assert "[REDACTED]" in captured.err
+
+
+def test_custom_string_log_fields_are_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
+    secret = "custom-field-value"
+    monkeypatch.setenv("DVB_AROS_CONTEXT_SECRET", secret)
+    record = logging.LogRecord(
+        name="dvbaros.test",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="ordinary message",
+        args=(),
+        exc_info=None,
+    )
+    record.request_context = secret
+    assert SecretRedactingFilter().filter(record) is True
+    assert record.request_context == "[REDACTED]"
+
+
+def test_safe_error_messages_and_exception_summaries_are_redacted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "exception-message-value"
+    monkeypatch.setenv("DVB_AROS_TEST_PASSWORD", secret)
+    assert secret not in str(SafeMessageError(f"failed with {secret}"))
+    assert secret not in redact_exception(RuntimeError(f"failed with {secret}"))
 
 
 def test_json_formatter_emits_structured_fields() -> None:

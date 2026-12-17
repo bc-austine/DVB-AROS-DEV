@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +20,7 @@ from dvbaros.domain.models import (
     AuditEvent,
     Task,
 )
+from dvbaros.persistence import database as database_module
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.errors import (
     DuplicateRecordError,
@@ -141,10 +144,64 @@ def test_approval_and_audit_records_are_persisted(memory_database: Database) -> 
     assert audit.count(event_type=AuditEventType.APPROVAL_DECISION_RECORDED) == 1
 
 
-def test_unsupported_schema_version_fails_closed(memory_database: Database) -> None:
-    memory_database.connect().execute(
+def test_unsupported_schema_version_rejects_before_ddl(
+    memory_database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connection = memory_database.connect()
+    connection.execute(
         "UPDATE schema_meta SET value = '99' WHERE key = 'schema_version'"
     )
-    memory_database.connect().commit()
+    connection.commit()
+    monkeypatch.setattr(
+        database_module,
+        "SCHEMA_STATEMENTS",
+        ("CREATE TABLE ddl_was_executed (id TEXT);",),
+    )
+
     with pytest.raises(SchemaVersionError):
         memory_database.initialize()
+
+    assert Database._table_exists(connection, "ddl_was_executed") is False
+    row = connection.execute(
+        "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+    ).fetchone()
+    assert row["value"] == "99"
+
+
+def test_unversioned_database_rejects_before_ddl(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "legacy.sqlite3"
+    legacy = sqlite3.connect(path)
+    legacy.execute("CREATE TABLE legacy_records (id TEXT)")
+    legacy.commit()
+    legacy.close()
+    database = Database(path)
+    monkeypatch.setattr(
+        database_module,
+        "SCHEMA_STATEMENTS",
+        ("CREATE TABLE ddl_was_executed (id TEXT);",),
+    )
+
+    with pytest.raises(SchemaVersionError):
+        database.initialize()
+
+    connection = database.connect()
+    assert Database._table_exists(connection, "ddl_was_executed") is False
+    assert Database._table_exists(connection, "legacy_records") is True
+    database.close()
+
+
+def test_current_schema_version_does_not_repeat_ddl(
+    memory_database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        database_module,
+        "SCHEMA_STATEMENTS",
+        ("CREATE TABLE unexpected_ddl (id TEXT);",),
+    )
+    memory_database.initialize()
+    assert (
+        Database._table_exists(memory_database.connect(), "unexpected_ddl")
+        is False
+    )

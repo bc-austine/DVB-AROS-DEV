@@ -206,14 +206,29 @@ def test_secret_like_keys_in_configuration_and_metrics_are_rejected() -> None:
             environment_id="env-1",
             configuration={"outer": {"api_key": "placeholder-value"}},
         )
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as exc_info:
         ExperimentResult(
             id="result-secret-metrics",
             experiment_id="experiment-1",
             status="completed",
             started_at=FIXED,
-            metrics={"nested": [{"client_secret": "placeholder-value"}]},  # type: ignore[dict-item]
+            metrics={"client_secret": "placeholder-value"},
         )
+    message = str(exc_info.value)
+    assert "JSON object keys must not identify secret values" in message
+    assert "client_secret" not in message
+    assert "placeholder-value" not in message
+
+
+def test_valid_metrics_are_preserved() -> None:
+    result = ExperimentResult(
+        id="result-valid-metrics",
+        experiment_id="experiment-1",
+        status="completed",
+        started_at=FIXED,
+        metrics={"accuracy": 0.91, "notes": "local deterministic fixture"},
+    )
+    assert result.metrics == {"accuracy": 0.91, "notes": "local deterministic fixture"}
 
 
 def test_valid_nested_configuration_and_metadata_are_preserved() -> None:

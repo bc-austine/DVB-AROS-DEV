@@ -2,7 +2,7 @@
 
 ## Assignment
 
-Act as a replaceable coding agent implementing the Phase 1 foundation for DVB-AROS. OpenCode is the current implementation tool, not a permanent architectural dependency. The Project Director retains approval authority; Best-Chinoziem Austine Chukwuemeka is the project-facing AI Technical Lead designation and will review your diff and evidence.
+Act as a replaceable coding agent implementing the Phase 1 foundation for DVB-AROS. OpenCode is the current implementation tool, not a permanent architectural dependency. The Project Director retains approval authority; Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) will review your diff and evidence.
 
 ## Architectural boundary
 

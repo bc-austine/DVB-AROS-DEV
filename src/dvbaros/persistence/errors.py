@@ -1,7 +1,9 @@
-"""Persistence errors with explicit, non-silent failure behaviour."""
+"""Persistence errors with explicit, non-silent and redacted failure behaviour."""
+
+from dvbaros.redaction import SafeMessageError
 
 
-class PersistenceError(Exception):
+class PersistenceError(SafeMessageError):
     """Base class for local persistence failures."""
 
 

@@ -134,4 +134,4 @@ AFNB is not part of the current Phase 1 foundation scope. Implement it after tas
 6. Configure the Android client and conduct an end-to-end test with the Project Director.
 7. Add dashboard visibility and optional email fallback only in a later approved increment.
 
-No paid provider, paid API, hosted runtime, automated API-based Technical Lead reviewer or automatic account rotation is required for the MVP.
+No paid provider, paid API, hosted runtime, automated API-based reviewer or automatic account rotation is required for the MVP.

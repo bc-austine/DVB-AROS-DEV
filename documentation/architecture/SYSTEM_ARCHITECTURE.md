@@ -177,7 +177,7 @@ Approval is mandatory for:
 - GitHub merges where protection or policy requires human review.
 - Changes to approved operational provider, compute or security policies.
 
-Phase 1 implements approval primitives only; it must not perform these external actions. A push notification, notification tap or Technical Lead review prompt must never be treated as approval.
+Phase 1 implements approval primitives only; it must not perform these external actions. A push notification, notification tap or Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) review prompt must never be treated as approval.
 
 ## 12. Reliability and continuity
 
