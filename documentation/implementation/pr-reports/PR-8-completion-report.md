@@ -13,7 +13,7 @@ This change adds a mandatory, repository-committed PR completion reporting mecha
 - Actions run `50055275380`, associated with commit `77c48c1`, completed successfully: https://github.com/bc-austine/DVB-AROS/actions/runs/50055275380
 - All four jobs succeeded: PR completion report validation, Tests (Python 3.11), Tests (Python 3.12), and Tests (Python 3.13).
 
-This report update is being committed after that verification. Its resulting commit will trigger another PR validation/test run; that subsequent run must be checked before treating this reporting task as fully complete. Local test results below remain separately labelled as local/agent-reported execution.
+This report reconciliation was committed as `5f8b9f4b38a5326adcf5a9338cb0975aeeb3866c`. Its associated Actions run `50059552428` completed successfully; all four jobs passed. Local test results below remain separately labelled as local/agent-reported execution.
 
 ## Objectives and Scope
 
@@ -32,17 +32,17 @@ Establish a mandatory, standardised, evidence-based completion report for every 
 - No merge, close, release, deployment, or external submission.
 - No changes to Phase 1 application/runtime behavior.
 - No new paid services or dependencies.
-- No GitHub PR metadata update beyond committing/pushing branch changes when requested by workflow; PR description update on GitHub was not performed by this agent.
+- The GitHub PR description was updated to link this report and state the verified CI results and outstanding review findings.
 
 ## Requirements Addressed
 
 | Requirement | Status | Evidence / Notes |
 |---|---|---|
 | Standard report location `documentation/implementation/pr-reports/PR-<number>-completion-report.md` | Implemented | Directory created; this file added as `PR-8-completion-report.md`. |
-| PR #8 backfilled at exact path | Implemented | `documentation/implementation/pr-reports/PR-8-completion-report.md` committed in working tree (to be included in PR commit). |
+| PR #8 backfilled at exact path | Implemented | `documentation/implementation/pr-reports/PR-8-completion-report.md` committed on the PR branch. |
 | Mandatory report structure with all required headings | Implemented | This report contains all required headings listed in task. |
 | Reports distinguish verified/agent-reported/not-run/failed/deferred | Implemented | Status labels used throughout report. |
-| No invented results/CI status/links/approvals/evidence | Implemented | Report now records the user-provided GitHub Actions run URL/job outcomes as verified evidence supplied for correction; this correction session did not independently re-fetch them (API/web fetch returned 404 unauthenticated). No invented results. |
+| No invented results/CI status/links/approvals/evidence | Implemented | GitHub Actions run `50059552428` and its four successful jobs were independently retrieved through the connected GitHub integration. |
 | `.github/PULL_REQUEST_TEMPLATE.md` created/updated | Implemented | Template added requiring exact report path, test/CI status, limitations/deviations, approvals, and no unauthorised merge/release/deployment confirmation. |
 | CI enforcement validates report exists and headings present; rejects empty/placeholder sections | Implemented | `scripts/validate_pr_completion_report.py` added; `.github/workflows/ci.yml` adds PR-report validation job for `pull_request` events. |
 | Deterministic/lightweight; no paid services/unnecessary deps | Implemented | Validator uses Python stdlib only; CI runs a single Python script. |
@@ -201,25 +201,25 @@ Local event fixtures used for validator checks (created under `/tmp`, not commit
 
 ## CI/CD Evidence
 
-- **Latest independently verified GitHub evidence before this report update:** run `50055275380` on commit `77c48c1c52b3be8a4664a615553225ac7b26f957`; all four jobs succeeded. The next run, triggered by this report update, is pending verification.
+- **Latest independently verified GitHub evidence:** run `50059552428` on commit `5f8b9f4b38a5326adcf5a9338cb0975aeeb3866c`; all four jobs succeeded. This is the CI run triggered by the report reconciliation commit.
 - **Local evidence (verified):** validator script passed for PR #8 context and behaved as expected for missing-report PR and non-PR push contexts. Re-validated in this correction session (`python3 scripts/validate_pr_completion_report.py --pr-number 8` passed; `git diff --check` passed; `.venv/bin/python -m pytest -q` passed with 39 tests).
 - **Repository CI configuration (agent-reported):** `.github/workflows/ci.yml` updated to include a `PR completion report` job on `pull_request` events.
 - **Earlier GitHub Actions run:** `50041304798` also completed successfully (historical evidence).
-- **Independent verification:** the connected GitHub integration retrieved run `50055275380` and its job list directly; all four jobs completed with conclusion `success`.
+- **Independent verification:** the connected GitHub integration retrieved run `50059552428` and its job list directly; all four jobs completed with conclusion `success`.
 
 ## Known Limitations
 
 - The validator enforces report presence, required headings, and obvious placeholder/empty sections; it cannot prove factual correctness of claims.
 - The validator does not verify that links (commits/CI runs) resolve, only that content is present.
 - PR-description compliance (filling the GitHub PR template) is not automatically validated by CI.
-- GitHub Actions execution evidence is available and independently verified for run `50055275380` on commit `77c48c1`. The report's own next commit will trigger a fresh run, which remains to be checked.
+- GitHub Actions execution evidence is independently verified for run `50059552428` on commit `5f8b9f4`; the report completion validator and all three Python test matrix jobs passed.
 - Existing PR #8 review findings unrelated to this reporting task remain unaddressed.
 
 ## Outstanding Issues and Blockers
 
 - **Outstanding (pre-existing / unrelated):** PR #8 review findings mentioned in task context were not remediated here to avoid scope expansion. The approval-authority finding and the recursive secret-validation finding have **not** been fixed and must not be reported as fixed.
 - **Historical push blocker (resolved):** the original environment could not push because HTTPS credentials were unavailable. The branch was subsequently pushed successfully; commit `77c48c1c52b3be8a4664a615553225ac7b26f957` and its Actions run were independently verified through the GitHub integration.
-- **Current verification boundary:** the latest verified run at the time of this edit is `50055275380` on `77c48c1`. The report update now being committed will cause a new run, which must be inspected separately.
+- **Current verification boundary:** run `50059552428` verifies report commit `5f8b9f4`. Any subsequent report-only commit will have its own CI run, which should be checked in the live PR checks rather than recursively adding another report commit.
 - **Untracked local file:** `report.md` exists in the worktree (untracked). It contains a stale earlier-session outcome summary claiming push/PR update/CI were not completed; it was not staged, modified, deleted, or incorporated into this correction.
 - **Approval required:** any merge/release/deployment/external action remains blocked pending explicit Project Director approval.
 
@@ -232,7 +232,7 @@ Local event fixtures used for validator checks (created under `/tmp`, not commit
 
 ## Handover and Recommended Next Steps
 
-**Current state at report-edit time:** the report correction and PR description update are being applied; the new CI run triggered by the report commit still requires verification.
+**Current state:** report reconciliation commit `5f8b9f4` is pushed, its Actions run `50059552428` passed all four jobs, and the PR description links this report.
 
 1. The report and PR description have been updated to reflect the independently verified branch/PR/CI state.
 2. Verify the new Actions run triggered by this report update; record its run ID and four job outcomes here after it completes.
