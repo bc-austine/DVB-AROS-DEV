@@ -14,8 +14,8 @@ AFNB delivers reliable, privacy-conscious notifications to the Project Director 
 2. AROS independently checks the task's required completion conditions. A claim from the executor alone is insufficient.
 3. AROS writes the completion report, test evidence, Git commit/PR reference and recovery checkpoint to durable storage.
 4. Only after those records are durable does AFNB enqueue and attempt the notification.
-5. The Project Director receives a push notification on an authorised device, opens the linked private GitHub report/PR and refers the task to the Technical Lead for technical review.
-6. The Technical Lead returns an assessment: accept, request corrections, or escalate for a decision.
+5. The Project Director receives a push notification on an authorised device, opens the linked private GitHub report/PR and refers the task to Best-Chinoziem Austine Chukwuemeka for technical review.
+6. Best-Chinoziem Austine Chukwuemeka returns an assessment: accept, request corrections, or escalate for a decision.
 7. The Project Director retains approval authority. AROS may dispatch the next bounded task only when the applicable approval policy permits it.
 
 The push notification is a review signal, not a declaration that the work has passed independent review.
@@ -134,4 +134,4 @@ AFNB is not part of the current Phase 1 foundation scope. Implement it after tas
 6. Configure the Android client and conduct an end-to-end test with the Project Director.
 7. Add dashboard visibility and optional email fallback only in a later approved increment.
 
-No paid provider, paid API, hosted runtime, automated external AI API reviewer or automatic account rotation is required for the MVP.
+No paid provider, paid API, hosted runtime, automated API-based Technical Lead reviewer or automatic account rotation is required for the MVP.
