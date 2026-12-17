@@ -7,6 +7,10 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
+build/
+dist/
+.coverage
+htmlcov/
 
 # Secrets and local configuration
 .env

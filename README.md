@@ -27,15 +27,22 @@ DVB-AROS is designed to support managed research programmes through research pla
 - **Budget:** zero. No paid APIs, hosting or automatic upgrades.
 
 ## Phase 1 status
-Phase 1 establishes a local software foundation for future Operations Plane capabilities. It does not yet run autonomous agents or connect to live model providers. It must not depend on Codespaces or any other Development Plane workspace at runtime.
 
-## Planned technology
+Phase 1 implements a local, offline-testable Operations Plane foundation:
+
+- validated Pydantic domain models and constrained enums;
+- environment-driven settings with safe defaults;
+- local SQLite persistence behind repository classes;
+- audit event persistence and fail-closed approval primitives;
+- deterministic pytest coverage and GitHub Actions CI;
+- structured logging with secret-value redaction.
+
+It does **not** run autonomous agents, call live model providers, scrape quotas, automate Kaggle/Colab, provision development workspaces, deploy dashboards or submit competitions. It does not require a Development Plane workspace at runtime.
+
+## Requirements
+
 - Python 3.11+
-- Pydantic for validated domain models
-- SQLite for initial local persistence
-- pytest for automated tests
-- GitHub Actions for lightweight CI
-- Environment-based configuration
+- No API keys or network access are needed to install from an already available package index and run the tests.
 
 ## Quick start
 
@@ -48,10 +55,59 @@ source .venv/bin/activate
 
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-pytest
+python -m pytest
 ```
 
-Copy .env.example to .env only if local configuration is needed. Do not commit .env.
+Copy `config/.env.example` to `.env` only if local configuration is needed, or export the variables directly. Never commit `.env`.
+
+## Configuration
+
+Settings are read from `DVB_AROS_*` environment variables (or an optional local `.env` file):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DVB_AROS_ENVIRONMENT` | `development` | `development`, `test` or `production` |
+| `DVB_AROS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `DVB_AROS_DATABASE_PATH` | `./data/dvbaros.db` | Local SQLite path with `.db`, `.sqlite` or `.sqlite3` suffix |
+
+Example:
+
+```bash
+export DVB_AROS_DATABASE_PATH="./data/local.sqlite3"
+```
+
+Use:
+
+```python
+from dvbaros.config import get_settings
+from dvbaros.persistence.database import Database
+
+settings = get_settings()
+database = Database(settings.database_path)
+database.initialize()
+```
+
+## Package layout
+
+```text
+src/dvbaros/
+  config.py
+  logging_config.py
+  domain/
+    enums.py
+    models.py
+  persistence/
+    database.py
+    repositories.py
+  services/
+    audit_service.py
+    approval_service.py
+tests/
+  unit/
+  integration/
+config/.env.example
+.github/workflows/ci.yml
+```
 
 ## Repository principles
 1. Keep Development and Operations Plane lifecycles, credentials, configurations and dependency manifests separate.
@@ -66,10 +122,15 @@ Copy .env.example to .env only if local configuration is needed. Do not commit .
 - [System architecture](documentation/architecture/SYSTEM_ARCHITECTURE.md)
 - [AFNB notification bridge specification](documentation/architecture/AFNB_NOTIFICATION_BRIDGE.md)
 - [CI/CD architecture and implementation specification](documentation/architecture/CI_CD_ARCHITECTURE.md)
+- [ADR-0001: Local-first Phase 1 foundation](documentation/decisions/ADR-0001-local-first-foundation.md)
 - [ADR-0002: Separate Development and Operations Planes](documentation/decisions/ADR-0002-separate-development-and-operations-planes.md)
+- [ADR-0002: Agent Feedback and Notification Bridge](documentation/decisions/ADR-0002-agent-feedback-notification-bridge.md)
 - [ADR-0003: GitHub Actions CI/CD decision](documentation/decisions/ADR-0003-github-actions-ci-cd.md)
+- [ADR-0004: Phase 1 implementation boundary](documentation/decisions/ADR-0004-phase-1-implementation-boundary.md)
 - [Phase 1 implementation brief](documentation/implementation/PHASE_1_OPENCODE_BRIEF.md)
+- [Phase 1 implementation report](documentation/implementation/PHASE_1_IMPLEMENTATION_REPORT.md)
 - [Decision records](documentation/decisions/)
 
 ## Current limitations
-Provider APIs, quota telemetry, operational Kaggle/Colab adapters, the workforce orchestrator, AFNB push delivery, dashboard and Development Plane workspace/coding-agent adapters are future increments. AFNB's initial ntfy/Android design is specified but not implemented. Availability and free-tier terms must be revalidated before implementation.
+
+Provider APIs, quota telemetry, operational Kaggle/Colab adapters, the workforce orchestrator, AFNB push delivery, dashboard/deployment, competition submission and Development Plane workspace/coding-agent adapters are future increments. AFNB's initial ntfy/Android design is specified but not implemented. Availability and free-tier terms must be revalidated before implementation.
