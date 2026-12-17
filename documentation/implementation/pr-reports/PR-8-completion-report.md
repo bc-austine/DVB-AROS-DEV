@@ -15,7 +15,7 @@ This change adds a mandatory, repository-committed PR completion reporting mecha
 
 This report reconciliation was committed as `5f8b9f4b38a5326adcf5a9338cb0975aeeb3866c`. Its associated Actions run `50059552428` completed successfully; all four jobs passed. Local test results below remain separately labelled as local/agent-reported execution.
 
-**Remediation update (Project Director authorised):** Implementation commit `e175052dee2f19f12a916b758d30ded970a2c9ac` closes the two outstanding Phase 1 review findings approved for bounded remediation: (1) Project Director authority is now decided by an injected trusted verifier, not caller-supplied text, and defaults to deny; (2) secret-like JSON key names are rejected recursively in nested dictionaries/lists and across `metadata`, `configuration`, and `metrics`. Local checks passed (54 tests, compile check, `pip check`, report validator, `git diff --check`). The PR-triggered CI run for the remediation branch head is recorded below once independently verified; no merge, approval, close, release, or deployment was performed.
+**Remediation update (Project Director authorised):** Implementation commit `e175052dee2f19f12a916b758d30ded970a2c9ac` closes the two outstanding Phase 1 review findings approved for bounded remediation: (1) Project Director authority is now decided by an injected trusted verifier, not caller-supplied text, and defaults to deny; (2) secret-like JSON key names are rejected recursively in nested dictionaries/lists and across `metadata`, `configuration`, and `metrics`. Local checks passed (54 tests, compile check, `pip check`, report validator, `git diff --check`). The PR-triggered CI run `50066072670` for the remediation branch head completed successfully with all four jobs passing (independently verified through the authenticated GitHub API). No merge, approval, close, release, or deployment was performed.
 
 ## Objectives and Scope
 
@@ -52,8 +52,8 @@ Establish a mandatory, standardised, evidence-based completion report for every 
 | Validation works for documentation-only PRs as well as code PRs | Implemented by design / partially verified locally | Validator checks report only; it does not inspect code diff. Local runs on this docs/config change passed. Not independently verified on GitHub PR event. |
 | `AGENTS.md` updated with mandatory PR report process | Implemented | Added "PR completion reports (mandatory)" section with required steps. |
 | Existing Phase 1 work/outstanding review findings preserved | Implemented / agent-reported | Reporting/enforcement work preserved existing Phase 1 behavior; the separately authorised remediation commit changes only the two bounded findings below. |
-| Approval-authority flaw remediated | Implemented / locally verified / CI pending | Injected `ProjectDirectorAuthorityVerifier`; default deny; verified principal required; rejected attempts audited as `UNKNOWN`; forged strings/claims cannot approve. |
-| Recursive secret-like key validation remediated | Implemented / locally verified / CI pending | One recursive validator covers nested dicts/lists, `metadata`, `configuration`, and `metrics`, while preserving legitimate typed keys. |
+| Approval-authority flaw remediated | Implemented / locally verified / CI verified | Injected `ProjectDirectorAuthorityVerifier`; default deny; verified principal required; rejected attempts audited as `UNKNOWN`; forged strings/claims cannot approve. |
+| Recursive secret-like key validation remediated | Implemented / locally verified / CI verified | One recursive validator covers nested dicts/lists, `metadata`, `configuration`, and `metrics`, while preserving legitimate typed keys. |
 | Work on `feat/phase-1-operations-foundation`, no main push, no merge/close/release | Compliant (agent-reported) | Changes made on current branch only; no merge/close/release/deploy actions taken. |
 
 ## Implementation Details
@@ -258,7 +258,9 @@ git diff --check
 - **Repository CI configuration (agent-reported):** `.github/workflows/ci.yml` updated to include a `PR completion report` job on `pull_request` events.
 - **Earlier GitHub Actions run:** `50041304798` also completed successfully (historical evidence).
 - **Independent verification:** the connected GitHub integration retrieved run `50059552428` and its job list directly; all four jobs completed with conclusion `success`.
-- **Remediation implementation commit:** `e175052dee2f19f12a916b758d30ded970a2c9ac` implements the two approved fixes. The PR-triggered run for the remediation branch head is pending verification at the time of this report edit and will be recorded in the final report-only commit. This distinction prevents recursive report-commit churn: the implementation-commit run is the evidence for code correctness; any later documentation-only run is separate.
+- **Remediation implementation commit:** `e175052dee2f19f12a916b758d30ded970a2c9ac` implements the two approved fixes. Independently verified PR-triggered run `50066072670` (head `9c00a5b0ec5c211f12d172a933b435393198290f`, https://github.com/bc-austine/DVB-AROS/actions/runs/50066072670) completed with conclusion `success`. All four jobs succeeded: PR completion report validation, Tests (Python 3.11), Tests (Python 3.12), and Tests (Python 3.13).
+- **Remediation push run:** push-triggered run `50066063477` for the same head also completed successfully; its three Python test jobs passed and the PR-report job was skipped as designed for push events.
+- **Documentation-only boundary:** this final report update is documentation-only. Its own run is separate and is intentionally not recorded recursively here; the implementation/commit evidence above remains the authoritative CI evidence for the code fix.
 
 ## Known Limitations
 
@@ -272,7 +274,7 @@ git diff --check
 
 ## Outstanding Issues and Blockers
 
-- **Authorised findings remediated (code implemented, locally verified):** approval-authority and recursive secret-validation findings were fixed in commit `e175052dee2f19f12a916b758d30ded970a2c9ac`; Technical Lead review and CI verification remain required before treating them as accepted.
+- **Authorised findings remediated (code implemented, locally and CI verified):** approval-authority and recursive secret-validation findings were fixed in commit `e175052dee2f19f12a916b758d30ded970a2c9ac`; PR CI run `50066072670` passed all four jobs. Technical Lead review remains required before treating them as accepted.
 - **Outstanding (pre-existing / unrelated):** other PR #8 review findings, if any, were not remediated here to avoid scope expansion.
 - **Historical push blocker (resolved):** the original environment could not push because HTTPS credentials were unavailable. The branch was subsequently pushed successfully; commit `77c48c1c52b3be8a4664a615553225ac7b26f957` and its Actions run were independently verified through the GitHub integration.
 - **Current verification boundary:** run `50059552428` verifies report commit `5f8b9f4`. Any subsequent report-only commit will have its own CI run, which should be checked in the live PR checks rather than recursively adding another report commit.
@@ -288,12 +290,11 @@ git diff --check
 
 ## Handover and Recommended Next Steps
 
-**Current state:** remediation implementation commit `e175052dee2f19f12a916b758d30ded970a2c9ac` is committed locally with all local quality gates passing. This report update will be pushed with the implementation so the PR-triggered run validates both the code and report together.
+**Current state:** remediation implementation commit `e175052dee2f19f12a916b758d30ded970a2c9ac` and the preceding report commit `9c00a5b0ec5c211f12d172a933b435393198290f` were pushed to `feat/phase-1-operations-foundation`. PR run `50066072670` passed all four jobs. This final report edit is documentation-only and is not used as the implementation evidence.
 
-1. Push the remediation implementation and report updates to `feat/phase-1-operations-foundation`; do not push to `main`.
-2. Verify the PR-triggered Actions run for the remediation branch head (report validation plus Python 3.11/3.12/3.13 tests); record its run ID and job outcomes in a final documentation-only commit.
-3. Wait for Technical Lead review of the two bounded fixes.
-4. Obtain explicit Project Director approval before any merge/release/deployment.
+1. Confirm this documentation-only commit in the live PR checks; no further report commit is required solely to record that run.
+2. Wait for Technical Lead review of the two bounded fixes.
+3. Obtain explicit Project Director approval before any merge/release/deployment.
 
 ## Approval Required
 
