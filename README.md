@@ -21,7 +21,7 @@ DVB-AROS is designed to support managed research programmes through research pla
 
 ## Operating model
 - **Project Director:** human strategic authority and approval owner.
-- **Technical Lead:** Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect), responsible for architecture, specifications and technical review.
+- **Technical Lead & Solution Architect:** Best-Chinoziem Austine Chukwuemeka, responsible for architecture, specifications and technical review.
 - **Coding agents:** replaceable implementation tools; OpenCode is a current candidate, not a permanent dependency.
 - **Source of truth:** GitHub.
 - **Budget:** zero. No paid APIs, hosting or automatic upgrades.
