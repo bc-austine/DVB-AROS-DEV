@@ -2,7 +2,7 @@
 
 ## Authority and roles
 - The Project Director is the human owner and final authority for strategy, priorities, budget, external submissions and material baseline changes.
-- Best-Chinoziem Austine Chukwuemeka is the project-facing designation for the AI Technical Lead and Solution Architect; this AI assistant prepares specifications and reviews implementation evidence.
+- Best-Chinoziem Austine Chukwuemeka is the Technical Lead & Solution Architect; this AI assistant prepares specifications and reviews implementation evidence.
 - Coding agents (currently OpenCode may be used; Aider or other authorised tools may also be selected) implement bounded tasks but do not acquire approval authority.
 - GitHub is the engineering source of truth.
 
