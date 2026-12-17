@@ -6,6 +6,7 @@ provider clients, credentials or external side effects.
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
@@ -77,7 +78,7 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-_SECRET_LIKE_METADATA_KEYS = (
+_SECRET_LIKE_KEY_MARKERS = (
     "secret",
     "token",
     "password",
@@ -87,7 +88,65 @@ _SECRET_LIKE_METADATA_KEYS = (
     "credential",
     "private_key",
     "authorization",
+    "access_token",
+    "client_secret",
 )
+
+# Explicitly allowed typed/nested configuration keys that contain a marker word
+# but only reference an environment variable or package/version mapping.
+_ALLOWED_SECRET_LIKE_KEY_NAMES = {
+    "credential_env_var",
+}
+
+
+def _normalise_secret_key(key: str) -> str:
+    """Normalise key spellings (case, separators, camelCase) for matching."""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", key)
+    return re.sub(r"[^a-z0-9]+", "_", spaced.lower()).strip("_")
+
+
+def _is_secret_like_key_name(key: str) -> bool:
+    normalised = _normalise_secret_key(key)
+    if not normalised:
+        return False
+    if normalised in _ALLOWED_SECRET_LIKE_KEY_NAMES:
+        return False
+    segments = [s for s in normalised.split("_") if s]
+    compact = "".join(segments)
+    for marker in _SECRET_LIKE_KEY_MARKERS:
+        marker_norm = _normalise_secret_key(marker)
+        marker_segments = [s for s in marker_norm.split("_") if s]
+        marker_compact = "".join(marker_segments)
+        if not marker_segments:
+            continue
+        if len(marker_segments) <= len(segments):
+            for i in range(len(segments) - len(marker_segments) + 1):
+                if segments[i : i + len(marker_segments)] == marker_segments:
+                    return True
+        if compact == marker_compact:
+            return True
+    return False
+
+
+def _contains_secret_like_key(value: Any) -> bool:
+    """Recursively detect secret-like key names in JSON-like structures."""
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            if isinstance(key, str) and _is_secret_like_key_name(key):
+                return True
+            if _contains_secret_like_key(nested):
+                return True
+        return False
+    if isinstance(value, list):
+        return any(_contains_secret_like_key(item) for item in value)
+    return False
+
+
+def _reject_secret_like_json_keys(value: dict[str, Any]) -> dict[str, Any]:
+    if _contains_secret_like_key(value):
+        # Do not echo the key/value; reject generically.
+        raise ValueError("JSON object keys must not identify secret values")
+    return value
 
 
 class FoundationModel(BaseModel):
@@ -99,14 +158,10 @@ class FoundationModel(BaseModel):
         str_strip_whitespace=True,
     )
 
-    @field_validator("metadata", check_fields=False)
+    @field_validator("metadata", "configuration", "metrics", check_fields=False)
     @classmethod
-    def reject_secret_like_metadata_keys(cls, value: JsonObject) -> JsonObject:
-        for key in value:
-            normalised = key.lower().replace("-", "_")
-            if any(marker in normalised for marker in _SECRET_LIKE_METADATA_KEYS):
-                raise ValueError("metadata keys must not identify secret values")
-        return value
+    def reject_secret_like_json_keys(cls, value: dict[str, Any]) -> dict[str, Any]:
+        return _reject_secret_like_json_keys(value)
 
     def to_json(self) -> str:
         return self.model_dump_json()

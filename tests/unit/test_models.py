@@ -178,6 +178,66 @@ def test_secret_like_metadata_keys_are_rejected() -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "bad_key",
+    ["api_key", "API-Key", "apiKey", "access_token", "client_secret", "password", "private_key", "authorization", "credential"],
+)
+def test_secret_like_keys_are_rejected_recursively(bad_key: str) -> None:
+    with pytest.raises(ValidationError):
+        AuditEvent(
+            id="audit-nested-secret",
+            event_type=AuditEventType.SYSTEM_EVENT,
+            actor_id="system",
+            entity_type="system",
+            entity_id="startup",
+            metadata={"nested": {"level2": [{bad_key: "placeholder-value"}]}},
+        )
+
+
+def test_secret_like_keys_in_configuration_and_metrics_are_rejected() -> None:
+    with pytest.raises(ValidationError):
+        ExperimentSpecification(
+            id="experiment-secret-config",
+            objective="Test",
+            code_commit="abc123",
+            dataset_reference="local-fixture",
+            dataset_version="v1",
+            dependency_specification_reference="requirements.lock",
+            environment_id="env-1",
+            configuration={"outer": {"api_key": "placeholder-value"}},
+        )
+    with pytest.raises(ValidationError):
+        ExperimentResult(
+            id="result-secret-metrics",
+            experiment_id="experiment-1",
+            status="completed",
+            started_at=FIXED,
+            metrics={"nested": [{"client_secret": "placeholder-value"}]},  # type: ignore[dict-item]
+        )
+
+
+def test_valid_nested_configuration_and_metadata_are_preserved() -> None:
+    config = {
+        "learning_rate": 0.01,
+        "layers": [{"units": 64, "activation": "relu"}],
+        "credential_env_var": "MOCK_API_KEY",
+        "packages": {"numpy": "1.0"},
+    }
+    spec = ExperimentSpecification(
+        id="experiment-valid-config",
+        objective="Test",
+        code_commit="abc123",
+        dataset_reference="local-fixture",
+        dataset_version="v1",
+        dependency_specification_reference="requirements.lock",
+        environment_id="env-1",
+        configuration=config,
+        metadata={"review": {"notes": ["ok"]}},
+    )
+    assert spec.configuration == config
+    assert spec.metadata == {"review": {"notes": ["ok"]}}
+
+
 def test_environment_and_dependency_metadata_are_validated_without_provisioning() -> None:
     with pytest.raises(ValidationError):
         CapabilityProfile(

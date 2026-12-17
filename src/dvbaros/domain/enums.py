@@ -176,6 +176,7 @@ class AuditEventType(StrEnum):
     TASK_UPDATED = "task.updated"
     APPROVAL_REQUEST_CREATED = "approval.request_created"
     APPROVAL_DECISION_RECORDED = "approval.decision_recorded"
+    APPROVAL_DECISION_REJECTED = "approval.decision_rejected"
     GATED_ACTION_ALLOWED = "gated_action.allowed"
     GATED_ACTION_DENIED = "gated_action.denied"
     CONFIGURATION_CHANGED = "configuration.changed"

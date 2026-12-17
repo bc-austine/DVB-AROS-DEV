@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, TypeVar
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from dvbaros.domain.enums import (
     ApprovalDecision,
@@ -30,6 +31,34 @@ from dvbaros.services.audit_service import AuditService
 T = TypeVar("T")
 
 
+@dataclass(frozen=True, slots=True)
+class VerifiedDirectorPrincipal:
+    """Verified principal returned only by a trusted authority verifier."""
+
+    subject: str
+    verification_source: str
+    issued_at: datetime | None = None
+
+
+@runtime_checkable
+class ProjectDirectorAuthorityVerifier(Protocol):
+    """Trusted boundary for Project Director authority.
+
+    Phase 1 does not implement real authentication. Callers must supply a trusted
+    verifier at service composition time; the default is fail-closed.
+    """
+
+    def verify_project_director(self, principal: object) -> VerifiedDirectorPrincipal:
+        """Return a verified principal or raise. Must not grant authority by string."""
+
+
+class DenyAllProjectDirectorAuthorityVerifier:
+    """Default fail-closed verifier used when no trusted verifier is configured."""
+
+    def verify_project_director(self, principal: object) -> VerifiedDirectorPrincipal:
+        raise ApprovalAuthorityError("Project Director authority is not verified")
+
+
 class ApprovalError(Exception):
     """Base class for approval-governance failures."""
 
@@ -42,6 +71,21 @@ class ApprovalDeniedError(ApprovalError):
     """Raised when a gated action lacks recorded, authorised approval."""
 
 
+class ApprovalAuthorityError(ApprovalDeniedError):
+    """Raised when Project Director authority cannot be verified."""
+
+
+def _principal_subject_for_audit(principal: object) -> str:
+    """Return an unverified subject label without granting authority."""
+    if isinstance(principal, str):
+        return f"unverified:{principal}"
+    subject = getattr(principal, "subject", None)
+    if isinstance(subject, str) and subject.strip():
+        return f"unverified:{subject.strip()}"
+    name = type(principal).__name__
+    return f"unverified:{name}"
+
+
 class ApprovalService:
     def __init__(
         self,
@@ -50,6 +94,7 @@ class ApprovalService:
         decisions: ApprovalDecisionRepository | None = None,
         audit: AuditService | None = None,
         *,
+        authority_verifier: ProjectDirectorAuthorityVerifier | None = None,
         id_factory: Callable[[], str] | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
@@ -57,6 +102,7 @@ class ApprovalService:
         self._requests = requests or ApprovalRequestRepository(database)
         self._decisions = decisions or ApprovalDecisionRepository(database)
         self._audit = audit or AuditService(database)
+        self._authority_verifier = authority_verifier or DenyAllProjectDirectorAuthorityVerifier()
         self._id_factory = id_factory or (lambda: str(uuid.uuid4()))
         self._clock = clock or utc_now
 
@@ -105,17 +151,60 @@ class ApprovalService:
         *,
         request_id: str,
         decision: ApprovalDecision,
-        decided_by: str,
+        principal: object,
         reason: str,
         decision_id: str | None = None,
         metadata: JsonObject | None = None,
         correlation_id: str | None = None,
     ) -> ApprovalDecisionRecord:
+        """Record a decision only after trusted Project Director verification.
+
+        Authority is established by the injected verifier, not by caller-supplied
+        strings, enums, actor IDs, or actor types. The default verifier denies.
+        """
+        try:
+            verified = self._authority_verifier.verify_project_director(principal)
+            if not isinstance(verified, VerifiedDirectorPrincipal):
+                raise ApprovalAuthorityError(
+                    "Project Director authority verification returned an invalid principal"
+                )
+            subject = verified.subject.strip()
+            source = verified.verification_source.strip()
+            if not subject or not source:
+                raise ApprovalAuthorityError(
+                    "Project Director authority verification returned an incomplete principal"
+                )
+            verified = VerifiedDirectorPrincipal(
+                subject=subject,
+                verification_source=source,
+                issued_at=verified.issued_at,
+            )
+        except Exception as exc:
+            if not isinstance(exc, ApprovalAuthorityError):
+                exc = ApprovalAuthorityError(
+                    "Project Director authority verification failed"
+                )
+            rejection_metadata: JsonObject = {
+                "attempted_decision": decision.value,
+                "reason": "project_director_authority_not_verified",
+                "attempted_subject_unverified": _principal_subject_for_audit(principal),
+            }
+            self._audit.record(
+                event_type=AuditEventType.APPROVAL_DECISION_REJECTED,
+                actor_id=_principal_subject_for_audit(principal),
+                actor_type=AuditActorType.UNKNOWN,
+                entity_type="approval_request",
+                entity_id=request_id,
+                metadata=rejection_metadata,
+                correlation_id=correlation_id,
+            )
+            raise exc
+
         record = ApprovalDecisionRecord(
             id=decision_id or self._id_factory(),
             request_id=request_id,
             decision=decision,
-            decided_by=decided_by,
+            decided_by=verified.subject,
             reason=reason,
             decided_at=self._clock(),
             metadata=metadata or {},
@@ -137,7 +226,7 @@ class ApprovalService:
             )
             self._audit.record(
                 event_type=AuditEventType.APPROVAL_DECISION_RECORDED,
-                actor_id=decided_by,
+                actor_id=verified.subject,
                 actor_type=AuditActorType.PROJECT_DIRECTOR,
                 entity_type="approval_request",
                 entity_id=request_id,
@@ -146,6 +235,7 @@ class ApprovalService:
                     "action_reference": request.action_reference,
                     "decision": decision.value,
                     "status": new_status.value,
+                    "authority_verification_source": verified.verification_source,
                 },
                 correlation_id=correlation_id,
             )
