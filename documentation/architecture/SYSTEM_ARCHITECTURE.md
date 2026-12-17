@@ -15,7 +15,7 @@ A foundational distinction governs this architecture: **building DVB-AROS and ru
 | Role | Responsibility |
 |---|---|
 | Project Director | Strategy, priorities, budget, baseline approval, releases and external submissions |
-| Best-Chinoziem Austine Chukwuemeka (Technical Lead) | Architecture, specifications, technical review, QA and release recommendations |
+| Best-Chinoziem Austine Chukwuemeka (Technical Lead & Solution Architect) | Architecture, specifications, technical review, QA and release recommendations |
 | Coding agents | Bounded implementation, test execution and implementation reporting |
 | GitHub | Versioned source, issues/PRs, decisions, evidence and releases |
 
