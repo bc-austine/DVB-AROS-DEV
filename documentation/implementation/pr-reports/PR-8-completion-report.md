@@ -4,15 +4,16 @@
 
 This change adds a mandatory, repository-committed PR completion reporting mechanism for DVB-AROS and backfills the report for PR #8. It adds a standard report location/template expectations, a PR template that requires linking the report, AGENTS.md instructions for all implementation agents, and a lightweight deterministic CI validation step that checks PR report presence and required section completeness. The work is scoped to reporting/enforcement only; no Phase 1 runtime behavior, architecture, deployment, merge, or release actions were performed.
 
-**Status (agent-reported, corrected):** Implementation was completed and committed locally on branch `feat/phase-1-operations-foundation`; local tests and local report-validator checks passed (see Tests/Test Results). The original local-session push attempt failed in that earlier environment because Git could not read HTTPS credentials for `https://github.com` (no username/token available). That earlier "not pushed / no PR update / no CI run observed" status was stale after subsequent verification.
+**Status:** The reporting-enforcement implementation was committed and pushed to `feat/phase-1-operations-foundation`. The original push failure described later in this report is historical and was resolved. The report was subsequently corrected and pushed in commit `77c48c1c52b3be8a4664a615553225ac7b26f957`; GitHub Actions for that commit completed successfully, as independently checked through the connected GitHub integration.
 
-**Corrected verified GitHub facts (user-provided GitHub evidence, recorded for this correction):**
-- Commit `ae9b2312a8632457550b64413f3b501e7564c45f` was successfully pushed to the PR branch (`feat/phase-1-operations-foundation`).
-- PR #8 remained open and unmerged (https://github.com/bc-austine/DVB-AROS/pull/8).
-- GitHub Actions PR run (user-provided): https://github.com/bc-austine/DVB-AROS/actions/runs/50041304798
-- Four jobs succeeded on that run (user-provided): (1) PR completion report validation, (2) Tests Python 3.11, (3) Tests Python 3.12, (4) Tests Python 3.13.
+**Independently verified GitHub facts (checked through the connected GitHub integration):**
+- Commit `ae9b2312a8632457550b64413f3b501e7564c45f` was pushed to `feat/phase-1-operations-foundation`.
+- The subsequent report-correction commit `77c48c1c52b3be8a4664a615553225ac7b26f957` was also pushed to that branch.
+- PR #8 is open and unmerged: https://github.com/bc-austine/DVB-AROS/pull/8
+- Actions run `50055275380`, associated with commit `77c48c1`, completed successfully: https://github.com/bc-austine/DVB-AROS/actions/runs/50055275380
+- All four jobs succeeded: PR completion report validation, Tests (Python 3.11), Tests (Python 3.12), and Tests (Python 3.13).
 
-These GitHub results are recorded as verified evidence supplied by the user/Director context; they were not independently re-fetched by this correction session because unauthenticated GitHub API/web fetches returned 404 in this environment. Local test results below remain separately labeled as local/agent-reported execution.
+This report update is being committed after that verification. Its resulting commit will trigger another PR validation/test run; that subsequent run must be checked before treating this reporting task as fully complete. Local test results below remain separately labelled as local/agent-reported execution.
 
 ## Objectives and Scope
 
@@ -200,25 +201,25 @@ Local event fixtures used for validator checks (created under `/tmp`, not commit
 
 ## CI/CD Evidence
 
+- **Latest independently verified GitHub evidence before this report update:** run `50055275380` on commit `77c48c1c52b3be8a4664a615553225ac7b26f957`; all four jobs succeeded. The next run, triggered by this report update, is pending verification.
 - **Local evidence (verified):** validator script passed for PR #8 context and behaved as expected for missing-report PR and non-PR push contexts. Re-validated in this correction session (`python3 scripts/validate_pr_completion_report.py --pr-number 8` passed; `git diff --check` passed; `.venv/bin/python -m pytest -q` passed with 39 tests).
 - **Repository CI configuration (agent-reported):** `.github/workflows/ci.yml` updated to include a `PR completion report` job on `pull_request` events.
-- **GitHub Actions run (user-provided verified evidence):** https://github.com/bc-austine/DVB-AROS/actions/runs/50041304798
-- **GitHub Actions job outcomes (user-provided verified evidence):** four jobs succeeded — (1) PR completion report validation, (2) Tests Python 3.11, (3) Tests Python 3.12, (4) Tests Python 3.13.
-- **Independent re-fetch by this correction session:** not performed; unauthenticated `webfetch` attempts to the GitHub API/run URLs returned 404 in this environment. The run URL and job outcomes above are recorded as verified facts supplied by the user/Director context.
+- **Earlier GitHub Actions run:** `50041304798` also completed successfully (historical evidence).
+- **Independent verification:** the connected GitHub integration retrieved run `50055275380` and its job list directly; all four jobs completed with conclusion `success`.
 
 ## Known Limitations
 
 - The validator enforces report presence, required headings, and obvious placeholder/empty sections; it cannot prove factual correctness of claims.
 - The validator does not verify that links (commits/CI runs) resolve, only that content is present.
 - PR-description compliance (filling the GitHub PR template) is not automatically validated by CI.
-- No GitHub Actions execution evidence is available from this local session.
+- GitHub Actions execution evidence is available and independently verified for run `50055275380` on commit `77c48c1`. The report's own next commit will trigger a fresh run, which remains to be checked.
 - Existing PR #8 review findings unrelated to this reporting task remain unaddressed.
 
 ## Outstanding Issues and Blockers
 
 - **Outstanding (pre-existing / unrelated):** PR #8 review findings mentioned in task context were not remediated here to avoid scope expansion. The approval-authority finding and the recursive secret-validation finding have **not** been fixed and must not be reported as fixed.
-- **Prior environment blocker (historical, original session):** `git push origin feat/phase-1-operations-foundation` failed in the earlier environment with `fatal: could not read Username for 'https://github.com': No such device or address`. This is no longer the current blocking state for commit `ae9b2312a8632457550b64413f3b501e7564c45f`, which was subsequently pushed successfully (user-provided verified evidence) and matches local/remote HEAD.
-- **Current correction-session limitation:** this session did not independently re-fetch GitHub Actions API/web pages (unauthenticated fetch returned 404); GitHub run/job evidence is recorded from user-provided verified facts.
+- **Historical push blocker (resolved):** the original environment could not push because HTTPS credentials were unavailable. The branch was subsequently pushed successfully; commit `77c48c1c52b3be8a4664a615553225ac7b26f957` and its Actions run were independently verified through the GitHub integration.
+- **Current verification boundary:** the latest verified run at the time of this edit is `50055275380` on `77c48c1`. The report update now being committed will cause a new run, which must be inspected separately.
 - **Untracked local file:** `report.md` exists in the worktree (untracked). It contains a stale earlier-session outcome summary claiming push/PR update/CI were not completed; it was not staged, modified, deleted, or incorporated into this correction.
 - **Approval required:** any merge/release/deployment/external action remains blocked pending explicit Project Director approval.
 
@@ -231,12 +232,12 @@ Local event fixtures used for validator checks (created under `/tmp`, not commit
 
 ## Handover and Recommended Next Steps
 
-1. Review the corrected report and confirm it matches the verified GitHub evidence (commit pushed, PR #8 open/unmerged, Actions run 50041304798 with four successful jobs).
-2. Push this documentation-correction commit to `feat/phase-1-operations-foundation` so PR #8 contains the corrected report.
-3. Confirm the new GitHub Actions run for the correction commit and record/verify its job outcomes.
-4. Update PR #8 description/body to reference `documentation/implementation/pr-reports/PR-8-completion-report.md` and include accurate test/CI/limitations/approval status (requires appropriate GitHub access; not performed here).
-5. Independently review factual claims and address pre-existing PR #8 review findings separately (if approved/in scope), including the unresolved approval-authority and recursive secret-validation findings.
-6. Obtain explicit Project Director approval before any merge/release/deployment.
+**Current state at report-edit time:** the report correction and PR description update are being applied; the new CI run triggered by the report commit still requires verification.
+
+1. The report and PR description have been updated to reflect the independently verified branch/PR/CI state.
+2. Verify the new Actions run triggered by this report update; record its run ID and four job outcomes here after it completes.
+3. Address the pre-existing approval-authority and recursive secret-validation review findings in a separate, bounded code change and report.
+4. Obtain explicit Project Director approval before any merge/release/deployment.
 
 ## Approval Required
 
