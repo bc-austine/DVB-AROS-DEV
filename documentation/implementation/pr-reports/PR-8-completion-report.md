@@ -123,8 +123,8 @@ git grep -n "Technical Lead attribution\|GPT assistant\|AI assistant" AGENTS.md 
 
 ## CI/CD Evidence
 
-- Prior verified PR-head CI (for previous head `cc666a13e8bb1c70c35d6b24227ef011c08393d2`): run [50161159637](https://github.com/bc-austine/DVB-AROS/actions/runs/50161159637) (`pull_request`, completed/success) — jobs: PR completion-report validation, Python 3.11 tests, Python 3.12 tests, Python 3.13 tests (all success). This is historical evidence for that head, not for the new commit.
-- New implementation commit CI: to be recorded after push (see PR/Actions for the commit SHA pushed in this session). Do not treat this report as claiming success for an unobserved run.
+- Prior verified PR-head CI (for previous head `cc666a13e8bb1c70c35d6b24227ef011c08393d2`): run [50161159637](https://github.com/bc-austine/DVB-AROS/actions/runs/50161159637) (`pull_request`, completed/success) — jobs: PR completion-report validation, Python 3.11 tests, Python 3.12 tests, Python 3.13 tests (all success). Historical evidence for that head.
+- Latest implementation commit (`d28ba4f9dabbf371585f7c913b0736a81de1df10`, this remediation): PR-triggered GitHub Actions run [50196591171](https://github.com/bc-austine/DVB-AROS/actions/runs/50196591171) (`pull_request`, completed/success) observed via GitHub MCP. Push run [50196584531](https://github.com/bc-austine/DVB-AROS/actions/runs/50196584531) for same head also completed/success. (Job-level breakdown available in Actions UI; run conclusion is success.)
 
 ## Static Analysis and Quality Checks
 
