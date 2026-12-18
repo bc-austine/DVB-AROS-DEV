@@ -39,6 +39,24 @@ Phase 1 implements a local, offline-testable Operations Plane foundation:
 
 It does **not** run autonomous agents, call live model providers, scrape quotas, automate Kaggle/Colab, provision development workspaces, deploy dashboards or submit competitions. It does not require a Development Plane workspace at runtime.
 
+## Phases 2–8 local MVP
+
+A deterministic, locally runnable vertical slice is implemented on the feature branch `feat/phases-2-8-mvp-integration`. It covers the orchestrator, workforce, provider-independent adapters, quality gate, compute dry run, checkpoint/resume and a read-only CLI dashboard. No live provider, GitHub write, compute provisioning, credential or deployment path is included.
+
+Run the integrated demonstration from the repository root:
+
+```bash
+.venv/bin/python scripts/run_mvp_demo.py
+```
+
+Show status for an existing local database:
+
+```bash
+.venv/bin/python -m dvbaros.dashboard status --database ./data/dvbaros.db --task-id T-MAIN
+```
+
+The verifier used by the demonstration is an explicitly labelled **test-only fixture**. It is not authentication and not a Project Director decision. Production/default verification is fail-closed and requires a genuinely recorded approval decision through `ApprovalService`.
+
 ## Requirements
 
 - Python 3.11+
@@ -102,9 +120,23 @@ src/dvbaros/
   services/
     audit_service.py
     approval_service.py
+    task_dependencies.py
+    task_queue.py
+    orchestrator.py
+    workforce.py
+    workers.py
+    coding_agent.py
+    quality_gate.py
+    compute_manager.py
+    checkpoint.py
+  dashboard/
+    __init__.py
+    __main__.py
+    status.py
 tests/
   unit/
   integration/
+scripts/run_mvp_demo.py
 config/.env.example
 .github/workflows/ci.yml
 ```
@@ -127,10 +159,11 @@ config/.env.example
 - [ADR-0002: Agent Feedback and Notification Bridge](documentation/decisions/ADR-0002-agent-feedback-notification-bridge.md)
 - [ADR-0003: GitHub Actions CI/CD decision](documentation/decisions/ADR-0003-github-actions-ci-cd.md)
 - [ADR-0004: Phase 1 implementation boundary](documentation/decisions/ADR-0004-phase-1-implementation-boundary.md)
+- [ADR-0005: Phases 2–8 local MVP boundary](documentation/decisions/ADR-0005-phases-2-8-mvp-boundary.md)
 - [Phase 1 implementation brief](documentation/implementation/PHASE_1_OPENCODE_BRIEF.md)
 - [Phase 1 implementation report](documentation/implementation/PHASE_1_IMPLEMENTATION_REPORT.md)
 - [Decision records](documentation/decisions/)
 
 ## Current limitations
 
-Provider APIs, quota telemetry, operational Kaggle/Colab adapters, the workforce orchestrator, AFNB push delivery, dashboard/deployment, competition submission and Development Plane workspace/coding-agent adapters are future increments. AFNB's initial ntfy/Android design is specified but not implemented. Availability and free-tier terms must be revalidated before implementation.
+The Phases 2–8 increment implements a deterministic local orchestrator, workforce, dry-run adapters, quality gate, continuity services and a local read-only CLI. It does **not** implement live provider APIs, quota telemetry, operational Kaggle/Colab provisioning, live GitHub writes, real authentication, AFNB push delivery, hosted dashboard/deployment, competition submission or Development Plane workspace/coding-agent control. Those remain future increments; availability and free-tier terms must be revalidated before implementation. Mocks, interfaces and dry-run adapters are not live integrations.

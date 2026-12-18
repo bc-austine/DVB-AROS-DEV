@@ -240,4 +240,10 @@ Each phase requires acceptance evidence and Project Director approval before exp
 
 ## 18. Architectural decision reference
 
-The two-plane separation is recorded in ADR-0002. ADR-0001 remains applicable to the initial local-first software foundation, but does not prescribe the final operational deployment environment. ADR-0003 records the GitHub Actions CI/CD decision.
+The two-plane separation is recorded in ADR-0002. ADR-0001 remains applicable to the initial local-first software foundation, but does not prescribe the final operational deployment environment. ADR-0003 records the GitHub Actions CI/CD decision. ADR-0005 records the Phases 2–8 local MVP boundary.
+
+## 19. Phases 2–8 local MVP increment
+
+The authorised increment adds a deterministic local vertical slice: an orchestrator with durable task queue and dependency checks, a stable specialist workforce with mock workers, provider-independent coding-agent and compute dry-run adapters, a local quality gate with non-secret evidence, checkpoint/handover continuity with bounded retries, and a read-only CLI dashboard. SQLite schema version 2 is additive and version-gated against the verified Phase 1 baseline.
+
+All approval decisions used by the local demonstration come from an explicitly labelled test-only verifier fixture. Production wiring remains fail-closed. No live provider, GitHub write, compute provisioning, authentication, credential, deployment or external submission capability is included. The detailed boundary and limitations are in ADR-0005.
