@@ -80,6 +80,16 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(payload, sort_keys=True)
 
 
+def _utc_converter(secs: float | None):  # type: ignore[no-untyped-def]
+    import time
+    return time.gmtime(secs)
+
+
+class UtcJsonFormatter(JsonFormatter):
+    """JSON formatter that emits explicit UTC timestamps."""
+    converter = staticmethod(_utc_converter)  # type: ignore[assignment]
+
+
 def configure_logging(settings: Settings) -> None:
     """Configure root logging with a single redacting JSON handler."""
     root = logging.getLogger()
@@ -92,7 +102,9 @@ def configure_logging(settings: Settings) -> None:
     handler = logging.StreamHandler()
     handler._dvbaros_handler = True  # type: ignore[attr-defined]
     handler.addFilter(SecretRedactingFilter())
-    handler.setFormatter(JsonFormatter())
+    formatter = UtcJsonFormatter()
+    formatter.converter = _utc_converter  # type: ignore[assignment]
+    handler.setFormatter(formatter)
     root.addHandler(handler)
 
 

@@ -37,6 +37,25 @@ def test_exception_traceback_is_redacted(
     assert "[REDACTED]" in captured.err
 
 
+def test_short_secret_and_access_key_are_redacted_in_message_and_exception(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    short_secret = "abc"  # shorter than 6 chars; must still be redacted
+    access_secret = "access-secret-value"
+    monkeypatch.setenv("DVB_AROS_ACCESS_KEY", access_secret)
+    monkeypatch.setenv("DVB_AROS_API_TOKEN", short_secret)
+    configure_logging(Settings())
+    logging.getLogger("dvbaros.test").info("token=%s access=%s", short_secret, access_secret)
+    try:
+        raise RuntimeError(f"boom {short_secret} {access_secret}")
+    except RuntimeError:
+        logging.getLogger("dvbaros.test").exception("failed")
+    captured = capsys.readouterr().err
+    assert short_secret not in captured
+    assert access_secret not in captured
+    assert "[REDACTED]" in captured
+
+
 def test_custom_string_log_fields_are_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
     secret = "custom-field-value"
     monkeypatch.setenv("DVB_AROS_CONTEXT_SECRET", secret)

@@ -180,7 +180,7 @@ def test_secret_like_metadata_keys_are_rejected() -> None:
 
 @pytest.mark.parametrize(
     "bad_key",
-    ["api_key", "API-Key", "apiKey", "access_token", "client_secret", "password", "private_key", "authorization", "credential"],
+    ["api_key", "API-Key", "apiKey", "access_key", "ACCESS-KEY", "accessKey", "access_token", "client_secret", "password", "private_key", "authorization", "credential"],
 )
 def test_secret_like_keys_are_rejected_recursively(bad_key: str) -> None:
     with pytest.raises(ValidationError):
@@ -204,7 +204,7 @@ def test_secret_like_keys_in_configuration_and_metrics_are_rejected() -> None:
             dataset_version="v1",
             dependency_specification_reference="requirements.lock",
             environment_id="env-1",
-            configuration={"outer": {"api_key": "placeholder-value"}},
+            configuration={"outer": {"access_key": "placeholder-value"}},
         )
     with pytest.raises(ValidationError) as exc_info:
         ExperimentResult(
@@ -218,6 +218,16 @@ def test_secret_like_keys_in_configuration_and_metrics_are_rejected() -> None:
     assert "JSON object keys must not identify secret values" in message
     assert "client_secret" not in message
     assert "placeholder-value" not in message
+
+    # access_key variant must also be rejected in metrics (scalar value isolates key validator)
+    with pytest.raises(ValidationError):
+        ExperimentResult(
+            id="result-secret-metrics2",
+            experiment_id="experiment-1",
+            status="completed",
+            started_at=FIXED,
+            metrics={"accessKey": 1},
+        )
 
 
 def test_valid_metrics_are_preserved() -> None:

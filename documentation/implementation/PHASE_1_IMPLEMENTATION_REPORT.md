@@ -1,8 +1,10 @@
-# Phase 1 Implementation Report
+# Phase 1 Implementation Report (Historical Initial-Session Record)
+
+> **Status: HISTORICAL (initial implementation session only).** This document records the *initial* Phase 1 local implementation session and its original local verification state. It is **not** the current authoritative status report. For the current, verified PR state (including remediation commits, full test counts, and GitHub Actions CI evidence), see the authoritative report: [`documentation/implementation/pr-reports/PR-8-completion-report.md`](pr-reports/PR-8-completion-report.md) and PR #8.
 
 **Issue:** #7 — Phase 1 – Operations Plane Local Foundation
 **Branch:** `feat/phase-1-operations-foundation`
-**Status:** Implemented locally; CI not yet observed on GitHub
+**Original session status (historical):** Implemented locally during the initial session; CI had not yet been observed on GitHub at the time of this initial report. (Subsequent CI runs and remediations are recorded in the authoritative PR #8 completion report.)
 
 ## Baseline findings
 

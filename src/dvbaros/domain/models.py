@@ -85,6 +85,8 @@ _SECRET_LIKE_KEY_MARKERS = (
     "passwd",
     "api_key",
     "apikey",
+    "access_key",
+    "accesskey",
     "credential",
     "private_key",
     "authorization",

@@ -13,9 +13,9 @@ import re
 import traceback
 
 _REDACTED = "[REDACTED]"
-_MIN_SECRET_VALUE_LENGTH = 6
+# No minimum length: short secrets must not leak. Empty values are ignored.
 _SECRET_ENV_NAME_PATTERN = re.compile(
-    r"(TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|CREDENTIAL|PRIVATE_KEY|AUTH|COOKIE|SESSION)",
+    r"(TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|ACCESS_KEY|ACCESSKEY|CREDENTIAL|PRIVATE_KEY|AUTH|COOKIE|SESSION)",
     re.IGNORECASE,
 )
 
@@ -24,7 +24,7 @@ def _sensitive_environment_values() -> tuple[str, ...]:
     """Return distinct secret-like environment values, longest first."""
     values: set[str] = set()
     for name, value in os.environ.items():
-        if _SECRET_ENV_NAME_PATTERN.search(name) and len(value) >= _MIN_SECRET_VALUE_LENGTH:
+        if value and _SECRET_ENV_NAME_PATTERN.search(name):
             values.add(value)
     return tuple(sorted(values, key=len, reverse=True))
 

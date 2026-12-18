@@ -25,6 +25,6 @@ Task completion evidence, reports and recovery checkpoints must be durably store
 
 ## Consequences
 - The Project Director receives a mobile signal without needing to monitor the agent's terminal.
-- The review handoff remains human-controlled; there is no unsupported claim that a webhook can inject content into the current AI assistant conversation.
+- The review handoff remains human-controlled; there is no unsupported claim that a webhook can inject content into the current coding-agent conversation.
 - Notification delivery failures do not erase completion reports or task state.
 - An always-on runtime may be considered later, but it is a separate deployment and budget decision.
