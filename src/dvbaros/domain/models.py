@@ -33,6 +33,7 @@ from dvbaros.domain.enums import (
     DependencyKind,
     EnvironmentKind,
     EnvironmentStatus,
+    EvidenceStatus,
     ExperimentStatus,
     GatedActionType,
     HandoverStatus,
@@ -428,6 +429,25 @@ class Checkpoint(FoundationModel):
     location: NonEmptyText
     code_commit: NonEmptyText
     created_at: UtcTimestamp = Field(default_factory=utc_now)
+    metadata: JsonObject = Field(default_factory=dict)
+
+
+class EvidenceRecord(FoundationModel):
+    """Non-secret evidence about a locally executed check or dry-run decision.
+
+    Raw command output is deliberately not stored. A digest and exit code are
+    sufficient for verification without risking secret leakage through logs.
+    """
+
+    id: NonEmptyText
+    task_id: NonEmptyText
+    evidence_type: NonEmptyText
+    status: EvidenceStatus
+    command: NonEmptyText
+    exit_code: int
+    output_digest: NonEmptyText
+    artefact_reference: NonEmptyText | None = None
+    captured_at: UtcTimestamp = Field(default_factory=utc_now)
     metadata: JsonObject = Field(default_factory=dict)
 
 

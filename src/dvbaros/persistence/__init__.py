@@ -1,26 +1,38 @@
 """Local SQLite persistence behind repository boundaries."""
 
+from dvbaros.persistence.continuity_repository import (
+    CheckpointRepository,
+    HandoverPackageRepository,
+)
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
+from dvbaros.persistence.dependency_repository import TaskDependencyRepository
 from dvbaros.persistence.errors import (
     DuplicateRecordError,
     RecordNotFoundError,
     SchemaVersionError,
 )
+from dvbaros.persistence.evidence_repository import EvidenceRepository
 from dvbaros.persistence.repositories import (
     ApprovalDecisionRepository,
     ApprovalRequestRepository,
     AuditEventRepository,
     TaskRepository,
 )
+from dvbaros.persistence.specialist_repository import SpecialistRepository
 
 __all__ = [
     "ApprovalDecisionRepository",
     "ApprovalRequestRepository",
     "AuditEventRepository",
+    "CheckpointRepository",
     "Database",
     "DuplicateRecordError",
+    "EvidenceRepository",
+    "HandoverPackageRepository",
     "RecordNotFoundError",
     "SCHEMA_VERSION",
     "SchemaVersionError",
+    "SpecialistRepository",
+    "TaskDependencyRepository",
     "TaskRepository",
 ]

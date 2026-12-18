@@ -84,6 +84,21 @@ class GatedActionType(StrEnum):
     DESTRUCTIVE_DATA_OPERATION = "destructive_data_operation"
     GITHUB_MERGE = "github_merge"
     PROVIDER_POLICY_CHANGE = "provider_policy_change"
+    # Additive for the Phases 2-8 local MVP: running an operational task requires
+    # a recorded Project Director decision. This is not an external side effect.
+    OPERATIONAL_TASK_EXECUTION = "operational_task_execution"
+
+
+class EvidenceStatus(StrEnum):
+    PASSED = "passed"
+    FAILED = "failed"
+    ERROR = "error"
+
+
+class RetryAction(StrEnum):
+    RETRY = "retry"
+    FALLBACK = "fallback"
+    TERMINAL = "terminal"
 
 
 class HealthStatus(StrEnum):
@@ -181,3 +196,12 @@ class AuditEventType(StrEnum):
     GATED_ACTION_DENIED = "gated_action.denied"
     CONFIGURATION_CHANGED = "configuration.changed"
     SYSTEM_EVENT = "system.event"
+    # Additive for the Phases 2-8 local MVP.
+    TASK_TRANSITIONED = "task.transitioned"
+    TASK_DISPATCHED = "task.dispatched"
+    DEPENDENCIES_CHECKED = "task.dependencies_checked"
+    EVIDENCE_RECORDED = "evidence.recorded"
+    COMPUTE_TARGET_SELECTED = "compute.target_selected"
+    CHECKPOINT_RECORDED = "checkpoint.recorded"
+    CHECKPOINT_RESTORED = "checkpoint.restored"
+    HANDOVER_RECORDED = "handover.recorded"

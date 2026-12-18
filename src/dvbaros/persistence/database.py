@@ -1,4 +1,4 @@
-"""SQLite connection management and migration-ready schema initialisation."""
+"""SQLite connection management and version-gated, additive schema migration."""
 
 from __future__ import annotations
 
@@ -9,9 +9,13 @@ from typing import Iterator
 
 from dvbaros.persistence.errors import SchemaVersionError
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+"""Current schema version. Version 1 is the verified Phase 1 baseline."""
 
-SCHEMA_SQL = """
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, SCHEMA_VERSION})
+"""Versions this code can open. Version 1 is migrated additively to version 2."""
+
+V1_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -71,9 +75,84 @@ CREATE INDEX IF NOT EXISTS idx_audit_events_entity ON audit_events(entity_type, 
 CREATE INDEX IF NOT EXISTS idx_audit_events_occurred_at ON audit_events(occurred_at);
 """
 
-SCHEMA_STATEMENTS: tuple[str, ...] = tuple(
-    statement.strip() for statement in SCHEMA_SQL.split(";") if statement.strip()
-)
+V2_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS task_dependencies (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    depends_on_task_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    metadata TEXT NOT NULL,
+    UNIQUE (task_id, depends_on_task_id)
+);
+
+CREATE TABLE IF NOT EXISTS specialists (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    instructions TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    metadata TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS evidence_records (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    status TEXT NOT NULL,
+    command TEXT NOT NULL,
+    exit_code INTEGER NOT NULL,
+    output_digest TEXT NOT NULL,
+    artefact_reference TEXT,
+    captured_at TEXT NOT NULL,
+    metadata TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS checkpoints (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    location TEXT NOT NULL,
+    code_commit TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    metadata TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS handover_packages (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    from_specialist_id TEXT NOT NULL,
+    to_specialist_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    context_reference TEXT,
+    created_at TEXT NOT NULL,
+    metadata TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_task ON task_dependencies(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_dependencies_depends ON task_dependencies(depends_on_task_id);
+CREATE INDEX IF NOT EXISTS idx_evidence_records_task ON evidence_records(task_id);
+CREATE INDEX IF NOT EXISTS idx_checkpoints_task ON checkpoints(task_id);
+CREATE INDEX IF NOT EXISTS idx_handover_packages_task ON handover_packages(task_id);
+"""
+
+
+def _statements(sql: str) -> tuple[str, ...]:
+    return tuple(statement.strip() for statement in sql.split(";") if statement.strip())
+
+
+SCHEMA_V1_STATEMENTS: tuple[str, ...] = _statements(V1_SCHEMA_SQL)
+SCHEMA_V2_STATEMENTS: tuple[str, ...] = _statements(V2_SCHEMA_SQL)
+
+SCHEMA_SQL = V1_SCHEMA_SQL + "\n" + V2_SCHEMA_SQL
+SCHEMA_STATEMENTS: tuple[str, ...] = SCHEMA_V1_STATEMENTS + SCHEMA_V2_STATEMENTS
+"""All statements for a fresh schema. Kept as a module attribute for test isolation."""
+
+MIGRATION_STATEMENTS: tuple[str, ...] = SCHEMA_V2_STATEMENTS
+"""Additive statements applied only when migrating a verified version 1 database."""
 
 
 class Database:
@@ -159,25 +238,48 @@ class Database:
             raise SchemaVersionError(
                 "schema_meta schema_version is not an integer; refusing to execute DDL"
             ) from exc
-        if current != SCHEMA_VERSION:
+        if current not in SUPPORTED_SCHEMA_VERSIONS:
             raise SchemaVersionError(
-                f"unsupported schema version {current}; expected {SCHEMA_VERSION}"
+                f"unsupported schema version {current}; supported versions: "
+                f"{sorted(SUPPORTED_SCHEMA_VERSIONS)}"
             )
         return current
 
     def initialize(self) -> None:
-        """Initialise an empty database; never run DDL on an unsupported schema."""
+        """Initialise or additively migrate a database, never past an unsafe state.
+
+        A fresh database receives all schema statements in one transaction. A version 1
+        database receives only the additive version 2 statements, in one transaction, so
+        a failure leaves the version 1 data and version marker unchanged. A current or
+        unsupported database receives no DDL at all.
+        """
         connection = self.connect()
         with self.transaction() as active:
             current = self._read_schema_version(active)
             if current == SCHEMA_VERSION:
                 return
-            for statement in SCHEMA_STATEMENTS:
+            if current is None:
+                statements = SCHEMA_STATEMENTS
+            elif current == 1:
+                statements = MIGRATION_STATEMENTS
+            else:  # Defensive: unsupported versions are rejected above.
+                raise SchemaVersionError(
+                    f"unsupported schema version {current}; refusing to execute DDL"
+                )
+
+            for statement in statements:
                 active.execute(statement)
-            active.execute(
-                "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?)",
-                (str(SCHEMA_VERSION),),
-            )
+
+            if current is None:
+                active.execute(
+                    "INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?)",
+                    (str(SCHEMA_VERSION),),
+                )
+            else:
+                active.execute(
+                    "UPDATE schema_meta SET value = ? WHERE key = 'schema_version'",
+                    (str(SCHEMA_VERSION),),
+                )
 
     def close(self) -> None:
         if self._connection is not None:

@@ -21,7 +21,7 @@ from dvbaros.domain.models import (
     Task,
 )
 from dvbaros.persistence import database as database_module
-from dvbaros.persistence.database import Database
+from dvbaros.persistence.database import SCHEMA_VERSION, Database
 from dvbaros.persistence.errors import (
     DuplicateRecordError,
     RecordNotFoundError,
@@ -52,7 +52,7 @@ def test_database_initialises_with_expected_schema(memory_database: Database) ->
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
     assert row is not None
-    assert row["value"] == "1"
+    assert row["value"] == str(SCHEMA_VERSION)
 
 
 def test_task_repository_crud(memory_database: Database) -> None:
