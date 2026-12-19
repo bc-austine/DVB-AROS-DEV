@@ -58,7 +58,7 @@ Remove arbitrary command execution from the local quality gate without expanding
 
 ### Working-directory policy
 
-The default trusted root is the repository root derived from the service module location. Explicit trusted roots may be configured by the service constructor. Roots must exist and be directories. The requested working directory is resolved strictly, then must equal one of the configured roots. This rejects traversal, symlink escapes and unapproved subdirectories.
+The default trusted root is discovered only when the service module is inside a source checkout containing both `pyproject.toml` and `src/dvbaros`. If that cannot be established (for example, a non-editable installed package), callers must configure trusted roots explicitly; the service fails closed rather than guessing a broad system directory. Explicit roots must exist and be directories. The requested working directory is resolved strictly, then must equal one of the configured roots. This rejects traversal, symlink escapes and unapproved subdirectories.
 
 ### Process and evidence handling
 
@@ -104,9 +104,9 @@ The branch was pushed and GitHub Actions CI was triggered. Initial CI exposed a 
 |---|---|
 | First CI attempt | Failed; identified legacy call sites and missing report |
 | Intermediate CI | Failed on one test assertion that matched the `output_digest` field name |
-| Python 3.11 | **151 passed** |
-| Python 3.12 | **151 passed** |
-| Python 3.13 | **151 passed** |
+| Python 3.11 | **152 passed** |
+| Python 3.12 | **152 passed** |
+| Python 3.13 | **152 passed** |
 | PR completion report validation | **Passed** |
 
 A failed initial run is retained as diagnostic evidence and is not represented as a successful verification. The final report must be updated with exact run IDs and results once the latest commit's CI completes.
@@ -127,12 +127,12 @@ The latest-head repository CI workflow completed Python compilation, OpenCode wo
 
 ## CI/CD Evidence
 
-Implementation-head PR-triggered run: [50555059626](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626), head `940f7b63c40aaa732edb3f6f9c7cf6aa4d9a5056`, completed successfully.
+Latest implementation-head PR-triggered run: [50555167420](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555167420), head `6e7ea6cf6830624a7eddee1a30cf69560bec527c`, completed successfully.
 
-- [PR completion report](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509967) — success.
-- [Tests (Python 3.11)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509833) — success, 151 passed.
-- [Tests (Python 3.12)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509499) — success, 151 passed.
-- [Tests (Python 3.13)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509796) — success, 151 passed.
+- [PR completion report](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555167420/job/155992843822) — success.
+- [Tests (Python 3.11)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555167420/job/155992844163) — success, 152 passed.
+- [Tests (Python 3.12)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555167420/job/155992844167) — success, 152 passed.
+- [Tests (Python 3.13)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555167420/job/155992844095) — success, 152 passed.
 - CI also completed Python compilation and OpenCode workflow YAML validation within each test job.
 - Earlier failed runs are retained as diagnostic history and are not treated as acceptance evidence.
 
