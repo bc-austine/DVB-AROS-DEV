@@ -57,9 +57,11 @@ def main() -> int:
         ]
         for item in args.allowed_path:
             command += ["--allowed-path", item]
+        approved_provider_keys = {"GROQ_API_KEY"}
         child_env = {
             k: v for k, v in os.environ.items()
-            if not any(x in k.upper() for x in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL", "GITHUB_", "GH_TOKEN"))
+            if k in approved_provider_keys
+            or not any(x in k.upper() for x in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL", "GITHUB_", "GH_TOKEN"))
         }
         child = subprocess.Popen(command, cwd=workspace, env=child_env)
         while child.poll() is None:
