@@ -87,13 +87,14 @@ def build_pr_completion_report(
         or "- No test commands were reported by the agent; independent PR CI is required."
     )
     blockers = "\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
+    execution_environment = "ephemeral GitHub Actions runner" if report.github_run_id else "authorised local PC"
     return f"""# PR Completion Report
 
 ## Executive Summary
 
 {report.summary}
 
-Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a pull request for independent review.
+Task `{task_id}` was implemented by OpenCode on an {execution_environment} and submitted as a pull request for independent review.
 
 ## Objectives and Scope
 
@@ -435,7 +436,11 @@ def main() -> int:
             f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
         )
         repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
-        run_url = f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+        run_url = (
+            f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+            if report.github_run_id
+            else "Local execution on an authorised PC; no GitHub Actions run URL."
+        )
         pr_report_path.parent.mkdir(parents=True, exist_ok=True)
         pr_report_path.write_text(
             build_pr_completion_report(
