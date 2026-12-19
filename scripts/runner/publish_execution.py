@@ -16,6 +16,8 @@ from typing import Any
 
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.domain.models import ExecutionReport
+from dvbaros.persistence.database import Database
+from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
 from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
 
 
@@ -339,6 +341,47 @@ def main() -> int:
 
     run(["git", "add", "--", checkpoint_dir.as_posix()])
     run(["git", "commit", "-m", f"aros: preserve execution {args.execution_id}"])
+    run(["git", "push", "origin", branch])
+
+    code_commit = run(["git", "rev-parse", "HEAD"])
+    repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
+    crce_bundle_path = checkpoint_dir / "crce-bundle.json"
+    crce_metadata = {
+        "execution_id": args.execution_id,
+        "execution_status": report.status.value,
+        "changed_files": list(report.changed_files),
+        "patch_sha256": checkpoint_data.get("patch_sha256"),
+        "opencode_session_id": report.opencode_session_id,
+        "opencode_event_count": report.opencode_event_count,
+        "opencode_tool_call_count": report.opencode_tool_call_count,
+        "github_run_id": report.github_run_id,
+    }
+    crce_bundle = CheckpointSnapshotService.create_bundle(
+        Database(":memory:"),
+        task_id=args.task_id,
+        job_id=args.execution_id,
+        code_commit=code_commit,
+        location=f"github:{repository}:{branch}:{checkpoint_dir.as_posix()}",
+        summary=report.summary,
+        from_specialist_id="opencode",
+        to_specialist_id="technical_reviewer",
+        context_reference=f"{branch}:{report_rel.as_posix()}",
+        metadata=crce_metadata,
+    )
+    crce_checkpoint_id = crce_bundle["checkpoint"]["id"]
+    report_data["checkpoint_id"] = crce_checkpoint_id
+    report_data["checkpoint_reference"] = f"{branch}:{crce_bundle_path.as_posix()}"
+    report_data["checkpoint_durable"] = True
+    validated_report = ExecutionReport.model_validate(report_data)
+    write_json(report_rel, validated_report.model_dump(mode="json"))
+    checkpoint_data["crce_checkpoint_id"] = crce_checkpoint_id
+    checkpoint_data["crce_bundle_reference"] = f"{branch}:{crce_bundle_path.as_posix()}"
+    checkpoint_data["code_commit"] = code_commit
+    checkpoint_data["checkpoint_durable"] = True
+    write_json(checkpoint_rel, checkpoint_data)
+    write_json(crce_bundle_path, crce_bundle)
+    run(["git", "add", "--", checkpoint_dir.as_posix()])
+    run(["git", "commit", "-m", "aros: export CRCE checkpoint and handover bundle"])
     run(["git", "push", "origin", branch])
 
     pr_url = ""
