@@ -29,6 +29,7 @@
   "patch_available": true,
   "patch_sha256": "d2e8a0a79cf4582b005357799cacac9dd9a712b39331ace8e0728ce86760344b",
   "published_at": "2026-12-19T23:05:03.160149+00:00",
+  "pull_request_url": "https://github.com/bc-austine/DVB-AROS-DEV/pull/6",
   "schema_version": 1,
   "status": "completed",
   "task_id": "aros-runner-smoke-001"

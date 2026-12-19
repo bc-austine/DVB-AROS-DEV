@@ -18,7 +18,7 @@
   "opencode_event_count": 13,
   "opencode_session_id": "ses_d6f7322b0ffeuZk3TZcowFgbKp",
   "opencode_tool_call_count": 3,
-  "pull_request_url": null,
+  "pull_request_url": "https://github.com/bc-austine/DVB-AROS-DEV/pull/6",
   "started_at": "2026-12-19T23:04:39.948084Z",
   "status": "completed",
   "summary": "Created documentation/commissioning/SMOKE-TEST.md containing a concise commissioning smoke-test note covering purpose, execution by OpenCode on a GitHub-hosted Actions runner, requirement for independent review and Project Director approval, and the absence of authorisation for PROD deployment or automatic merge. No other repository files were modified.",
