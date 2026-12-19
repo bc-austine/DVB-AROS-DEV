@@ -121,8 +121,8 @@ class CheckpointSnapshotService:
             HandoverPackageRepository(self._database),
             AuditService(self._database),
         )
-        return checkpoint_service.resume(
-            checkpoint.task_id,
+        return checkpoint_service.resume_checkpoint(
+            checkpoint.id,
             expected_code_commit=expected_code_commit,
             actor_id=actor_id,
         )
