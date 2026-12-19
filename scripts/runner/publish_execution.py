@@ -453,7 +453,7 @@ def main() -> int:
         checkpoint_data["pull_request_url"] = pr_url
         write_json(checkpoint_rel, checkpoint_data)
 
-    match = re.search(r"/pull/(\d+)$", pr_url)
+        try:
             pr_number = pull_request_number(pr_url)
         except ValueError as exc:
             raise SystemExit(str(exc)) from exc
