@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
 import sys
-import threading
+import tempfile
 import time
 import uuid
 from pathlib import Path
+
+from dvbaros.redaction import redact_sensitive_text
 
 from distributed_runtime import (
     CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,
@@ -125,6 +128,64 @@ def main() -> int:
             time.sleep(25)
         if lost:
             raise CoordinationError(lost[0])
+
+        # Trusted publication runs only after OpenCode has exited. The GitHub
+        # credential is retrieved for this publisher process only and never
+        # enters the OpenCode child environment.
+        artifact_dir = workspace / ".aros-runner" / "local-output"
+        report_file = artifact_dir / "execution-report.json"
+        report_status = ""
+        if report_file.is_file():
+            report_status = json.loads(report_file.read_text(encoding="utf-8")).get("status", "")
+        publisher_worktree = Path(tempfile.mkdtemp(prefix="dvbaros-publisher-"))
+        try:
+            subprocess.run(
+                ["git", "worktree", "add", "--detach", str(publisher_worktree), f"origin/{args.base_branch}"],
+                cwd=workspace, check=True, capture_output=True, text=True,
+            )
+            token_result = subprocess.run(
+                ["gh", "auth", "token"], capture_output=True, text=True, check=True,
+            )
+            publisher_token = token_result.stdout.strip()
+            if not publisher_token:
+                raise CoordinationError("GitHub CLI returned no publisher credential.")
+            publisher_env = os.environ.copy()
+            publisher_env["GH_TOKEN"] = publisher_token
+            publisher_env["GITHUB_REPOSITORY"] = args.repo
+            publisher_env.pop("GROQ_API_KEY", None)
+            publisher_command = [
+                sys.executable, str(workspace / "scripts/runner/publish_execution.py"),
+                "--artifact-dir", str(artifact_dir),
+                "--task-id", args.task_id,
+                "--execution-id", execution_id,
+                "--status", report_status,
+                "--agent-job-result", "success" if child.returncode == 0 else "failure",
+                "--base-ref", args.base_branch,
+                "--max-files", str(args.max_files),
+            ]
+            for item in args.allowed_path:
+                publisher_command += ["--allowed-path", item]
+            published = subprocess.run(
+                publisher_command, cwd=publisher_worktree, env=publisher_env,
+                capture_output=True, text=True, check=False,
+            )
+            publisher_log = redact_sensitive_text((published.stdout or "") + "\\n" + (published.stderr or ""))
+            (artifact_dir / "publisher.log").write_text(publisher_log, encoding="utf-8")
+            publisher_token = ""
+            if published.returncode != 0:
+                raise CoordinationError(
+                    "Trusted publisher failed. Local execution evidence is preserved; inspect publisher.log."
+                )
+            print(redact_sensitive_text(published.stdout or ""), flush=True)
+        finally:
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(publisher_worktree)],
+                cwd=workspace, capture_output=True, text=True, check=False,
+            )
+            try:
+                publisher_worktree.rmdir()
+            except OSError:
+                pass
         return child.returncode or 0
     finally:
         stop.set()
