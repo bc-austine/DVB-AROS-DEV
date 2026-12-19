@@ -21,6 +21,14 @@ from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
 from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
 
 
+ALLOWED_BASE_REFS = frozenset({"main", "feat/phases-2-8-mvp-integration"})
+
+
+def validate_base_ref(base_ref: str) -> None:
+    if base_ref not in ALLOWED_BASE_REFS:
+        raise ValueError("The requested publisher base branch is not authorised.")
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--artifact-dir", required=True, type=Path)
@@ -191,8 +199,10 @@ This PR must not be merged until independent technical review is complete, all r
 
 def main() -> int:
     args = parse_args()
-    if args.base_ref != "main":
-        raise SystemExit("The initial runner publisher is restricted to base branch main.")
+    try:
+        validate_base_ref(args.base_ref)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", args.execution_id):
         raise SystemExit("Invalid execution ID.")
     if not args.allowed_path or args.max_files < 1:
