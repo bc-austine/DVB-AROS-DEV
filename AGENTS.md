@@ -76,7 +76,7 @@ The approved OpenCode runner architecture is defined in `documentation/architect
 - OpenCode runs only in ephemeral GitHub Actions `ubuntu-latest` runners; never use Codespaces or a persistent Operations Plane host for this workflow.
 - Use free inference only. Do not select paid models, paid fallbacks, credits, auto-recharge or quota workarounds. Stop safely when free inference is unavailable.
 - The agent job is read-only at GitHub level. Never request, expose or use repository write credentials from the OpenCode process.
-- Do not push branches, create PRs, approve reviews, merge, publish releases, deploy or promote to PROD from the agent process. A separate least-privilege publisher job handles successful patch publication and opens a draft PR.
+- Do not push branches, create PRs, approve reviews, merge, publish releases, deploy or promote to PROD from the agent process. A separate least-privilege publisher job handles successful patch publication and opens a PR for independent review.
 - Every run must have a unique execution ID and preserve structured progress, outcome, logs, change summary, test evidence and a verified CRCE checkpoint.
 - Never treat a missing report, timeout, cancellation, failed artifact upload or publisher error as success.
 - Never claim a checkpoint was saved unless durable storage and integrity checks confirm it.
