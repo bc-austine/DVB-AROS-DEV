@@ -141,3 +141,20 @@ AFNB notification is queued only after the report and checkpoint are durably sto
 10. Open a draft PR for independent review. Do not merge without explicit Project Director approval.
 
 Acceptance requires evidence for each failure mode, proof that the agent job has no repository write permission, proof that OpenCode cannot access publisher credentials, no paid model route or fallback, and successful PR CI. No PROD changes are in scope.
+
+
+## 13. Initial runner experiments (19 December 2026)
+
+The following checks were performed on the actual DEV GitHub-hosted `ubuntu-latest` runner:
+
+| Check | Result | Evidence |
+|---|---|---|
+| Install OpenCode CLI v2.6.4 | Passed | [Model availability probe](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50515926206) |
+| Discover model catalogue without API credentials | Passed; ten `opencode/` free model entries listed | [Model availability probe](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50515926206) |
+| Run one inference request with `opencode/deepseek-v4.1-flash-free` and no credentials | Passed; expected response returned and OpenCode JSON event reported cost 0 | [Free inference probe](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50515999876) |
+| Use OpenCode file-write and shell tools | File creation and shell invocation succeeded; the test command failed because that diagnostic workspace had not installed the project dependencies | [Workspace tool probe](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516091427) |
+| Run the restricted permission configuration after project dependencies were installed | Not verified: the free-inference service returned HTTP 429 before any tool call | [Restricted tool probe](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516241026) |
+
+The HTTP 429 response identified the provider's free-usage limit and a retry delay of approximately 3,691 seconds. No paid route was attempted. This is an observed quota limitation, not evidence that the repository permission configuration or GitHub runner failed. Do not retry before the reported wait expires; subsequent work must still stop safely if the free quota remains exhausted.
+
+The current project permission policy is recorded in the root `opencode.json`. Its restricted mode must be re-tested when free inference becomes available. Until that test passes, the live task runner is not accepted for production engineering assignments.
