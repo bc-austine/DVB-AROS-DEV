@@ -1,27 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO="${AROS_REPOSITORY:-bc-austine/DVB-AROS-DEV}"
-BASE_BRANCH="${AROS_BASE_BRANCH:-main}"
 ROOT="${AROS_WORKSPACE:-$PWD}"
-echo "DVB-AROS local OpenCode preflight"
-case "$(uname -s)" in Linux|Darwin) ;; *) echo "Use provision-local.ps1 on Windows."; exit 2;; esac
+HOME_AROS="${HOME}/.dvbaros"
+VENV="$HOME_AROS/venv"
+NPM_PREFIX="$HOME_AROS/npm"
 command -v git >/dev/null || { echo "Git is required."; exit 2; }
 command -v python3 >/dev/null || { echo "Python 3.11+ is required."; exit 2; }
 python3 -c 'import sys; assert sys.version_info >= (3,11), "Python 3.11+ required"'
 command -v node >/dev/null || { echo "Node.js 22+ is required."; exit 2; }
-node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)' || { echo "Node.js 22+ required."; exit 2; }
-command -v opencode >/dev/null || { echo "Install the pinned OpenCode CLI using the official instructions: https://opencode.ai/docs/"; exit 2; }
-command -v gh >/dev/null || { echo "GitHub CLI is required for the shared DEV lock."; exit 2; }
-gh auth status >/dev/null 2>&1 || { echo "Authenticate with GitHub CLI using a DEV-only account/token before continuing."; exit 2; }
-if [ ! -d "$ROOT/.git" ]; then
-  echo "Workspace is not a DEV repository. Clone it manually first, then rerun this preflight."
-  exit 2
-fi
+node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)'
+command -v gh >/dev/null || { echo "Install GitHub CLI from https://cli.github.com/"; exit 2; }
+gh auth status >/dev/null 2>&1 || { echo "Authenticate GitHub CLI with DEV-only permissions first."; exit 2; }
+if [ ! -d "$ROOT/.git" ]; then echo "Clone the DEV repository manually, then rerun."; exit 2; fi
 REMOTE="$(git -C "$ROOT" remote get-url origin)"
 case "$REMOTE" in *"$REPO"*) ;; *) echo "Origin is not the authorised DEV repository."; exit 2;; esac
-if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then
-  echo "Worktree is dirty. Preserve/review your changes before any sync; nothing was changed."
-  exit 2
+if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then echo "Dirty worktree; no changes made."; exit 2; fi
+mkdir -p "$HOME_AROS"
+python3 -m venv "$VENV"
+"$VENV/bin/python" -m pip install --upgrade pip
+"$VENV/bin/python" -m pip install -e "$ROOT"
+if ! command -v opencode >/dev/null || ! opencode --version 2>&1 | grep -q "2.6.4"; then
+  npm install --prefix "$NPM_PREFIX" @opencode/cli@2.6.4
 fi
-echo "Prerequisites valid. This preflight does not fetch, pull or load task context."
-echo "Run the managed launcher only after the distributed lock and process guard are installed."
+echo "Provisioned Python environment at $VENV"
+echo "OpenCode CLI target: $NPM_PREFIX/bin/opencode (add this directory to PATH if needed)"
+echo "No repository fetch/pull or task-context load was performed."
