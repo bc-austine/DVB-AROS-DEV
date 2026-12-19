@@ -124,3 +124,14 @@ def test_default_registry_loads_and_keeps_groq_disabled() -> None:
     groq = next(route for route in routes if route.provider == "groq")
     assert groq.enabled is False
     assert groq.verified_free is True
+
+
+
+def test_model_specific_failure_uses_independent_provider_after_local_catalogue() -> None:
+    routes = [
+        route("opencode", "opencode/a", "opencode-account", 1),
+        route("opencode", "opencode/b", "opencode-account", 2),
+        route("groq", "groq/c", "groq-organisation", 3),
+    ]
+    result = next_route(routes, routes[1], "model_scoped", {"opencode/a", "opencode/b"})
+    assert result == routes[2]
