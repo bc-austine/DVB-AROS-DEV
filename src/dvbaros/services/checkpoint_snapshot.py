@@ -71,10 +71,19 @@ class CheckpointSnapshotService:
             context_reference=context_reference,
             metadata=metadata or {},
         )
+        task_events = AuditEventRepository(database).list(
+            entity_type="task", entity_id=task_id, limit=10000
+        )
+        continuity_events = [
+            event
+            for event in task_events
+            if event.metadata.get("checkpoint_id") == checkpoint.id
+            or event.metadata.get("handover_id") == handover.id
+        ]
         return cls.export_bundle(
             checkpoint=checkpoint,
             handover=handover,
-            audit_events=audit.list_recent(limit=10),
+            audit_events=continuity_events,
         )
 
     @classmethod
