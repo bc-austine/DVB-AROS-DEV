@@ -12,6 +12,16 @@ This guide provisions the DEV-only local runner. It does not grant PROD access o
 
 The local OpenCode process is never given the GitHub CLI token. The coordinator invokes gh separately.
 
+## Initial checkout
+
+If this PC does not yet have the DEV repository, authenticate GitHub CLI first, then make the initial clone and select the approved base branch:
+
+    gh repo clone bc-austine/DVB-AROS-DEV
+    cd DVB-AROS-DEV
+    git switch main
+
+Initial clone is a one-time workspace setup. All subsequent fetches, fast-forward updates, context refreshes and task worktree creation are performed by the managed launcher only after it acquires the shared lock.
+
 ## Provisioning
 
 Linux/macOS:
