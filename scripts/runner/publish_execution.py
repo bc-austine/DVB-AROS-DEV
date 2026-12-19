@@ -116,7 +116,7 @@ The validated patch changed the following repository files:
 
 ## Architecture and Design Decisions
 
-The agent ran on an ephemeral `ubuntu-latest` runner. A separate publisher job applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
+The agent ran on an {execution_environment}. A separate trusted publisher applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
 
 ## Tests Executed
 
