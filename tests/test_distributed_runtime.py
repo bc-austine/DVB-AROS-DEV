@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from scripts.runner.free_model_failover import (
+    ModelRoute, classify_failure, load_routes, next_route,
+)
+from scripts.runner.distributed_runtime import (
+    CoordinationError, LocalProcessLock, detect_opencode_processes,
+)
+
+
+def route(provider: str, model: str, scope: str, priority: int = 1) -> ModelRoute:
+    return ModelRoute(provider, model, scope, True, True, priority, "https://provider.example/free")
+
+
+def test_provider_quota_skips_same_quota_scope() -> None:
+    routes = [route("opencode", "opencode/a", "shared", 1), route("opencode", "opencode/b", "shared", 2), route("other", "other/c", "other-account", 3)]
+    result = next_route(routes, routes[0], "provider_quota", {"opencode/a"})
+    assert result == routes[2]
+
+
+def test_model_scoped_failure_can_try_same_provider_model() -> None:
+    routes = [route("opencode", "opencode/a", "shared", 1), route("opencode", "opencode/b", "shared", 2)]
+    assert next_route(routes, routes[0], "model_scoped", {"opencode/a"}) == routes[1]
+
+
+def test_ambiguous_rate_limit_is_provider_scoped() -> None:
+    assert classify_failure("HTTP 429 rate limit") == "ambiguous_quota"
+    routes = [route("opencode", "opencode/a", "shared"), route("opencode", "opencode/b", "shared", 2)]
+    assert next_route(routes, routes[0], "ambiguous_quota", {"opencode/a"}) is None
+
+
+def test_auth_failure_never_rotates_provider() -> None:
+    assert classify_failure("invalid API key") == "authentication"
+
+
+def test_registry_rejects_enabled_unverified_route(tmp_path: Path) -> None:
+    p = tmp_path / "registry.json"
+    p.write_text(json.dumps({"schema_version": 1, "routes": [{
+        "provider": "test", "model": "test/model", "quota_scope": "x",
+        "enabled": True, "verified_free": False, "priority": 1,
+        "evidence_url": "https://example.com"
+    }]}))
+    with pytest.raises(ValueError):
+        load_routes(p)
+
+
+def test_local_lock_is_exclusive_and_releases(tmp_path: Path) -> None:
+    path = tmp_path / "opencode.lock"
+    first = LocalProcessLock(path)
+    second = LocalProcessLock(path)
+    first.acquire()
+    with pytest.raises(CoordinationError):
+        second.acquire()
+    first.release()
+    second.acquire()
+    second.release()
+
+
+def test_process_scan_uses_safe_process_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("scripts.runner.distributed_runtime.platform.system", lambda: "Linux")
+    monkeypatch.setattr("scripts.runner.distributed_runtime.subprocess.run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "111 opencode run\n222 python other\n", ""))
+    monkeypatch.setattr("scripts.runner.distributed_runtime.os.getpid", lambda: 999)
+    assert detect_opencode_processes() == ["111"]
