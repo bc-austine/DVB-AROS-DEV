@@ -55,3 +55,18 @@ The registry is scripts/runner/free_providers.json. Only enabled, verified-free 
 Execution evidence is written under .aros-runner/local-output/. The agent does not receive GitHub CLI credentials and does not push, create PRs, merge, release, deploy or promote to PROD. Local runs currently preserve local patch/report evidence; trusted publication remains a separate governed workflow.
 
 The runtime foundation and cross-platform tests must pass before local execution is considered production-ready. A successful local smoke run and independent review are still required.
+
+
+## Optional independent provider: Groq
+
+An optional Groq route is defined in opencode.json and the free-provider registry. It is disabled by default until a separate Groq free account and API key are configured. Groq's official rate-limit documentation exposes a Free Plan limits table and states that limits apply at organisation level; the current table includes GPT-OSS 120B. Do not upgrade to the paid Developer tier or add a payment method. Review Groq's current data/privacy terms before sending repository source to it.
+
+To activate after reviewing the provider terms:
+
+1. Create a Groq API key on the free plan. Never send the key to ChatGPT or commit it.
+2. Set GROQ_API_KEY in the local user's protected environment. For GitHub Actions, add a repository Actions secret named GROQ_API_KEY. The key is passed only to the OpenCode child process; GitHub write/lock credentials are excluded.
+3. Change only the Groq route's enabled flag to true in scripts/runner/free_providers.json after confirming the free tier is still available.
+4. Keep quota_scope as groq-organisation. Groq documents organisation-level rate limits; models under that account must share the same quota scope.
+5. Test with a non-sensitive DEV task and verify model-failover.json records the provider switch.
+
+If the free tier is unavailable, the account asks for payment details to activate the selected tier, or the terms are unsuitable, leave Groq disabled. No automatic paid upgrade or billing fallback is permitted.
