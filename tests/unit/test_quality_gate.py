@@ -144,3 +144,13 @@ def test_timeout_kills_posix_process_group(mvp_harness, monkeypatch) -> None:
         gate._execute(("fixed-profile-command",), Path(__file__).resolve().parents[2])
 
     assert calls == [(43210, __import__("signal").SIGKILL)]
+
+
+def test_missing_discovered_root_requires_explicit_trusted_roots(
+    mvp_harness, monkeypatch
+) -> None:
+    monkeypatch.setattr(LocalCommandQualityGate, "_REPOSITORY_ROOT", None)
+    with pytest.raises(ValueError, match="trusted_roots must be configured"):
+        LocalCommandQualityGate(
+            mvp_harness.evidence, mvp_harness.audit, mvp_harness.tasks
+        )
