@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "policy": "free-only; provider quota scopes must be independent before cross-provider fallback",
+  "routes": [
+    {
+      "provider": "opencode",
+      "model": "opencode/big-pickle",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 10,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 20,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/mimo-v2.6-flash-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 30,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "external-provider-template",
+      "model": "replace-with-provider/model",
+      "quota_scope": "independent-provider-account",
+      "enabled": false,
+      "verified_free": false,
+      "priority": 100,
+      "evidence_url": "https://example.invalid/replace-with-official-free-tier-terms"
+    }
+  ]
+}
