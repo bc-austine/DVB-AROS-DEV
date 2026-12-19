@@ -12,6 +12,7 @@ command -v node >/dev/null || { echo "Node.js 22+ is required."; exit 2; }
 node -e 'if(Number(process.versions.node.split(".")[0])<22)process.exit(1)'
 command -v gh >/dev/null || { echo "Install GitHub CLI from https://cli.github.com/"; exit 2; }
 gh auth status >/dev/null 2>&1 || { echo "Authenticate GitHub CLI with DEV-only permissions first."; exit 2; }
+gh auth setup-git
 if [ ! -d "$ROOT/.git" ]; then echo "Clone the DEV repository manually, then rerun."; exit 2; fi
 REMOTE="$(git -C "$ROOT" remote get-url origin)"
 case "$REMOTE" in *"$REPO"*) ;; *) echo "Origin is not the authorised DEV repository."; exit 2;; esac
