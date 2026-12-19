@@ -244,7 +244,11 @@ def detect_opencode_processes() -> list[str]:
         except json.JSONDecodeError as exc:
             raise CoordinationError("Windows process scan returned invalid data; refusing to launch.") from exc
         rows = payload if isinstance(payload, list) else [payload]
-        return sorted(str(row["ProcessId"]) for row in rows if "ProcessId" in row)
+        return sorted(
+            str(row["ProcessId"])
+            for row in rows
+            if "ProcessId" in row and str(row["ProcessId"]) != str(current_pid)
+        )
 
     result = subprocess.run(
         ["ps", "-eo", "pid=,comm=,args="], text=True, capture_output=True, check=False,
