@@ -1,0 +1,68 @@
+name: OpenCode Task Execution
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: "Authorised AROS task identifier"
+        required: true
+        type: string
+      task_instruction:
+        description: "Bounded implementation instructions and acceptance criteria"
+        required: true
+        type: string
+      allowed_paths:
+        description: "Comma-separated repository path patterns"
+        required: true
+        default: "src/**,tests/**"
+        type: string
+      base_ref:
+        description: "DEV branch to execute against"
+        required: true
+        default: "infra/opencode-github-actions-runner-pr"
+        type: choice
+        options:
+          - main
+          - feat/phases-2-8-mvp-integration
+          - infra/opencode-github-actions-runner-pr
+      model:
+        description: "Free OpenCode model; no paid fallback"
+        required: true
+        default: "opencode/deepseek-v4.1-flash-free"
+        type: choice
+        options:
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/big-pickle
+          - opencode/mimo-v2.6-flash-free
+          - opencode/nemotron-3.5-lightning-free
+          - opencode/nemotron-3.5-super-vl-free
+          - opencode/flint-v1.1-free
+          - opencode/hy4-flash-free
+          - opencode/iceman-free
+          - opencode/muse-ember-1.1-free
+          - opencode/subq-savant-1.4-free
+      max_files:
+        description: "Maximum number of changed files"
+        required: true
+        default: 10
+        type: number
+      timeout_minutes:
+        description: "Maximum OpenCode execution time"
+        required: true
+        default: 30
+        type: number
+
+# Bootstrap-only guard. Select the implementation branch in the Run workflow
+# branch selector; its full workflow definition will then be used for execution.
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse execution from the bootstrap stub
+        run: |
+          echo "::error::Select infra/opencode-github-actions-runner-pr in the Branch dropdown to run the reviewed implementation."
+          exit 1
