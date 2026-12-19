@@ -102,6 +102,7 @@ class CheckpointService:
             status=HandoverStatus.VALID,
             summary=summary,
             context_reference=context_reference,
+            checkpoint_ids=[checkpoint.id],
             created_at=now,
         )
         self._checkpoints.add(checkpoint)
