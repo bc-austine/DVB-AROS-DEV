@@ -2,9 +2,9 @@ name: Phase 1 CI
 
 on:
   pull_request:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "infra/**"]
   push:
-    branches: [main, "feat/**", "feature/**"]
+    branches: [main, "feat/**", "feature/**", "infra/**"]
   workflow_dispatch:
 
 permissions:
@@ -53,6 +53,12 @@ jobs:
 
       - name: Install package and development dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+
+      - name: Compile Python sources
+        run: python -m compileall -q src tests scripts
+
+      - name: Validate OpenCode workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/opencode-task.yml")'
 
       - name: Run deterministic test suite
         run: python -m pytest

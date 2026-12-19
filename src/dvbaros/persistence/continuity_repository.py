@@ -1,4 +1,4 @@
-"""Persistence for checkpoints and handover packages (schema version 2)."""
+"""Persistence for checkpoints and handover packages (schema version 3)."""
 
 from __future__ import annotations
 
@@ -113,6 +113,7 @@ class HandoverPackageRepository(BaseRepository[HandoverPackage]):
         "status",
         "summary",
         "context_reference",
+        "checkpoint_ids",
         "created_at",
         "metadata",
     )
@@ -120,11 +121,13 @@ class HandoverPackageRepository(BaseRepository[HandoverPackage]):
     def _params(self, package: HandoverPackage) -> dict[str, Any]:
         data = package.model_dump(mode="json")
         data["metadata"] = _json(data["metadata"])
+        data["checkpoint_ids"] = _json(data["checkpoint_ids"])
         return {column: data.get(column) for column in self._COLUMNS}
 
     def _model(self, row: sqlite3.Row) -> HandoverPackage:
         data = _row_to_dict(row)
         data["metadata"] = _load_json(data["metadata"])
+        data["checkpoint_ids"] = _load_json(data["checkpoint_ids"])
         return HandoverPackage.model_validate(data)
 
     def add(
