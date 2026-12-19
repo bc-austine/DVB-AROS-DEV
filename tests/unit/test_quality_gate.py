@@ -76,7 +76,7 @@ def test_working_directory_outside_trusted_root_is_rejected(
     outside = tmp_path / "outside"
     outside.mkdir()
     gate = _gate(mvp_harness, trusted_roots=(Path(__file__).resolve().parents[2],))
-    with pytest.raises(ValueError, match="outside trusted roots"):
+    with pytest.raises(ValueError, match="approved trusted root"):
         gate.run("T-QG", profile=QualityCommandProfile.PIP_CHECK, cwd=outside)
 
 
@@ -92,7 +92,7 @@ def test_symlink_escape_is_rejected(mvp_harness, tmp_path: Path) -> None:
     except OSError:
         pytest.skip("symlinks are unavailable on this platform")
     gate = _gate(mvp_harness, trusted_roots=(trusted,))
-    with pytest.raises(ValueError, match="outside trusted roots"):
+    with pytest.raises(ValueError, match="approved trusted root"):
         gate.run("T-QG", profile=QualityCommandProfile.PIP_CHECK, cwd=link)
 
 
