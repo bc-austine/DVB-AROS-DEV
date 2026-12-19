@@ -1,0 +1,57 @@
+# Local OpenCode Runtime Quick Start
+
+This guide provisions the DEV-only local runner. It does not grant PROD access or merge/release/deploy authority.
+
+## Prerequisites
+
+- Windows 10/11, macOS or a supported Linux distribution.
+- Git, Python 3.11+, Node.js 22+, npm and GitHub CLI.
+- An existing clean clone of bc-austine/DVB-AROS-DEV.
+- GitHub CLI authenticated with a DEV-only account/token that can create and delete the shared coordination ref and read/write DEV task branches as separately authorised.
+- OpenCode authentication to the built-in free catalogue. Optional external free providers remain disabled until their independent free terms and credentials have been reviewed and configured.
+
+The local OpenCode process is never given the GitHub CLI token. The coordinator invokes gh separately.
+
+## Provisioning
+
+Linux/macOS:
+
+    bash scripts/runner/provision-local.sh
+
+Windows PowerShell:
+
+    .\scripts\runner\provision-local.ps1
+
+Provisioning installs project Python dependencies into ~/.dvbaros/venv (Windows: %USERPROFILE%\.dvbaros\venv) and the pinned OpenCode CLI 2.6.4 under the user npm prefix if a matching CLI is not already available. It does not fetch/pull the repository or load task context. Add the user npm bin directory to PATH if necessary.
+
+## Running a task
+
+From the root of a clean DEV checkout, create a task instruction file outside tracked source or in an approved task-input location. Then run:
+
+Linux/macOS:
+
+    bash scripts/runner/run-local.sh --task-id AROS-LOCAL-001 --instruction-file /absolute/path/to/task.md --allowed-path src/** --allowed-path tests/**
+
+Windows:
+
+    .\scripts\runner\run-local.ps1 --task-id AROS-LOCAL-001 --instruction-file C:\path\to\task.md --allowed-path src/** --allowed-path tests/**
+
+Use only task IDs and path scopes authorised by the Project Director. The runner checks for another local OpenCode process, obtains a local OS advisory lock, then acquires the shared DEV GitHub lock. Only after both locks are held does it check worktree cleanliness, fast-forward the approved base, and load task instructions. A dirty worktree blocks execution; no stash/reset/overwrite is attempted.
+
+## Lock behaviour and recovery
+
+The shared lock is a fixed DEV ref, refs/heads/aros-coordination/opencode-active, whose commit contains a non-secret owner record. Acquisition is atomic because GitHub rejects creation when the ref already exists. Local heartbeat updates are fast-forward commits and verify the expected owner SHA. Lock loss stops the managed OpenCode process and prevents normal completion.
+
+The lock is deliberately not auto-stolen on timeout. If a machine crashes or a workflow is forcibly terminated before release, an operator must first verify the owner is no longer running, inspect the owner record, and then remove the stale ref through the GitHub UI/API. Never delete an active owner's lock. The Actions workflow releases its lock in an always-run cleanup job; hard cancellation or infrastructure failure can still require manual recovery.
+
+The local process scan can detect processes on that PC only. Unmanaged remote PCs are outside the coordination guarantee. All AROS-managed runs must use this coordinator.
+
+## Free model policy
+
+The registry is scripts/runner/free_providers.json. Only enabled, verified-free entries are eligible. All current built-in OpenCode routes share the same opencode-account quota scope, so an account-wide quota error will not rotate among them. A model-scoped unavailability can move to another model in the same provider only before any tool has run. An independent provider may be added only after its free tier is verified and the user separately configures its free credentials. Ambiguous 429/rate-limit errors are treated as provider-wide. There is no paid fallback, credit purchase, trial-credit route or account rotation.
+
+## Outputs and limits
+
+Execution evidence is written under .aros-runner/local-output/. The agent does not receive GitHub CLI credentials and does not push, create PRs, merge, release, deploy or promote to PROD. Local runs currently preserve local patch/report evidence; trusted publication remains a separate governed workflow.
+
+The runtime foundation and cross-platform tests must pass before local execution is considered production-ready. A successful local smoke run and independent review are still required.
