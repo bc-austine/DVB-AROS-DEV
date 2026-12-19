@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -215,25 +216,49 @@ class LocalProcessLock:
 
 
 def detect_opencode_processes() -> list[str]:
-    """Find OpenCode executables without exposing command-line arguments."""
+    """Find native or Node-launched OpenCode processes without exposing command lines."""
     system = platform.system().lower()
     if system == "windows":
-        command = ["tasklist", "/FO", "CSV", "/NH"]
-    else:
-        command = ["ps", "-eo", "pid=,comm="]
-    result = subprocess.run(command, text=True, capture_output=True, check=False)
+        current_pid = os.getpid()
+        script = (
+            "$exclude=" + str(current_pid) + "; "
+            "$p=Get-CimInstance Win32_Process | Where-Object { "
+            "$_.ProcessId -ne $exclude -and "
+            "(($_.Name -match '(?i)opencode') -or "
+            ($_.CommandLine -match '(?i)([\\\\/])opencode(\\.exe|\\.js|\\.mjs)?(\\s|$)|@opencode/cli')) "
+            "} | Select-Object ProcessId,Name; "
+            "if ($p) { $p | ConvertTo-Json -Compress }"
+        )
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            text=True, capture_output=True, check=False,
+        )
+        if result.returncode:
+            raise CoordinationError("Could not reliably inspect local processes; refusing to launch.")
+        if not result.stdout.strip():
+            return []
+        try:
+            payload = json.loads(result.stdout)
+        except json.JSONDecodeError as exc:
+            raise CoordinationError("Windows process scan returned invalid data; refusing to launch.") from exc
+        rows = payload if isinstance(payload, list) else [payload]
+        return sorted(str(row["ProcessId"]) for row in rows if "ProcessId" in row)
+
+    result = subprocess.run(
+        ["ps", "-eo", "pid=,comm=,args="], text=True, capture_output=True, check=False,
+    )
     if result.returncode:
         raise CoordinationError("Could not reliably inspect local processes; refusing to launch.")
     found: list[str] = []
+    matcher = re.compile(r"(?i)(?:^|[\\\\/])opencode(?:\\.exe|\\.js|\\.mjs)?(?:\\s|$)|@opencode/cli")
     for line in result.stdout.splitlines():
-        if system == "windows":
-            image_name = line.split(",", 1)[0].strip('"').lower()
-            if image_name in {"opencode.exe", "opencode"}:
-                found.append(line.split(",", 1)[1].strip().strip('"') if "," in line else "active")
-        else:
-            parts = line.strip().split(maxsplit=1)
-            if len(parts) == 2 and Path(parts[1]).name.lower() in {"opencode", "opencode.exe"}:
-                found.append(parts[0])
+        parts = line.strip().split(maxsplit=2)
+        if len(parts) < 2 or parts[0] == str(os.getpid()):
+            continue
+        executable = Path(parts[1]).name.lower()
+        command_line = parts[2] if len(parts) == 3 else ""
+        if executable in {"opencode", "opencode.exe"} or matcher.search(command_line):
+            found.append(parts[0])
     return sorted(set(found))
 
 
