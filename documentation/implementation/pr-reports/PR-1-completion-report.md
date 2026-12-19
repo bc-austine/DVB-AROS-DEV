@@ -69,7 +69,7 @@ The Actions workflow uses a fixed repository concurrency group to prevent overla
 
 ## Test Results
 
-The latest updated PR CI run [50541954184](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50541954184) completed successfully: all four jobs passed, including completion-report validation and the complete deterministic test suite on Python 3.11, 3.12 and 3.13. This run includes the publisher output, PR URL parser, three-branch base allowlist regression tests, and repository-wide Actions concurrency configuration.
+The latest updated PR CI run [50542045950](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50542045950) completed successfully: all four jobs passed, including completion-report validation and the complete deterministic test suite on Python 3.11, 3.12 and 3.13. This run includes the publisher output, PR URL parser, three-branch base allowlist regression tests, and repository-wide Actions concurrency configuration.
 
 Earlier branch CI evidence: [50518218973](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50518218973). Earlier restricted OpenCode workspace probe: [50516442998](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516442998).
 
@@ -83,7 +83,7 @@ The OpenCode agent job is read-only and checks out without persisted credentials
 
 ## CI/CD Evidence
 
-- Latest updated PR CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50541954184 — all four jobs passed.
+- Latest updated PR CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50542045950 — all four jobs passed.
 - Earlier branch CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50518218973.
 - Restricted OpenCode workspace tool probe: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516442998 — file-write and permitted test command succeeded; observed inference cost was zero.
 - A separate free-provider attempt encountered HTTP 429; the runner treats quota exhaustion as BLOCKED and does not retry automatically or fall back to a paid model.
