@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -15,6 +14,7 @@ from dvbaros.domain.enums import GatedActionType, TaskPriority, TaskStatus
 from dvbaros.domain.models import ApprovalRequest, Task
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.repositories import ApprovalRequestRepository, TaskRepository
+from dvbaros.services.quality_gate import QualityCommandProfile
 
 
 def _seeded_status(harness: SimpleNamespace) -> str:
@@ -26,7 +26,7 @@ def _seeded_status(harness: SimpleNamespace) -> str:
         request_id=request_id,
         actor_id="test-agent",
     )
-    harness.gate.run("T-DASH", command=(sys.executable, "-c", "print('ok')"))
+    harness.gate.run("T-DASH", profile=QualityCommandProfile.PIP_CHECK)
     harness.continuity.save(
         task_id="T-DASH",
         job_id="J-DASH",
