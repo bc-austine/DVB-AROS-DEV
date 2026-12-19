@@ -24,7 +24,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--artifact-dir", required=True, type=Path)
     parser.add_argument("--task-id", required=True)
     parser.add_argument("--execution-id", required=True)
-    parser.add_argument("--status", required=True, choices=[item.value for item in ExecutionStatus])
+    parser.add_argument("--status", default="")
+    parser.add_argument("--agent-job-result", required=True, choices=["success", "failure", "cancelled", "skipped"])
     parser.add_argument("--base-ref", required=True)
     parser.add_argument("--allowed-path", action="append", default=[])
     parser.add_argument("--max-files", type=int, default=10)
@@ -174,50 +175,113 @@ def main() -> int:
     agent_result_path = artifact_dir / "agent-result.json"
     patch_path = artifact_dir / "changes.patch"
 
-    if not report_path.is_file() or not checkpoint_path.is_file():
-        raise SystemExit("Execution report or checkpoint artefact is missing.")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    fallback_reason: str | None = None
+    report_data: dict[str, Any]
+    checkpoint_data: dict[str, Any]
+    report: ExecutionReport
 
-    report_data = json.loads(report_path.read_text(encoding="utf-8"))
-    checkpoint_data = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-    report = ExecutionReport.model_validate(report_data)
-
-    if report.execution_id != args.execution_id or report.task_id != args.task_id:
-        raise SystemExit("Execution artefact identity does not match the workflow inputs.")
-    if report.status.value != args.status or checkpoint_data.get("status") != args.status:
-        raise SystemExit("Execution status does not match the published artefacts.")
-    if checkpoint_data.get("execution_id") != args.execution_id:
-        raise SystemExit("Checkpoint execution ID mismatch.")
+    try:
+        if not report_path.is_file() or not checkpoint_path.is_file():
+            raise ValueError("Execution report or checkpoint artefact is missing.")
+        report_data = json.loads(report_path.read_text(encoding="utf-8"))
+        checkpoint_data = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        report = ExecutionReport.model_validate(report_data)
+        if report.execution_id != args.execution_id or report.task_id != args.task_id:
+            raise ValueError("Execution artefact identity does not match the workflow inputs.")
+        if checkpoint_data.get("execution_id") != args.execution_id:
+            raise ValueError("Checkpoint execution ID mismatch.")
+        if args.status and report.status.value != args.status:
+            raise ValueError("Agent output status does not match the execution report.")
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        fallback_reason = f"Agent job ended without a valid evidence bundle: {exc}"
+        now = datetime.now(timezone.utc)
+        base_commit = run(["git", "rev-parse", args.base_ref])
+        fallback_status = (
+            ExecutionStatus.INTERRUPTED
+            if args.agent_job_result == "cancelled"
+            else ExecutionStatus.FAILED
+        )
+        report = ExecutionReport(
+            execution_id=args.execution_id,
+            task_id=args.task_id,
+            status=fallback_status,
+            started_at=now,
+            finished_at=now,
+            summary="The runner ended before a valid OpenCode execution report was available.",
+            agent_exit_code=None,
+            base_commit=base_commit,
+            branch=args.base_ref,
+            blockers=[fallback_reason],
+            failure_reason=fallback_reason,
+            checkpoint_id=args.execution_id,
+        )
+        report_data = report.model_dump(mode="json")
+        checkpoint_data = {
+            "schema_version": 1,
+            "execution_id": args.execution_id,
+            "task_id": args.task_id,
+            "created_at": now.isoformat(),
+            "base_commit": base_commit,
+            "branch": args.base_ref,
+            "status": fallback_status.value,
+            "changed_files": [],
+            "patch_sha256": None,
+            "patch_available": False,
+            "checkpoint_durable": False,
+            "failure_reason": fallback_reason,
+        }
 
     patch_bytes = patch_path.read_bytes() if patch_path.is_file() else b""
-    if patch_bytes:
-        digest = hashlib.sha256(patch_bytes).hexdigest()
-        if digest != checkpoint_data.get("patch_sha256"):
-            raise SystemExit("Patch digest does not match the checkpoint.")
-        if any(
-            pattern.search(patch_bytes)
-            for pattern in (
-                re.compile(rb"gh[pousr]_[A-Za-z0-9_]{20,}"),
-                re.compile(rb"AKIA[0-9A-Z]{16}"),
-                re.compile(rb"sk-[A-Za-z0-9_-]{20,}"),
-                re.compile(rb"AIza[0-9A-Za-z_-]{30,}"),
-                re.compile(rb"xox[baprs]-[A-Za-z0-9-]{20,}"),
-                re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |PRIVATE )?KEY-----"),
-                re.compile(rb"(?i)(api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*['\"][^'\"]{8,}['\"]"),
+    safe_patch_paths: tuple[str, ...] = ()
+    patch_error: str | None = None
+    if patch_bytes and fallback_reason is None:
+        try:
+            digest = hashlib.sha256(patch_bytes).hexdigest()
+            if digest != checkpoint_data.get("patch_sha256"):
+                raise ValueError("Patch digest does not match the checkpoint.")
+            if any(
+                pattern.search(patch_bytes)
+                for pattern in (
+                    re.compile(rb"gh[pousr]_[A-Za-z0-9_]{20,}"),
+                    re.compile(rb"AKIA[0-9A-Z]{16}"),
+                    re.compile(rb"sk-[A-Za-z0-9_-]{20,}"),
+                    re.compile(rb"AIza[0-9A-Za-z_-]{30,}"),
+                    re.compile(rb"xox[baprs]-[A-Za-z0-9-]{20,}"),
+                    re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |PRIVATE )?KEY-----"),
+                    re.compile(rb"(?i)(api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*['\"][^'\"]{8,}['\"]"),
+                )
+            ):
+                raise ValueError("Patch contains credential-like material.")
+            patch_paths = changed_paths_from_patch(patch_path)
+            safe_patch_paths = validate_changed_paths(
+                patch_paths,
+                allowed_paths=tuple(args.allowed_path),
+                max_files=args.max_files,
             )
-        ):
-            raise SystemExit("Patch contains credential-like material and was not published.")
-        patch_paths = changed_paths_from_patch(patch_path)
-        safe_patch_paths = validate_changed_paths(
-            patch_paths,
-            allowed_paths=tuple(args.allowed_path),
-            max_files=args.max_files,
-        )
-        if set(safe_patch_paths) != set(report.changed_files):
-            raise SystemExit("Patch paths do not match the execution report.")
-    else:
-        safe_patch_paths = ()
-        if report.status is ExecutionStatus.COMPLETED:
-            raise SystemExit("Completed execution has no patch to publish.")
+            if set(safe_patch_paths) != set(report.changed_files):
+                raise ValueError("Patch paths do not match the execution report.")
+        except (OSError, ValueError, subprocess.CalledProcessError, ExecutionReportingError) as exc:
+            patch_error = f"Patch was withheld by publisher validation: {exc}"
+            patch_bytes = b""
+            safe_patch_paths = ()
+    if not patch_bytes and report.status is ExecutionStatus.COMPLETED:
+        patch_error = "Completed execution did not provide a valid patch."
+    if patch_error:
+        report_data["status"] = ExecutionStatus.FAILED.value
+        report_data["summary"] = "The agent execution completed, but the publisher rejected its patch."
+        report_data["failure_reason"] = patch_error
+        report_data["blockers"] = [*report_data.get("blockers", []), patch_error]
+        report_data["changed_files"] = []
+        checkpoint_data["status"] = ExecutionStatus.FAILED.value
+        checkpoint_data["changed_files"] = []
+        checkpoint_data["patch_sha256"] = None
+        checkpoint_data["patch_available"] = False
+        checkpoint_data["failure_reason"] = patch_error
+        report = ExecutionReport.model_validate(report_data)
+    elif safe_patch_paths:
+        report_data["changed_files"] = list(safe_patch_paths)
+        report = ExecutionReport.model_validate(report_data)
 
     slug = safe_task_slug(args.task_id)
     suffix = args.execution_id.replace("-", "")[:8]
