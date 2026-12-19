@@ -57,5 +57,8 @@ jobs:
       - name: Compile Python sources
         run: python -m compileall -q src tests scripts
 
+      - name: Validate OpenCode workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/opencode-task.yml")'
+
       - name: Run deterministic test suite
         run: python -m pytest
