@@ -25,7 +25,7 @@ if ((& git -C $Root status --porcelain)) { throw "Dirty worktree; no changes mad
 New-Item -ItemType Directory -Force -Path $HomeAros | Out-Null
 if (-not (Test-Path $Venv)) { & python -m venv $Venv; if ($LASTEXITCODE -ne 0) { throw "Python virtual environment creation failed." } }
 $VenvPython = Join-Path $Venv "Scripts\python.exe"
-& $VenvPython -m pip install -e $Root
+& $VenvPython -m pip install -e "$Root[dev]"
 if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
 if (-not (Get-Command opencode -ErrorAction SilentlyContinue) -or ((& opencode --version 2>&1) -notmatch "2.6.4")) {
   & npm install --prefix $NpmPrefix "@opencode/cli@2.6.4"
