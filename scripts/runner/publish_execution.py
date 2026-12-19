@@ -227,7 +227,7 @@ def main() -> int:
     run(["git", "config", "user.name", "github-actions[bot]"])
     run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
     run(["git", "config", "core.hooksPath", "/dev/null"])
-    run(["git", "switch", "--create", branch, args.base_ref])
+    run(["git", "switch", "--create", branch, f"origin/{args.base_ref}"])
 
     if successful:
         run(["git", "apply", "--check", "--binary", str(patch_path)])
