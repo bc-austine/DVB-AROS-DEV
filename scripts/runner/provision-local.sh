@@ -28,7 +28,7 @@ if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then echo "Dirty worktree; no 
 mkdir -p "$HOME_AROS"
 python3 -m venv "$VENV"
 "$VENV/bin/python" -m pip install --upgrade pip
-"$VENV/bin/python" -m pip install -e "$ROOT"
+"$VENV/bin/python" -m pip install -e "$ROOT[dev]"
 if ! command -v opencode >/dev/null || ! opencode --version 2>&1 | grep -q "2.6.4"; then
   npm install --prefix "$NPM_PREFIX" @opencode/cli@2.6.4
 fi
