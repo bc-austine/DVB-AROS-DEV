@@ -15,7 +15,7 @@ from scripts.runner.distributed_runtime import (
 
 
 def route(provider: str, model: str, scope: str, priority: int = 1) -> ModelRoute:
-    return ModelRoute(provider, model, scope, True, True, priority, "https://provider.example/free")
+    return ModelRoute(provider, model, scope, True, True, priority, "https://provider.example/free", "2026-12-19")
 
 
 def test_provider_quota_skips_same_quota_scope() -> None:
@@ -44,7 +44,7 @@ def test_registry_rejects_enabled_unverified_route(tmp_path: Path) -> None:
     p.write_text(json.dumps({"schema_version": 1, "routes": [{
         "provider": "test", "model": "test/model", "quota_scope": "x",
         "enabled": True, "verified_free": False, "priority": 1,
-        "evidence_url": "https://example.com"
+        "evidence_url": "https://example.com", "last_verified": "2026-12-19"
     }]}))
     with pytest.raises(ValueError):
         load_routes(p)
