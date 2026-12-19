@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -32,6 +33,8 @@ def main() -> int:
     workspace = Path.cwd().resolve()
     if args.wait_interval_seconds < 1:
         raise SystemExit("Wait interval must be at least one second.")
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", args.task_id):
+        raise SystemExit("Task ID must contain only letters, numbers, dot, underscore or hyphen (max 64).")
     if not args.instruction_file.is_file():
         raise SystemExit("Task instruction file not found.")
     local_lock = LocalProcessLock(Path.home() / ".dvbaros" / "locks" / "opencode.lock")
@@ -78,18 +81,24 @@ def main() -> int:
         # Repository sync and context refresh are deliberately after global lock acquisition.
         if subprocess.run(["git", "status", "--porcelain"], cwd=workspace, capture_output=True, text=True, check=True).stdout.strip():
             raise CoordinationError("Worktree is dirty; refusing to overwrite or stash local changes.")
+        current_branch = subprocess.run(["git", "branch", "--show-current"], cwd=workspace, check=True, capture_output=True, text=True).stdout.strip()
+        if current_branch != args.base_branch:
+            raise CoordinationError(f"Local checkout must be on {args.base_branch!r}; current branch is {current_branch!r}.")
         subprocess.run(["git", "fetch", "origin", args.base_branch], cwd=workspace, check=True)
         subprocess.run(["git", "merge", "--ff-only", f"origin/{args.base_branch}"], cwd=workspace, check=True)
         base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=workspace, check=True, capture_output=True, text=True).stdout.strip()
+        execution_id = str(uuid.uuid4())
+        task_branch = f"aros/local/{args.task_id}-{execution_id[:8]}"
+        subprocess.run(["git", "switch", "-c", task_branch], cwd=workspace, check=True)
         # Only now is the instruction/context read.
         instruction = args.instruction_file.read_text(encoding="utf-8")
         if not instruction.strip():
             raise CoordinationError("Task instruction is empty.")
         command = [
             sys.executable, str(workspace / "scripts/runner/execute_opencode.py"),
-            "--task-id", args.task_id, "--execution-id", str(uuid.uuid4()),
+            "--task-id", args.task_id, "--execution-id", execution_id,
             "--instruction-file", str(args.instruction_file), "--base-commit", base,
-            "--branch", args.base_branch, "--max-files", str(args.max_files),
+            "--branch", task_branch, "--max-files", str(args.max_files),
             "--timeout-seconds", str(args.timeout_seconds), "--model", args.model,
             "--output-dir", str(workspace / ".aros-runner" / "local-output"),
         ]
