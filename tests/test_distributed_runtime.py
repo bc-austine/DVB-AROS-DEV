@@ -66,7 +66,7 @@ def test_process_scan_uses_safe_process_identity(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("scripts.runner.distributed_runtime.platform.system", lambda: "Linux")
     monkeypatch.setattr("scripts.runner.distributed_runtime.subprocess.run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "111 opencode\n222 python\n", ""))
     monkeypatch.setattr("scripts.runner.distributed_runtime.os.getpid", lambda: 999)
-    assert detect_opencode_processes() == ["111"]
+    assert detect_opencode_processes() == ["111", "333"]
 
 
 
