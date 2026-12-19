@@ -485,6 +485,7 @@ class ExecutionReport(FoundationModel):
     github_run_attempt: PositiveInt | None = None
     checkpoint_id: NonEmptyText | None = None
     checkpoint_reference: NonEmptyText | None = None
+    checkpoint_durable: StrictBool = False
     pull_request_url: NonEmptyText | None = None
 
     @model_validator(mode="after")
@@ -500,4 +501,6 @@ class ExecutionReport(FoundationModel):
             raise ValueError("blocked execution requires at least one blocker")
         if self.checkpoint_reference is not None and self.checkpoint_id is None:
             raise ValueError("checkpoint_reference requires checkpoint_id")
+        if self.checkpoint_durable and self.checkpoint_reference is None:
+            raise ValueError("durable checkpoint requires a checkpoint reference")
         return self
