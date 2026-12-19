@@ -105,7 +105,7 @@ def test_quality_gate_persists_digest_not_raw_output(mvp_harness) -> None:
     assert record.exit_code == 0
     assert len(record.output_digest) == 64
     assert "pip" in record.command
-    assert "output" not in record.model_dump_json().lower()
+    assert "No broken requirements found" not in record.model_dump_json()
 
 
 def test_quality_gate_records_timeout_as_error(mvp_harness, monkeypatch) -> None:
