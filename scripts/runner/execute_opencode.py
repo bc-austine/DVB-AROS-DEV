@@ -51,6 +51,7 @@ SECRET_PATTERNS = (
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task-id", required=True)
+    parser.add_argument("--execution-id", required=True)
     parser.add_argument("--instruction-file", required=True, type=Path)
     parser.add_argument("--base-commit", required=True)
     parser.add_argument("--branch", required=True)
@@ -221,7 +222,11 @@ def main() -> int:
     args = parse_args()
     workspace = Path.cwd().resolve()
     output_dir = args.output_dir.resolve()
-    execution_id = str(uuid.uuid4())
+    try:
+        uuid.UUID(args.execution_id)
+    except ValueError as exc:
+        raise SystemExit("Invalid execution ID.") from exc
+    execution_id = args.execution_id
     started_at = datetime.now(timezone.utc)
     result_path = workspace / ".aros-runner" / "agent-result.json"
     result_path.parent.mkdir(parents=True, exist_ok=True)
