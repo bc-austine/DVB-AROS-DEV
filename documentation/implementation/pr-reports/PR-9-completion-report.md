@@ -104,9 +104,9 @@ The branch was pushed and GitHub Actions CI was triggered. Initial CI exposed a 
 |---|---|
 | First CI attempt | Failed; identified legacy call sites and missing report |
 | Intermediate CI | Failed on one test assertion that matched the `output_digest` field name |
-| Python 3.11 | **150 passed** |
-| Python 3.12 | **150 passed** |
-| Python 3.13 | **150 passed** |
+| Python 3.11 | **151 passed** |
+| Python 3.12 | **151 passed** |
+| Python 3.13 | **151 passed** |
 | PR completion report validation | **Passed** |
 
 A failed initial run is retained as diagnostic evidence and is not represented as a successful verification. The final report must be updated with exact run IDs and results once the latest commit's CI completes.
@@ -127,12 +127,12 @@ The latest-head repository CI workflow completed Python compilation, OpenCode wo
 
 ## CI/CD Evidence
 
-Latest-head PR-triggered run: [50555042657](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657), head `940f7b63c40aaa732edb3f6f9c7cf6aa4d9a5056`, completed successfully.
+Implementation-head PR-triggered run: [50555059626](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626), head `940f7b63c40aaa732edb3f6f9c7cf6aa4d9a5056`, completed successfully.
 
-- [PR completion report](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455671) — success.
-- [Tests (Python 3.11)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455839) — success, 150 passed.
-- [Tests (Python 3.12)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455547) — success, 150 passed.
-- [Tests (Python 3.13)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455738) — success, 150 passed.
+- [PR completion report](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509967) — success.
+- [Tests (Python 3.11)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509833) — success, 151 passed.
+- [Tests (Python 3.12)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509499) — success, 151 passed.
+- [Tests (Python 3.13)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555059626/job/155992509796) — success, 151 passed.
 - CI also completed Python compilation and OpenCode workflow YAML validation within each test job.
 - Earlier failed runs are retained as diagnostic history and are not treated as acceptance evidence.
 
