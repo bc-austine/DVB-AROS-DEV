@@ -474,6 +474,9 @@ class ExecutionReport(FoundationModel):
     finished_at: UtcTimestamp | None = None
     summary: NonEmptyText
     agent_exit_code: int | None = None
+    opencode_session_id: NonEmptyText | None = None
+    opencode_event_count: int = Field(default=0, ge=0)
+    opencode_tool_call_count: int = Field(default=0, ge=0)
     changed_files: list[NonEmptyText] = Field(default_factory=list)
     tests_executed: list[NonEmptyText] = Field(default_factory=list)
     blockers: list[NonEmptyText] = Field(default_factory=list)
