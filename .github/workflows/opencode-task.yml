@@ -219,7 +219,7 @@ jobs:
           IFS=',' read -r -a raw_paths <<< "$ALLOWED_PATHS"
           args=()
           for path in "${raw_paths[@]}"; do
-            path="${path#" ${path%%[![:space:]]*}"}"
+            path="${path#"${path%%[![:space:]]*}"}"
             path="${path%"${path##*[![:space:]]}"}"
             args+=(--allowed-path "$path")
           done
@@ -228,6 +228,7 @@ jobs:
             --task-id "$TASK_ID" \
             --execution-id "$EXECUTION_ID" \
             --status "$AGENT_STATUS" \
+            --agent-job-result "$AGENT_JOB_RESULT" \
             --base-ref "$BASE_REF" \
             --max-files "$MAX_FILES" \
             "${args[@]}"
