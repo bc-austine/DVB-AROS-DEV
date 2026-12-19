@@ -1,0 +1,48 @@
+name: OpenCode Workspace Tool Probe
+
+on:
+  push:
+    branches:
+      - infra/opencode-github-actions-runner
+    paths:
+      - .github/workflows/opencode-workspace-tool-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tools:
+    name: Verify OpenCode can edit and run commands
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.6.4
+
+      - name: Create isolated temporary workspace
+        run: mkdir -p "${RUNNER_TEMP}/opencode-tool-probe"
+
+      - name: Execute a bounded file-edit and shell task
+        working-directory: ${{ runner.temp }}/opencode-tool-probe
+        shell: bash
+        run: |
+          set -o pipefail
+          opencode run --standalone --model opencode/deepseek-v4.1-flash-free --format json \
+            "Create a file named probe.txt containing exactly the text: DVB-AROS TOOL PROBE PASSED. Then use a shell command to verify the file exists and print its contents. Do not access files outside this temporary workspace." \
+            2>&1 | tee "${RUNNER_TEMP}/opencode-tool-probe.jsonl"
+          test "$(cat probe.txt)" = "DVB-AROS TOOL PROBE PASSED"
+
+      - name: Upload tool probe evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-workspace-tool-probe-${{ github.run_id }}
+          path: ${{ runner.temp }}/opencode-tool-probe.jsonl
+          if-no-files-found: warn
+          retention-days: 7
