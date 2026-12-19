@@ -178,3 +178,22 @@ The additive database schema v3 migration persists `HandoverPackage.checkpoint_i
 `CheckpointSnapshotService.import_bundle` validates the exported records and imports them atomically and idempotently into a local CRCE database. `restore_bundle` additionally requires an exact match between the checkpoint commit and the checked-out recovery commit before it invokes `CheckpointService.resume_checkpoint` for that exact record and records the restored status. The importer rejects unsupported bundle versions, mismatched task IDs, missing checkpoint links and conflicting record IDs.
 
 **Current boundary:** GitHub Actions creates and stores the portable CRCE bundle, and local import and commit-verified restoration are implemented and tested. Automatic discovery and retrieval of checkpoint branches by the live AROS Operations Plane, followed by invocation of these services, remains a subsequent integration task. Until that bridge is active, a checkpoint is durable in GitHub but is not automatically restored into the live Operations Plane database.
+
+
+## 16. Implementation status and activation gate
+
+The implementation branch is `infra/opencode-github-actions-runner`. The workflow is manually dispatched and must be merged into the repository's default branch before GitHub exposes it for `workflow_dispatch`. It is not yet an active production workflow and has not yet completed a full task-to-PR end-to-end run.
+
+Validated components:
+- Free OpenCode model catalogue and a successful restricted file-write/test-command probe; the observed inference cost was zero.
+- A separate probe encountered a free-provider HTTP 429. The runner treats quota exhaustion as `BLOCKED`; no paid fallback or automatic retry is configured.
+- Python compilation, workflow YAML parsing, unit tests and the Python 3.11/3.12/3.13 CI matrix.
+- CRCE schema v3 migration, checkpoint/handover linkage, portable bundle export/import, idempotency and exact-commit restore tests.
+
+Not yet activated or end-to-end verified:
+- Dispatching the new `opencode-task.yml` from the default branch.
+- A real successful task flowing through the publisher into a PR and then through PR CI.
+- A real failed/interrupted task flowing through durable fallback checkpoint publication.
+- Automatic GitHub run reconciliation by the AROS Operations Plane and AFNB notification delivery.
+
+The first activation must be a small, explicitly authorised DEV smoke task with a narrow allowed-path list and no production or external side effects. The Project Director must review the infrastructure PR before it is merged to the default branch.
