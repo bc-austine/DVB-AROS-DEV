@@ -1,0 +1,42 @@
+# PR Completion Report — Distributed OpenCode Runtime Foundation
+
+## Executive Summary
+
+Implemented the first executable foundation for the Project Director-approved local OpenCode runtime and shared execution coordination. The branch adds a GitHub-backed lock implementation, local process/advisory locking, a local launcher and provisioners, free-provider quota classification and a GitHub Actions lock/cleanup path.
+
+## Scope Delivered
+
+- Cross-platform local preflight/provisioning scripts for Windows PowerShell and macOS/Linux shell.
+- Local launcher wrappers and managed runner entry point.
+- Atomic shared DEV lock creation through the GitHub Git database/ref API.
+- Local OpenCode process detection and OS advisory lock.
+- Lock-before-fetch, fast-forward sync and task-instruction read order in the local launcher.
+- Provider registry, quota-scope classification and bounded pre-work failover.
+- Actions lock acquisition before checkout and owner-SHA-checked cleanup.
+- Cross-platform CI matrix for Windows, macOS and Linux.
+
+## Security and Budget
+
+- No paid provider or compute service added.
+- The built-in OpenCode model entries share one quota scope; provider-wide exhaustion does not trigger same-provider model rotation.
+- External provider template remains disabled and unverified.
+- OpenCode child environment excludes GitHub and coordinator credentials.
+- No PROD access, merge, release, deployment or promotion is added.
+
+## Validation
+
+Automated validation is defined in .github/workflows/distributed-runtime-ci.yml for Ubuntu, Windows and macOS with Python 3.11 and 3.12. Results must be reviewed after GitHub Actions completes. No claim of passing CI or end-to-end operation is made in this report.
+
+## Known Limitations / Outstanding Work
+
+- The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock.
+- Local process detection covers the local PC only; remote unmanaged OpenCode processes cannot be detected.
+- The Actions lock is held through the agent/publisher chain and released in an always-run cleanup job; hard runner loss can leave a stale lock.
+- External provider credentials and provider-specific authentication have not been enabled or tested.
+- Local publication is not yet connected to the trusted publisher/PR workflow; local run evidence is preserved locally.
+- Lock race/failure-injection, heartbeat loss, stale recovery, Windows process-lock behaviour and actual local-PC smoke tests remain to be demonstrated.
+- End-to-end OpenCode execution was not performed in this implementation task.
+
+## Recommended Next Steps
+
+Review the CI matrix, run a local dry-run on a supported PC, then conduct an explicitly authorised low-risk DEV smoke task. Inspect lock acquisition/release and evidence before considering activation. No merge or production promotion is authorised by this report.
