@@ -169,7 +169,7 @@ def main() -> int:
                 publisher_command, cwd=publisher_worktree, env=publisher_env,
                 capture_output=True, text=True, check=False,
             )
-            publisher_log = redact_sensitive_text((published.stdout or "") + "\\n" + (published.stderr or ""))
+            publisher_log = redact_sensitive_text((published.stdout or "") + "\n" + (published.stderr or ""))
             (artifact_dir / "publisher.log").write_text(publisher_log, encoding="utf-8")
             publisher_token = ""
             if published.returncode != 0:
