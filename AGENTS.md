@@ -73,8 +73,9 @@ Do not implement autonomous multi-agent execution, live model-provider calls, qu
 
 The approved OpenCode runner architecture is defined in `documentation/architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md` and ADR-0006.
 
-- OpenCode runs only in ephemeral GitHub Actions `ubuntu-latest` runners; never use Codespaces or a persistent Operations Plane host for this workflow.
-- Use free inference only. Do not select paid models, paid fallbacks, credits, auto-recharge or quota workarounds. Stop safely when free inference is unavailable.
+- OpenCode may run in ephemeral GitHub Actions runners or authorised local Windows, macOS and Linux PCs through the common Development Plane coordinator. Do not use paid hosted compute or run Development Plane agents inside the Operations Plane.
+- Use verified free inference only. Optional independent free providers require explicit enablement and separate free account/key configuration where applicable. Do not select paid models, paid fallbacks, trial credits, auto-recharge, account rotation or quota workarounds. Treat ambiguous/provider-wide quota exhaustion conservatively and stop when no independent free route remains.
+- All managed runners must acquire the shared DEV execution lock and local process/advisory lock before repository sync, context refresh or CRCE restoration. Detect an existing local OpenCode process and do not start a second one. Stop if shared-lock ownership is lost. See `documentation/architecture/OPENCODE_DISTRIBUTED_EXECUTION.md` and ADR-0007.
 - The agent job is read-only at GitHub level. Never request, expose or use repository write credentials from the OpenCode process.
 - Do not push branches, create PRs, approve reviews, merge, publish releases, deploy or promote to PROD from the agent process. A separate least-privilege publisher job handles successful patch publication and opens a PR for independent review.
 - Every run must have a unique execution ID and preserve structured progress, outcome, logs, change summary, test evidence and a verified CRCE checkpoint.
