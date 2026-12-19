@@ -223,9 +223,9 @@ def detect_opencode_processes() -> list[str]:
     if system == "windows":
         current_pid = os.getpid()
         script = (
-            "$exclude=" + str(current_pid) + "; "
+            "$exclude=@(" + str(current_pid) + ",$PID); "
             "$p=Get-CimInstance Win32_Process | Where-Object { "
-            "$_.ProcessId -ne $exclude -and "
+            "$_.ProcessId -notin $exclude -and "
             "(($_.Name -match '(?i)opencode') -or "
             "($_.CommandLine -match '(?i)([\\\\/])opencode(\\.exe|\\.js|\\.mjs)?(\\s|$)|@opencode/cli')) "
             "} | Select-Object ProcessId,Name; "
