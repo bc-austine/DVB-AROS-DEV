@@ -80,7 +80,6 @@ def main() -> int:
         except Exception:
             local_lock.release()
             raise
-    stop = threading.Event()
     lost: list[str] = []
     try:
         # Repository sync and context refresh are deliberately after global lock acquisition.
@@ -151,10 +150,12 @@ def main() -> int:
             publisher_token = token_result.stdout.strip()
             if not publisher_token:
                 raise CoordinationError("GitHub CLI returned no publisher credential.")
-            publisher_env = os.environ.copy()
+            publisher_env = {
+                key: value for key, value in os.environ.items()
+                if key.upper() in {"PATH", "HOME", "USERPROFILE", "APPDATA", "SYSTEMROOT", "TEMP", "TMP"}
+            }
             publisher_env["GH_TOKEN"] = publisher_token
             publisher_env["GITHUB_REPOSITORY"] = args.repo
-            publisher_env.pop("GROQ_API_KEY", None)
             publisher_command = [
                 sys.executable, str(workspace / "scripts/runner/publish_execution.py"),
                 "--artifact-dir", str(artifact_dir),
@@ -190,7 +191,6 @@ def main() -> int:
                 pass
         return child.returncode or 0
     finally:
-        stop.set()
         try:
             lease.release()
         finally:
