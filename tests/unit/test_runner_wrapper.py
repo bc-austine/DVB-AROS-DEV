@@ -48,7 +48,7 @@ def test_open_code_environment_does_not_receive_tokens_or_runner_controls(
 
 
 def test_event_metrics_capture_session_and_tool_calls() -> None:
-    events = "\\n".join(
+    events = "\n".join(
         [
             '{"type":"step_start","sessionID":"ses-test-123"}',
             '{"type":"tool_use","sessionID":"ses-test-123","tool":"write"}',
