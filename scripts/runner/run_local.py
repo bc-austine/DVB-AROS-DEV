@@ -75,7 +75,8 @@ def main() -> int:
         raise SystemExit("Task ID must contain only letters, numbers, dot, underscore or hyphen (max 64).")
     if args.base_branch != "main":
         raise SystemExit("The trusted local publisher is currently restricted to base branch main.")
-    if not args.instruction_file.is_file():
+    instruction_path = args.instruction_file.resolve()
+    if not instruction_path.is_file():
         raise SystemExit("Task instruction file not found.")
     local_lock = LocalProcessLock(Path.home() / ".dvbaros" / "locks" / "opencode.lock")
     lease = GlobalLease(args.repo, str(uuid.uuid4()), args.task_id, args.base_branch)
@@ -116,6 +117,8 @@ def main() -> int:
             local_lock.release()
             raise
     lost: list[str] = []
+    task_workspace: Path | None = None
+    preserve_task_workspace = False
     try:
         # Repository sync and context refresh are deliberately after global lock acquisition.
         if subprocess.run(["git", "status", "--porcelain"], cwd=workspace, capture_output=True, text=True, check=True).stdout.strip():
@@ -128,15 +131,20 @@ def main() -> int:
         base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=workspace, check=True, capture_output=True, text=True).stdout.strip()
         execution_id = str(uuid.uuid4())
         task_branch = f"aros/local/{args.task_id}-{execution_id[:8]}"
-        subprocess.run(["git", "switch", "-c", task_branch], cwd=workspace, check=True)
+        task_workspace = Path(tempfile.mkdtemp(prefix="dvbaros-task-"))
+        subprocess.run(
+            ["git", "worktree", "add", "--detach", str(task_workspace), base],
+            cwd=workspace, check=True, capture_output=True, text=True,
+        )
+        subprocess.run(["git", "switch", "-c", task_branch], cwd=task_workspace, check=True)
         # Only now is the instruction/context read.
-        instruction = args.instruction_file.read_text(encoding="utf-8")
+        instruction = instruction_path.read_text(encoding="utf-8")
         if not instruction.strip():
             raise CoordinationError("Task instruction is empty.")
         command = [
-            sys.executable, str(workspace / "scripts/runner/execute_opencode.py"),
+            sys.executable, str(task_workspace / "scripts/runner/execute_opencode.py"),
             "--task-id", args.task_id, "--execution-id", execution_id,
-            "--instruction-file", str(args.instruction_file), "--base-commit", base,
+            "--instruction-file", str(instruction_path), "--base-commit", base,
             "--branch", task_branch, "--max-files", str(args.max_files),
             "--timeout-seconds", str(args.timeout_seconds), "--model", args.model,
             "--output-dir", str(workspace / ".aros-runner" / "local-output"),
@@ -152,7 +160,8 @@ def main() -> int:
         popen_options = {"start_new_session": True} if os.name != "nt" else {
             "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         }
-        child = subprocess.Popen(command, cwd=workspace, env=child_env, **popen_options)
+        child = subprocess.Popen(command, cwd=task_workspace, env=child_env, **popen_options)
+        preserve_task_workspace = True
         try:
             while child.poll() is None:
                 try:
@@ -226,6 +235,16 @@ def main() -> int:
                     "Trusted publisher failed. Local execution evidence is preserved; inspect publisher.log."
                 )
             print(redact_sensitive_text(publisher_stdout or ""), flush=True)
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(task_workspace)],
+                cwd=workspace, capture_output=True, text=True, check=False,
+            )
+            try:
+                task_workspace.rmdir()
+            except OSError:
+                pass
+            task_workspace = None
+            preserve_task_workspace = False
         finally:
             subprocess.run(
                 ["git", "worktree", "remove", "--force", str(publisher_worktree)],
@@ -237,6 +256,15 @@ def main() -> int:
                 pass
         return child.returncode or 0
     finally:
+        if task_workspace is not None and not preserve_task_workspace:
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(task_workspace)],
+                cwd=workspace, capture_output=True, text=True, check=False,
+            )
+            try:
+                task_workspace.rmdir()
+            except OSError:
+                pass
         try:
             lease.release()
         finally:
