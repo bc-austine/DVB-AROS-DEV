@@ -103,3 +103,16 @@ def test_global_release_refuses_to_delete_another_owner(monkeypatch: pytest.Monk
     monkeypatch.setattr(runtime, "_ref", lambda repo: {"object": {"sha": "other-sha"}})
     with pytest.raises(CoordinationError, match="Refusing to release"):
         lease.release()
+
+
+
+def test_stale_free_provider_route_is_disabled(tmp_path: Path) -> None:
+    p = tmp_path / "registry.json"
+    p.write_text(json.dumps({"schema_version": 1, "routes": [{
+        "provider": "test", "model": "test/model", "quota_scope": "test-account",
+        "enabled": True, "verified_free": True, "priority": 1,
+        "evidence_url": "https://example.com", "last_verified": "2020-01-01"
+    }]}))
+    routes = load_routes(p)
+    assert routes[0].enabled is False
+    assert routes[0].verified_free is False
