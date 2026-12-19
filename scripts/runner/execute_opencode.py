@@ -42,6 +42,9 @@ SECRET_PATTERNS = (
     re.compile(rb"gh[pousr]_[A-Za-z0-9_]{20,}"),
     re.compile(rb"AKIA[0-9A-Z]{16}"),
     re.compile(rb"sk-[A-Za-z0-9_-]{20,}"),
+    re.compile(rb"AIza[0-9A-Za-z_-]{30,}"),
+    re.compile(rb"xox[baprs]-[A-Za-z0-9-]{20,}"),
+    re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH |PRIVATE )?KEY-----"),
     re.compile(
         rb"(?i)(api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*['\"][^'\"]{8,}['\"]"
     ),
