@@ -19,11 +19,12 @@ on:
       base_ref:
         description: "DEV branch to execute against"
         required: true
-        default: "feat/phases-2-8-mvp-integration"
+        default: "infra/opencode-github-actions-runner-pr"
         type: choice
         options:
           - main
           - feat/phases-2-8-mvp-integration
+          - infra/opencode-github-actions-runner-pr
       model:
         description: "Free OpenCode model; no paid fallback"
         required: true
