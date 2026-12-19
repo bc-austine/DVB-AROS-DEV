@@ -1,0 +1,46 @@
+name: OpenCode Free Inference Probe
+
+on:
+  push:
+    branches:
+      - infra/opencode-github-actions-runner
+    paths:
+      - .github/workflows/opencode-free-inference-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inference:
+    name: Verify free OpenCode inference without credentials
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.6.4
+
+      - name: Verify CLI version
+        run: opencode --version
+
+      - name: Run one free-model inference request
+        shell: bash
+        run: |
+          set -o pipefail
+          opencode run --standalone --model opencode/deepseek-v4.1-flash-free --format json \
+            "Reply with exactly: DVB-AROS FREE INFERENCE TEST PASSED" \
+            2>&1 | tee opencode-inference-probe.jsonl
+
+      - name: Upload inference evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-free-inference-probe-${{ github.run_id }}
+          path: opencode-inference-probe.jsonl
+          if-no-files-found: warn
+          retention-days: 7
