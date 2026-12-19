@@ -77,14 +77,8 @@ class ApprovalAuthorityError(ApprovalDeniedError):
 
 
 def _principal_subject_for_audit(principal: object) -> str:
-    """Return an unverified subject label without granting authority."""
-    if isinstance(principal, str):
-        return f"unverified:{principal}"
-    subject = getattr(principal, "subject", None)
-    if isinstance(subject, str) and subject.strip():
-        return f"unverified:{subject.strip()}"
-    name = type(principal).__name__
-    return f"unverified:{name}"
+    """Return only the principal's type; never persist unverified input values."""
+    return f"unverified:{type(principal).__name__}"
 
 
 class ApprovalService:
@@ -215,31 +209,53 @@ class ApprovalService:
             if decision is ApprovalDecision.APPROVED
             else ApprovalStatus.DENIED
         )
+        expired = False
         with self._database.transaction() as connection:
             request = self._requests.get_or_raise(request_id, connection=connection)
             if request.status is not ApprovalStatus.PENDING:
                 raise ApprovalStateError(
                     f"approval request {request_id!r} is already {request.status.value}"
                 )
-            self._decisions.add(record, connection=connection)
-            self._requests.update_status(
-                request_id, new_status, connection=connection
-            )
-            self._audit.record(
-                event_type=AuditEventType.APPROVAL_DECISION_RECORDED,
-                actor_id=verified.subject,
-                actor_type=AuditActorType.PROJECT_DIRECTOR,
-                entity_type="approval_request",
-                entity_id=request_id,
-                metadata={
-                    "action_type": request.action_type.value,
-                    "action_reference": request.action_reference,
-                    "decision": decision.value,
-                    "status": new_status.value,
-                    "authority_verification_source": verified.verification_source,
-                },
-                correlation_id=correlation_id,
-            )
+            if request.expires_at is not None and self._clock() >= request.expires_at:
+                self._requests.update_status(
+                    request_id, ApprovalStatus.EXPIRED, connection=connection
+                )
+                self._audit.record(
+                    event_type=AuditEventType.APPROVAL_DECISION_REJECTED,
+                    actor_id=verified.subject,
+                    actor_type=AuditActorType.PROJECT_DIRECTOR,
+                    entity_type="approval_request",
+                    entity_id=request_id,
+                    metadata={
+                        "reason": "approval_request_expired",
+                        "attempted_decision": decision.value,
+                        "status": ApprovalStatus.EXPIRED.value,
+                    },
+                    correlation_id=correlation_id,
+                )
+                expired = True
+            else:
+                self._decisions.add(record, connection=connection)
+                self._requests.update_status(
+                    request_id, new_status, connection=connection
+                )
+                self._audit.record(
+                    event_type=AuditEventType.APPROVAL_DECISION_RECORDED,
+                    actor_id=verified.subject,
+                    actor_type=AuditActorType.PROJECT_DIRECTOR,
+                    entity_type="approval_request",
+                    entity_id=request_id,
+                    metadata={
+                        "action_type": request.action_type.value,
+                        "action_reference": request.action_reference,
+                        "decision": decision.value,
+                        "status": new_status.value,
+                        "authority_verification_source": verified.verification_source,
+                    },
+                    correlation_id=correlation_id,
+                )
+        if expired:
+            raise ApprovalStateError("approval request has expired")
         return record
 
     def is_authorized(
