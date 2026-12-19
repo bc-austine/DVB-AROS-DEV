@@ -147,7 +147,7 @@ def test_dependency_blocker_is_enforced_and_recorded(
 
 
 def test_full_lifecycle_requires_evidence_and_approval(
-    mvp_harness: SimpleNamespace,
+    mvp_harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _register_specialist(mvp_harness)
     request_id = _enqueue(mvp_harness, "T-1")
