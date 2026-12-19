@@ -59,7 +59,7 @@ The runtime foundation and cross-platform tests must pass before local execution
 
 ## Optional independent provider: Groq
 
-An optional Groq route is defined in opencode.json and the free-provider registry. It is disabled by default until a separate Groq free account and API key are configured. Groq's official rate-limit documentation exposes a Free Plan limits table and states that limits apply at organisation level; the current table includes GPT-OSS 120B. Do not upgrade to the paid Developer tier or add a payment method. Review Groq's current data/privacy terms before sending repository source to it.
+An optional Groq route is defined in opencode.json and the free-provider registry. It is disabled by default until a separate Groq free account and API key are configured. Groq's official rate-limit documentation exposes a Free Plan limits table and states that limits apply at organisation level; at the 19 December 2026 verification, GPT-OSS 120B is listed at 10 requests/minute, 100 requests/day, 8,000 tokens/minute and 200,000 tokens/day. These values can change and are not a service guarantee. Do not upgrade to the paid Developer tier or add a payment method. Review Groq's current data/privacy terms before sending repository source to it.
 
 To activate after reviewing the provider terms:
 
