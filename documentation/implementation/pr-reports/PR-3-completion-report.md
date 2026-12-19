@@ -9,10 +9,10 @@ Implemented the first executable foundation for the Project Director-approved lo
 - Cross-platform local preflight/provisioning scripts for Windows PowerShell and macOS/Linux shell.
 - Local launcher wrappers and managed runner entry point.
 - Atomic shared DEV lock creation through the GitHub Git database/ref API.
-- Local OpenCode process detection and OS advisory lock.
-- Lock-before-fetch, fast-forward sync and task-instruction read order in the local launcher.
+- Local native/Node OpenCode process detection, OS advisory lock and process-tree termination on lock loss or interruption.
+- Lock-before-fetch, fast-forward sync and task-instruction read order in the local launcher; agent work runs in a disposable task worktree.
 - Provider registry, quota-scope classification and bounded pre-work failover.
-- Actions lock acquisition before checkout and owner-SHA-checked cleanup.
+- Actions lock acquisition before checkout, lock verification before agent/publisher checkout and owner-SHA-checked cleanup.
 - Cross-platform CI matrix for Windows, macOS and Linux.
 
 ## Security and Budget
@@ -29,12 +29,12 @@ Automated validation is defined in .github/workflows/distributed-runtime-ci.yml 
 
 ## Known Limitations / Outstanding Work
 
-- The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock.
+- The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock using the explicit recovery helper.
 - Local process detection covers the local PC only; remote unmanaged OpenCode processes cannot be detected.
 - The Actions lock is held through the agent/publisher chain and released in an always-run cleanup job; hard runner loss can leave a stale lock. Local locks are heartbeated during agent execution and released after trusted publication.
 - External provider credentials and provider-specific authentication have not been enabled or tested.
 - Local publication uses the existing trusted publisher from a clean temporary worktree; a real GitHub push/PR smoke test is still outstanding.
-- Lock race/failure-injection, heartbeat loss, stale recovery, Windows process-lock behaviour and actual local-PC smoke tests remain to be demonstrated.
+- Full live lock-race/failure-injection, heartbeat-loss, stale-recovery, Windows process-tree behaviour and actual local-PC smoke tests remain to be demonstrated.
 - End-to-end OpenCode execution was not performed in this implementation task.
 
 ## Recommended Next Steps
