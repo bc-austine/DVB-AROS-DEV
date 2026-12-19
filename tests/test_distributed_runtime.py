@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from scripts.runner.free_model_failover import (
-    ModelRoute, classify_failure, load_routes, next_route,
+    ModelRoute, REGISTRY_PATH, classify_failure, load_routes, next_route,
 )
 from scripts.runner.distributed_runtime import (
     CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,
@@ -116,3 +116,11 @@ def test_stale_free_provider_route_is_disabled(tmp_path: Path) -> None:
     routes = load_routes(p)
     assert routes[0].enabled is False
     assert routes[0].verified_free is False
+
+
+
+def test_default_registry_loads_and_keeps_groq_disabled() -> None:
+    routes = load_routes(REGISTRY_PATH)
+    groq = next(route for route in routes if route.provider == "groq")
+    assert groq.enabled is False
+    assert groq.verified_free is True
