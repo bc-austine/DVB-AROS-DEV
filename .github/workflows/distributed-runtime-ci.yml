@@ -39,8 +39,7 @@ jobs:
         run: python -m compileall -q scripts/runner
       - name: Validate JSON configuration
         run: |
-          python -m json.tool opencode.json > $null
-          python -m json.tool scripts/runner/free_providers.json > $null
+          python -c "import json; [json.load(open(p, encoding='utf-8')) for p in ['opencode.json', 'scripts/runner/free_providers.json']]"
       - name: Validate shell provisioners
         if: runner.os != 'Windows'
         run: bash -n scripts/runner/provision-local.sh scripts/runner/run-local.sh
