@@ -68,7 +68,7 @@ New regression cases:
 - A raw string such as `approved` is rejected instead of being interpreted inconsistently with the enum-based status transition.
 - A failure while writing the request-created audit event rolls back the request insert.
 
-Initial PR CI completed successfully on implementation head `07c2dcf19e82d7f8ba75500390aa42f26091afac`: Python 3.11, 3.12 and 3.13 each reported **147 passed**, with no pytest collection warnings. A further strict enum-type guard and regression test were then added; final CI results for that follow-up are pending.
+Initial PR CI completed successfully on implementation head `07c2dcf19e82d7f8ba75500390aa42f26091afac`: Python 3.11, 3.12 and 3.13 each reported **148 passed**, with no pytest collection warnings. A further strict enum-type guard and regression test were then added; final CI results for that follow-up are pending.
 
 ## Static Analysis and Quality Checks
 
