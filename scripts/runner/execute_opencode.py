@@ -320,6 +320,7 @@ Mandatory boundaries:
     attempted = {args.model}
     model_attempts: list[dict[str, Any]] = []
     provider_retries: dict[str, int] = {}
+    blocked_quota_scopes: set[str] = set()
     deadline = time.monotonic() + args.timeout_seconds
     while True:
         remaining = int(deadline - time.monotonic())
@@ -354,7 +355,11 @@ Mandatory boundaries:
             backoff_seconds = min(2 ** retry_number, 8)
             time.sleep(min(backoff_seconds, max(0, int(deadline - time.monotonic()))))
             continue
-        next_model = next_route(routes, current_route, failure_kind, attempted)
+        if failure_kind in {"provider_quota", "ambiguous_quota", "provider_outage"}:
+            blocked_quota_scopes.add(current_route.quota_scope)
+        next_model = next_route(
+            routes, current_route, failure_kind, attempted, blocked_quota_scopes
+        )
         if next_model is None:
             break
         current_route = next_model
