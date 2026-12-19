@@ -7,7 +7,7 @@ This guide provisions the DEV-only local runner. It does not grant PROD access o
 - Windows 10/11, macOS or a supported Linux distribution.
 - Git, Python 3.11+, Node.js 22+, npm and GitHub CLI.
 - An existing clean clone of bc-austine/DVB-AROS-DEV.
-- GitHub CLI authenticated with a DEV-only account/token that can create and delete the shared coordination ref and read/write DEV task branches as separately authorised.
+- GitHub CLI authenticated with a DEV-only account/token that can create and delete the shared coordination ref, push DEV task/checkpoint branches and create DEV pull requests. The publisher needs Contents write and Pull requests write on DEV only.
 - OpenCode authentication to the built-in free catalogue. Optional external free providers remain disabled until their independent free terms and credentials have been reviewed and configured.
 
 The local OpenCode process is never given the GitHub CLI token. The coordinator invokes gh separately.
@@ -52,7 +52,7 @@ The registry is scripts/runner/free_providers.json. Only enabled, verified-free 
 
 ## Outputs and limits
 
-Execution evidence is written under .aros-runner/local-output/. The agent does not receive GitHub CLI credentials and does not push, create PRs, merge, release, deploy or promote to PROD. Local runs currently preserve local patch/report evidence; trusted publication remains a separate governed workflow.
+Execution evidence is written under .aros-runner/local-output/. The agent does not receive GitHub CLI credentials and does not push or create PRs. After the agent exits, the separate trusted publisher runs in a clean temporary Git worktree, validates the patch, pushes a review branch and creates a PR for successful tasks; unsuccessful tasks are preserved as checkpoint branches. The publisher token is retrieved only after the agent process has stopped. No merge, release, deployment or PROD promotion occurs.
 
 The runtime foundation and cross-platform tests must pass before local execution is considered production-ready. A successful local smoke run and independent review are still required.
 
