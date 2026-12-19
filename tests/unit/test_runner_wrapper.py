@@ -85,7 +85,7 @@ def test_opencode_shell_permissions_use_exact_commands_only() -> None:
 
 
 def test_event_metrics_capture_session_and_tool_calls() -> None:
-    events = "\\n".join(
+    events = chr(10).join(
         [
             '{"type":"step_start","sessionID":"ses-test-123"}',
             '{"type":"tool_use","sessionID":"ses-test-123","tool":"write"}',
