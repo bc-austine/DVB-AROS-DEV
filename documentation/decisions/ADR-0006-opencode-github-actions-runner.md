@@ -9,12 +9,12 @@
 
 DVB-AROS requires a repeatable, auditable coding-agent execution environment that is independent of personal devices and consistent across tasks. The Project Director has directed that OpenCode run only in GitHub Actions, not Codespaces, and that the environment remain zero-budget. The Project Director has also approved a mandatory Execution Report and Recovery Protocol and confirmed that successful OpenCode work must be submitted as a PR for independent review and approval before merge.
 
-The existing DEV repository contains a local SQLite-backed CRCE checkpoint foundation, a provider-independent coding-agent contract with a dry-run adapter, a task orchestrator, audit/evidence repositories, PR completion-report requirements and initial CI. It does not yet contain a live OpenCode runner, portable runner checkpoint adapter, workflow-run reconciliation or live PR publisher.
+The existing DEV repository contains a local SQLite-backed CRCE checkpoint foundation, a provider-independent coding-agent contract with a dry-run adapter, a task orchestrator, audit/evidence repositories, PR completion-report requirements and initial CI. The DEV branch now contains the OpenCode runner wrapper, isolated publisher, structured reporting, portable CRCE checkpoint export/import/restore and PR completion-report generation. Live workflow activation, automatic AROS workflow-run reconciliation and AFNB notification integration remain pending.
 
 ## Decision
 
 1. OpenCode runs on ephemeral GitHub-hosted `ubuntu-latest` runners only.
-2. The runner installs OpenCode afresh for each run. The CLI version will be pinned after compatibility testing.
+2. The runner installs OpenCode afresh for each run. The CLI is pinned to version 2.6.4; restricted file-write and test-command execution have been validated.
 3. Only free model inference and existing free GitHub Actions allowances are permitted. No paid fallback, paid service, credit purchase or quota circumvention.
 4. Every task receives an execution ID and produces structured progress, completion/failure reporting, Git change evidence, test evidence, diagnostics and a recoverable CRCE checkpoint.
 5. The workflow handles success, partial completion, blocked execution, failure, interruption, cancellation, missing reports and evidence/publisher failures explicitly.
@@ -22,7 +22,7 @@ The existing DEV repository contains a local SQLite-backed CRCE checkpoint found
 7. A separate least-privilege publisher job transfers a validated patch, creates an authorised DEV task branch and opens a PR for review. It must not execute agent-supplied code.
 8. Independent CI validates the PR. A human reviewer performs technical review. The Project Director retains final approval authority.
 9. An independent reporting job runs even when OpenCode fails and creates fallback diagnostics if the agent does not produce a valid report.
-10. GitHub Actions artefacts are temporary evidence/transport, not the sole durable checkpoint store. Durable state belongs to the approved DEV/CRCE persistence mechanism.
+10. GitHub Actions artefacts are temporary evidence/transport, not the sole durable checkpoint store. Durable state is committed to a DEV checkpoint or PR branch as a portable CRCE bundle; the local CRCE import/restore service persists it into the Operations Plane database when the AROS integration consumes it.
 11. AROS Event/Audit Manager reconciles workflow runs idempotently; AFNB notifications are queued only after report and checkpoint persistence.
 12. No merge, release, deployment, external submission or PROD change is automated.
 
@@ -38,7 +38,7 @@ The existing DEV repository contains a local SQLite-backed CRCE checkpoint found
 ### Constraints and risks
 - GitHub Actions free allowances and runner availability remain subject to GitHub account and repository terms.
 - Free inference model availability and quotas can change. The workflow must stop safely when free inference is unavailable.
-- The existing CRCE database is local; a portable, verified checkpoint transfer/persistence adapter is required before runner execution can be considered recoverable.
+- The CRCE transfer bundle and commit-verified local import/restore service are implemented. Automatic discovery and retrieval by the live AROS Operations Plane is still required before recovery is fully hands-off.
 - The publisher must validate patch paths and must never execute patch-supplied code.
 - Provider credentials, if any are required by the chosen free route, must not be available to the publisher or written to logs/artifacts.
 - A local AROS runtime cannot receive remote events or deliver push notifications while offline; GitHub run records remain the immediate source of truth.
