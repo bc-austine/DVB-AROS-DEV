@@ -104,7 +104,7 @@ jobs:
                 protocol: "dvbaros-opencode-lock/1"
               };
               const blob = await github.rest.git.createBlob({
-                owner, repo, content: JSON.stringify(record, null, 2) + "\\n", encoding: "utf-8"
+                owner, repo, content: JSON.stringify(record, null, 2) + "\n", encoding: "utf-8"
               });
               const tree = await github.rest.git.createTree({
                 owner, repo, base_tree: baseCommit.data.tree.sha,
