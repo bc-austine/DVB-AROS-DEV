@@ -460,7 +460,7 @@ def main() -> int:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with Path(output_path).open("a", encoding="utf-8") as stream:
-            stream.write(f"checkpoint_branch={branch}\n")
+            stream.write(f"published_branch={branch}\n")
             stream.write(f"pr_url={pr_url}\n")
             stream.write(f"checkpoint_path={checkpoint_rel.as_posix()}\n")
         stream.write(f"crce_bundle_path={crce_bundle_path.as_posix()}\n")
