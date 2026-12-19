@@ -89,10 +89,8 @@ class LocalCommandQualityGate:
         )
         if not candidate.is_dir():
             raise ValueError("quality-gate working directory must be a directory")
-        if not any(
-            candidate == root or root in candidate.parents for root in self._trusted_roots
-        ):
-            raise ValueError("quality-gate working directory is outside trusted roots")
+        if candidate not in self._trusted_roots:
+            raise ValueError("quality-gate working directory must be an approved trusted root")
         return candidate
 
     @staticmethod
