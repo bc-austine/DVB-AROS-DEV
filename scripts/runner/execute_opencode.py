@@ -23,6 +23,7 @@ from dvbaros.services.execution_reporting import (
     validate_changed_paths,
 )
 from dvbaros.redaction import redact_sensitive_text
+from free_model_failover import classify_failure, load_routes, next_route
 
 FREE_MODELS = frozenset(
     {
@@ -60,7 +61,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--branch", required=True)
     parser.add_argument("--allowed-path", action="append", default=[])
     parser.add_argument("--max-files", type=int, default=10)
-    parser.add_argument("--model", default="opencode/deepseek-v4.1-flash-free")
+    parser.add_argument("--model", default="opencode/big-pickle")
     parser.add_argument("--timeout-seconds", type=int, default=1800)
     parser.add_argument("--output-dir", required=True, type=Path)
     return parser.parse_args()
@@ -273,8 +274,10 @@ def main() -> int:
         },
     )
 
-    if args.model not in FREE_MODELS:
-        raise SystemExit("Selected model is not in the approved free-model allowlist.")
+    routes = load_routes()
+    route_by_model = {route.model: route for route in routes if route.enabled and route.verified_free}
+    if args.model not in route_by_model:
+        raise SystemExit("Selected model is not enabled and verified free in the provider registry.")
     if args.timeout_seconds < 60 or args.max_files < 1 or not args.allowed_path:
         raise SystemExit("Invalid task limits or empty allowed-path scope.")
 
@@ -306,13 +309,39 @@ Mandatory boundaries:
 - Use status completed only when implementation is finished and required task checks pass.
 """
 
-    exit_code, timed_out, output, stdout = run_agent(
-        prompt=prompt,
-        model=args.model,
-        timeout_seconds=args.timeout_seconds,
-        workspace=workspace,
-        output_dir=output_dir,
-    )
+    # Switch only on safe, classified failures before any tool has run.
+    current_route = route_by_model[args.model]
+    attempted = {args.model}
+    model_attempts: list[dict[str, Any]] = []
+    while True:
+        result_path.unlink(missing_ok=True)
+        exit_code, timed_out, output, stdout = run_agent(
+            prompt=prompt,
+            model=current_route.model,
+            timeout_seconds=args.timeout_seconds,
+            workspace=workspace,
+            output_dir=output_dir,
+        )
+        session_id_attempt, event_count_attempt, tool_calls_attempt = event_metrics(stdout)
+        failure_kind = classify_failure(output)
+        model_attempts.append({
+            "provider": current_route.provider,
+            "model": current_route.model,
+            "quota_scope": current_route.quota_scope,
+            "failure_classification": failure_kind if exit_code != 0 else None,
+            "exit_code": exit_code,
+            "timed_out": timed_out,
+            "session_id": session_id_attempt,
+            "tool_calls": tool_calls_attempt,
+        })
+        if exit_code == 0 or timed_out or tool_calls_attempt > 0:
+            break
+        next_model = next_route(routes, current_route, failure_kind, attempted)
+        if next_model is None:
+            break
+        current_route = next_model
+        attempted.add(current_route.model)
+    write_json(output_dir / "model-failover.json", {"attempts": model_attempts})
 
     agent_result: dict[str, Any] | None = None
     result_error: str | None = None
@@ -330,6 +359,11 @@ Mandatory boundaries:
         result_error = "OpenCode did not produce the required agent result file."
 
     quota_reason = quota_blocker(output)
+    if exit_code != 0 and not timed_out and classify_failure(output) in {"provider_quota", "ambiguous_quota"}:
+        quota_reason = (
+            "All enabled independent free-provider routes were exhausted or unavailable; "
+            "execution is blocked until a verified independent free route is available or quota resets."
+        )
     if quota_reason:
         agent_result = {
             "status": "blocked",
