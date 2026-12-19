@@ -7,8 +7,8 @@
     "documentation/commissioning/SMOKE-TEST.md"
   ],
   "checkpoint_durable": true,
-  "checkpoint_id": "e872402b-4a0b-42db-b78c-0fb39394bf8c",
-  "checkpoint_reference": "agent/aros-runner-smoke-001-e872402b:.aros/checkpoints/aros-runner-smoke-001/e872402b-4a0b-42db-b78c-0fb39394bf8c/checkpoint.json",
+  "checkpoint_id": "b03e9697-430e-418d-ad7c-f99d1896ef00",
+  "checkpoint_reference": "agent/aros-runner-smoke-001-e872402b:.aros/checkpoints/aros-runner-smoke-001/e872402b-4a0b-42db-b78c-0fb39394bf8c/crce-bundle.json",
   "execution_id": "e872402b-4a0b-42db-b78c-0fb39394bf8c",
   "failure_reason": null,
   "finished_at": "2026-12-19T23:04:47.559266Z",
