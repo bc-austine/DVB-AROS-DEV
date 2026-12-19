@@ -31,9 +31,9 @@ Automated validation is defined in .github/workflows/distributed-runtime-ci.yml 
 
 - The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock.
 - Local process detection covers the local PC only; remote unmanaged OpenCode processes cannot be detected.
-- The Actions lock is held through the agent/publisher chain and released in an always-run cleanup job; hard runner loss can leave a stale lock.
+- The Actions lock is held through the agent/publisher chain and released in an always-run cleanup job; hard runner loss can leave a stale lock. Local locks are heartbeated during agent execution and released after trusted publication.
 - External provider credentials and provider-specific authentication have not been enabled or tested.
-- Local publication is not yet connected to the trusted publisher/PR workflow; local run evidence is preserved locally.
+- Local publication uses the existing trusted publisher from a clean temporary worktree; a real GitHub push/PR smoke test is still outstanding.
 - Lock race/failure-injection, heartbeat loss, stale recovery, Windows process-lock behaviour and actual local-PC smoke tests remain to be demonstrated.
 - End-to-end OpenCode execution was not performed in this implementation task.
 
