@@ -57,7 +57,58 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lock:
+    name: Acquire shared DEV OpenCode lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      lock_sha: ${{ steps.acquire.outputs.lock_sha }}
+    steps:
+      - name: Atomically acquire repository-wide lock before checkout
+        id: acquire
+        uses: actions/github-script@v7
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_REF: ${{ inputs.base_ref }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "heads/aros-coordination/opencode-active";
+            const now = new Date().toISOString();
+            const base = await github.rest.git.getRef({ owner, repo, ref: "heads/" + process.env.BASE_REF });
+            const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: base.data.object.sha });
+            const record = {
+              schema_version: 1,
+              owner_id: "gha-" + context.runId + "-" + context.runAttempt,
+              task_id: process.env.TASK_ID,
+              environment: "github-actions",
+              machine: "github-hosted-runner",
+              run_id: String(context.runId),
+              started_at: now,
+              heartbeat_at: now,
+              base_commit: base.data.object.sha,
+              base_branch: process.env.BASE_REF,
+              protocol: "dvbaros-opencode-lock/1"
+            };
+            const blob = await github.rest.git.createBlob({
+              owner, repo, content: JSON.stringify(record, null, 2) + "\n", encoding: "utf-8"
+            });
+            const tree = await github.rest.git.createTree({
+              owner, repo, base_tree: baseCommit.data.tree.sha,
+              tree: [{ path: ".aros-coordination/lock.json", mode: "100644", type: "blob", sha: blob.data.sha }]
+            });
+            const commit = await github.rest.git.createCommit({
+              owner, repo, message: "aros: acquire OpenCode execution lock " + record.owner_id,
+              tree: tree.data.sha, parents: [base.data.object.sha]
+            });
+            await github.rest.git.createRef({ owner, repo, ref: "refs/" + ref, sha: commit.data.sha });
+            core.setOutput("lock_sha", commit.data.sha);
+            core.info("Shared DEV execution lock acquired.");
+
   agent:
+    needs: [lock]
     name: OpenCode implementation (read-only GitHub access)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -233,6 +284,41 @@ jobs:
             --base-ref "$BASE_REF" \
             --max-files "$MAX_FILES" \
             "${args[@]}"
+
+  release-lock:
+    name: Release shared DEV OpenCode lock
+    if: always() && needs.lock.result == 'success'
+    needs: [lock, agent, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Release only the lock acquired by this run
+        uses: actions/github-script@v7
+        env:
+          OWNED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "heads/aros-coordination/opencode-active";
+            const owned = process.env.OWNED_LOCK_SHA;
+            if (!owned) throw new Error("Missing lock owner SHA; refusing blind deletion.");
+            let current;
+            try {
+              current = await github.rest.git.getRef({ owner, repo, ref });
+            } catch (error) {
+              if (error.status === 404) {
+                core.warning("Shared lock ref is already absent.");
+                return;
+              }
+              throw error;
+            }
+            if (current.data.object.sha !== owned) {
+              throw new Error("Shared lock owner changed; refusing to delete another execution's lock.");
+            }
+            await github.rest.git.deleteRef({ owner, repo, ref });
+            core.info("Shared DEV execution lock released.");
 
   report:
     name: Always publish execution outcome
