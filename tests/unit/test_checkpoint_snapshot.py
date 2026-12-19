@@ -6,6 +6,8 @@ import pytest
 
 from dvbaros.persistence.continuity_repository import CheckpointRepository, HandoverPackageRepository
 from dvbaros.persistence.database import Database
+from dvbaros.persistence.repositories import AuditEventRepository
+from dvbaros.domain.models import AuditEvent
 from dvbaros.services.audit_service import AuditService
 from dvbaros.services.checkpoint import CheckpointService
 from dvbaros.services.checkpoint_snapshot import (
@@ -133,3 +135,25 @@ def test_restore_bundle_targets_its_checkpoint_not_a_newer_task_checkpoint() -> 
     assert restored.id == bundle["checkpoint"]["id"]
     assert restored.status.value == "restored"
     assert newer.status.value == "created"
+
+
+def test_import_conflict_rolls_back_checkpoint_and_handover_inserts() -> None:
+    bundle = create_bundle()
+    target = Database(":memory:")
+    target.initialize()
+    original_event = AuditEvent.model_validate(bundle["audit_events"][0])
+    conflicting_event = AuditEvent.model_validate(
+        {**original_event.model_dump(), "metadata": {"conflict": True}}
+    )
+    AuditEventRepository(target).append(conflicting_event)
+
+    service = CheckpointSnapshotService(target)
+    with pytest.raises(CheckpointSnapshotError, match="audit event ID"):
+        service.import_bundle(bundle)
+
+    assert CheckpointRepository(target).get(bundle["checkpoint"]["id"]) is None
+    assert HandoverPackageRepository(target).list_for_task("AROS-001") == []
+    events = AuditEventRepository(target).list(
+        entity_type="task", entity_id="AROS-001"
+    )
+    assert events == [conflicting_event]
