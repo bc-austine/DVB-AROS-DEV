@@ -113,7 +113,7 @@ class GlobalLease:
         record = {
             "schema_version": 1, "owner_id": self.owner_id, "task_id": self.task_id,
             "environment": "local" if not os.getenv("GITHUB_ACTIONS") else "github-actions",
-            "machine": platform.node()[:128], "started_at": now.isoformat(),
+            "machine": "local-runner", "started_at": now.isoformat(),
             "heartbeat_at": now.isoformat(), "lease_seconds": self.lease_seconds,
             "base_commit": base_sha, "base_branch": self.base_branch,
             "protocol": "dvbaros-opencode-lock/1",
