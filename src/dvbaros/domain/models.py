@@ -34,6 +34,7 @@ from dvbaros.domain.enums import (
     EnvironmentKind,
     EnvironmentStatus,
     EvidenceStatus,
+    ExecutionStatus,
     ExperimentStatus,
     GatedActionType,
     HandoverStatus,
@@ -461,3 +462,42 @@ class AuditEvent(FoundationModel):
     entity_id: NonEmptyText
     metadata: JsonObject = Field(default_factory=dict)
     correlation_id: NonEmptyText | None = None
+
+
+class ExecutionReport(FoundationModel):
+    """Machine-readable, evidence-linked outcome of one coding-agent execution."""
+
+    execution_id: NonEmptyText
+    task_id: NonEmptyText
+    status: ExecutionStatus
+    started_at: UtcTimestamp
+    finished_at: UtcTimestamp | None = None
+    summary: NonEmptyText
+    agent_exit_code: int | None = None
+    changed_files: list[NonEmptyText] = Field(default_factory=list)
+    tests_executed: list[NonEmptyText] = Field(default_factory=list)
+    blockers: list[NonEmptyText] = Field(default_factory=list)
+    failure_reason: NonEmptyText | None = None
+    base_commit: NonEmptyText
+    head_commit: NonEmptyText | None = None
+    branch: NonEmptyText
+    github_run_id: NonEmptyText | None = None
+    github_run_attempt: PositiveInt | None = None
+    checkpoint_id: NonEmptyText | None = None
+    checkpoint_reference: NonEmptyText | None = None
+    pull_request_url: NonEmptyText | None = None
+
+    @model_validator(mode="after")
+    def validate_execution_outcome(self) -> ExecutionReport:
+        if self.finished_at is not None and self.finished_at < self.started_at:
+            raise ValueError("finished_at must not precede started_at")
+        if self.status is ExecutionStatus.COMPLETED:
+            if self.finished_at is None:
+                raise ValueError("completed execution requires finished_at")
+            if self.agent_exit_code != 0:
+                raise ValueError("completed execution requires agent_exit_code 0")
+        if self.status is ExecutionStatus.BLOCKED and not self.blockers:
+            raise ValueError("blocked execution requires at least one blocker")
+        if self.checkpoint_reference is not None and self.checkpoint_id is None:
+            raise ValueError("checkpoint_reference requires checkpoint_id")
+        return self
