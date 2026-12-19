@@ -206,18 +206,26 @@ def main() -> int:
             ]
             for item in args.allowed_path:
                 publisher_command += ["--allowed-path", item]
-            published = subprocess.run(
+            publisher_options = {"start_new_session": True} if os.name != "nt" else {
+                "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            }
+            publisher_process = subprocess.Popen(
                 publisher_command, cwd=publisher_worktree, env=publisher_env,
-                capture_output=True, text=True, check=False,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **publisher_options,
             )
-            publisher_log = redact_sensitive_text((published.stdout or "") + "\n" + (published.stderr or ""))
+            try:
+                publisher_stdout, publisher_stderr = publisher_process.communicate()
+            except BaseException:
+                terminate_process_tree(publisher_process)
+                raise
+            publisher_log = redact_sensitive_text((publisher_stdout or "") + "\n" + (publisher_stderr or ""))
             (artifact_dir / "publisher.log").write_text(publisher_log, encoding="utf-8")
             publisher_token = ""
-            if published.returncode != 0:
+            if publisher_process.returncode != 0:
                 raise CoordinationError(
                     "Trusted publisher failed. Local execution evidence is preserved; inspect publisher.log."
                 )
-            print(redact_sensitive_text(published.stdout or ""), flush=True)
+            print(redact_sensitive_text(publisher_stdout or ""), flush=True)
         finally:
             subprocess.run(
                 ["git", "worktree", "remove", "--force", str(publisher_worktree)],
