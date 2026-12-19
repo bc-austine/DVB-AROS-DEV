@@ -15,7 +15,14 @@ gh auth status >/dev/null 2>&1 || { echo "Authenticate GitHub CLI with DEV-only 
 gh auth setup-git
 if [ ! -d "$ROOT/.git" ]; then echo "Clone the DEV repository manually, then rerun."; exit 2; fi
 REMOTE="$(git -C "$ROOT" remote get-url origin)"
-case "$REMOTE" in *"$REPO"*) ;; *) echo "Origin is not the authorised DEV repository."; exit 2;; esac
+case "$REMOTE" in
+  https://github.com/*) REMOTE_PATH="${REMOTE#https://github.com/}" ;;
+  git@github.com:*) REMOTE_PATH="${REMOTE#git@github.com:}" ;;
+  ssh://git@github.com/*) REMOTE_PATH="${REMOTE#ssh://git@github.com/}" ;;
+  *) echo "Origin must be the official GitHub DEV repository URL."; exit 2 ;;
+esac
+REMOTE_PATH="${REMOTE_PATH%.git}"
+[ "$REMOTE_PATH" = "$REPO" ] || { echo "Origin is not the authorised DEV repository."; exit 2; }
 if [ -n "$(git -C "$ROOT" status --porcelain)" ]; then echo "Dirty worktree; no changes made."; exit 2; fi
 mkdir -p "$HOME_AROS"
 python3 -m venv "$VENV"
