@@ -243,6 +243,10 @@ def main() -> int:
                 task_workspace.rmdir()
             except OSError:
                 pass
+            subprocess.run(
+                ["git", "branch", "-D", task_branch],
+                cwd=workspace, capture_output=True, text=True, check=False,
+            )
             task_workspace = None
             preserve_task_workspace = False
         finally:
