@@ -89,7 +89,7 @@ def build_pr_completion_report(
 
 {report.summary}
 
-Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a draft pull request for independent review.
+Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a pull request for independent review.
 
 ## Objectives and Scope
 
@@ -155,7 +155,7 @@ Review the complete diff, execution report, checkpoint, CI checks and test evide
 
 ## Approval Required
 
-This is a draft PR only. Do not merge until independent technical review is complete, all required CI checks pass, and the Project Director explicitly approves the merge.
+This PR must not be merged until independent technical review is complete, all required CI checks pass, and the Project Director explicitly approves the merge.
 """
 
 
@@ -289,7 +289,6 @@ def main() -> int:
                 "gh",
                 "pr",
                 "create",
-                "--draft",
                 "--base",
                 args.base_ref,
                 "--head",
