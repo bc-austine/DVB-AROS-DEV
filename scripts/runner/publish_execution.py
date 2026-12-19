@@ -137,7 +137,7 @@ The agent job had read-only repository permissions. Provider credentials and Git
 
 Execution run: {run_url}
 
-Checkpoint: `{checkpoint_path}`
+Checkpoint: `{checkpoint_path}`\n\nCRCE checkpoint bundle: `{crce_bundle_path}`
 
 ## Known Limitations
 
