@@ -1,0 +1,11 @@
+{
+  "blockers": [],
+  "limitations": [
+    "No tests or commands were run, per the task instruction prohibiting command execution and network access.",
+    "Documentation content was not rendered or linted; correctness was verified only by reading the written file.",
+    "Change is a proposal only and requires independent review and Project Director approval; no commit, push, PR, merge, deployment or PROD promotion was performed."
+  ],
+  "status": "completed",
+  "summary": "Created documentation/commissioning/SMOKE-TEST.md containing a concise commissioning smoke-test note covering purpose, execution by OpenCode on a GitHub-hosted Actions runner, requirement for independent review and Project Director approval, and the absence of authorisation for PROD deployment or automatic merge. No other repository files were modified.",
+  "tests_executed": []
+}

@@ -1,0 +1,68 @@
+{
+  "audit_events": [
+    {
+      "actor_id": "checkpoint_service",
+      "actor_type": "system",
+      "correlation_id": null,
+      "entity_id": "aros-runner-smoke-001",
+      "entity_type": "task",
+      "event_type": "handover.recorded",
+      "id": "7ae43544-d781-4b1e-877b-344bd5598927",
+      "metadata": {
+        "handover_id": "1e992ab6-16a3-45d8-91d2-da3fba926ea5",
+        "status": "valid"
+      },
+      "occurred_at": "2026-12-19T23:05:04.434267Z"
+    },
+    {
+      "actor_id": "checkpoint_service",
+      "actor_type": "system",
+      "correlation_id": null,
+      "entity_id": "aros-runner-smoke-001",
+      "entity_type": "task",
+      "event_type": "checkpoint.recorded",
+      "id": "b201b992-d037-4511-8071-bb5fe50bb756",
+      "metadata": {
+        "checkpoint_id": "b03e9697-430e-418d-ad7c-f99d1896ef00",
+        "code_commit": "5e796f046fdf9b007c192d6e182780aedfb6a08b"
+      },
+      "occurred_at": "2026-12-19T23:05:04.434122Z"
+    }
+  ],
+  "checkpoint": {
+    "code_commit": "5e796f046fdf9b007c192d6e182780aedfb6a08b",
+    "created_at": "2026-12-19T23:05:04.433394Z",
+    "id": "b03e9697-430e-418d-ad7c-f99d1896ef00",
+    "job_id": "e872402b-4a0b-42db-b78c-0fb39394bf8c",
+    "location": "github:bc-austine/DVB-AROS-DEV:agent/aros-runner-smoke-001-e872402b:.aros/checkpoints/aros-runner-smoke-001/e872402b-4a0b-42db-b78c-0fb39394bf8c",
+    "metadata": {
+      "changed_files": [
+        "documentation/commissioning/SMOKE-TEST.md"
+      ],
+      "execution_id": "e872402b-4a0b-42db-b78c-0fb39394bf8c",
+      "execution_status": "completed",
+      "github_run_id": "50551451055",
+      "opencode_event_count": 13,
+      "opencode_session_id": "ses_d6f7322b0ffeuZk3TZcowFgbKp",
+      "opencode_tool_call_count": 3,
+      "patch_sha256": "d2e8a0a79cf4582b005357799cacac9dd9a712b39331ace8e0728ce86760344b"
+    },
+    "status": "created",
+    "task_id": "aros-runner-smoke-001"
+  },
+  "handover_package": {
+    "checkpoint_ids": [
+      "b03e9697-430e-418d-ad7c-f99d1896ef00"
+    ],
+    "context_reference": "agent/aros-runner-smoke-001-e872402b:.aros/checkpoints/aros-runner-smoke-001/e872402b-4a0b-42db-b78c-0fb39394bf8c/execution-report.json",
+    "created_at": "2026-12-19T23:05:04.433394Z",
+    "from_specialist_id": "opencode",
+    "id": "1e992ab6-16a3-45d8-91d2-da3fba926ea5",
+    "metadata": {},
+    "status": "valid",
+    "summary": "Created documentation/commissioning/SMOKE-TEST.md containing a concise commissioning smoke-test note covering purpose, execution by OpenCode on a GitHub-hosted Actions runner, requirement for independent review and Project Director approval, and the absence of authorisation for PROD deployment or automatic merge. No other repository files were modified.",
+    "task_id": "aros-runner-smoke-001",
+    "to_specialist_id": "technical_reviewer"
+  },
+  "schema_version": 1
+}

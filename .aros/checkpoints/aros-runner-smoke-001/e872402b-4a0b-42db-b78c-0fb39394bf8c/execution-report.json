@@ -1,0 +1,27 @@
+{
+  "agent_exit_code": 0,
+  "base_commit": "4247b208c95708494758b3bb49fbc6a29162d239",
+  "blockers": [],
+  "branch": "agent/aros-runner-smoke-001-e872402b",
+  "changed_files": [
+    "documentation/commissioning/SMOKE-TEST.md"
+  ],
+  "checkpoint_durable": true,
+  "checkpoint_id": "b03e9697-430e-418d-ad7c-f99d1896ef00",
+  "checkpoint_reference": "agent/aros-runner-smoke-001-e872402b:.aros/checkpoints/aros-runner-smoke-001/e872402b-4a0b-42db-b78c-0fb39394bf8c/crce-bundle.json",
+  "execution_id": "e872402b-4a0b-42db-b78c-0fb39394bf8c",
+  "failure_reason": null,
+  "finished_at": "2026-12-19T23:04:47.559266Z",
+  "github_run_attempt": 1,
+  "github_run_id": "50551451055",
+  "head_commit": null,
+  "opencode_event_count": 13,
+  "opencode_session_id": "ses_d6f7322b0ffeuZk3TZcowFgbKp",
+  "opencode_tool_call_count": 3,
+  "pull_request_url": "https://github.com/bc-austine/DVB-AROS-DEV/pull/6",
+  "started_at": "2026-12-19T23:04:39.948084Z",
+  "status": "completed",
+  "summary": "Created documentation/commissioning/SMOKE-TEST.md containing a concise commissioning smoke-test note covering purpose, execution by OpenCode on a GitHub-hosted Actions runner, requirement for independent review and Project Director approval, and the absence of authorisation for PROD deployment or automatic merge. No other repository files were modified.",
+  "task_id": "aros-runner-smoke-001",
+  "tests_executed": []
+}
