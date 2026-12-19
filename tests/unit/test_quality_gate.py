@@ -115,3 +115,32 @@ def test_timeout_is_recorded_as_error(mvp_harness, monkeypatch) -> None:
 def test_invalid_timeout_is_rejected(mvp_harness) -> None:
     with pytest.raises(ValueError, match="positive"):
         _gate(mvp_harness, timeout_seconds=0)
+
+
+def test_timeout_kills_posix_process_group(mvp_harness, monkeypatch) -> None:
+    import os
+
+    if os.name != "posix":
+        pytest.skip("process-group termination assertion is POSIX-specific")
+    _task(mvp_harness)
+    gate = _gate(mvp_harness, timeout_seconds=1)
+    calls = []
+
+    class FakeProcess:
+        pid = 43210
+        returncode = -9
+
+        def __init__(self, *args, **kwargs):
+            self.args = args
+
+        def communicate(self, timeout=None):
+            if timeout is not None:
+                raise subprocess.TimeoutExpired(self.args[0], timeout, output=b"partial")
+            return b"partial", None
+
+    monkeypatch.setattr(subprocess, "Popen", FakeProcess)
+    monkeypatch.setattr(os, "killpg", lambda pid, sig: calls.append((pid, sig)))
+    with pytest.raises(subprocess.TimeoutExpired):
+        gate._execute(("fixed-profile-command",), Path(__file__).resolve().parents[2])
+
+    assert calls == [(43210, __import__("signal").SIGKILL)]
