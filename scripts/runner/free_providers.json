@@ -37,6 +37,69 @@
       "verified_free": false,
       "priority": 100,
       "evidence_url": "https://example.invalid/replace-with-official-free-tier-terms"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/flint-v1.1-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 40,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/hy4-flash-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 41,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/iceman-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 42,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/muse-ember-1.1-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 43,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/nemotron-3.5-lightning-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 44,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/nemotron-3.5-super-vl-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 45,
+      "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/subq-savant-1.4-free",
+      "quota_scope": "opencode-account",
+      "enabled": true,
+      "verified_free": true,
+      "priority": 46,
+      "evidence_url": "https://opencode.ai/docs/models/"
     }
   ]
 }
