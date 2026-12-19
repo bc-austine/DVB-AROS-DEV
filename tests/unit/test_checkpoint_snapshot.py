@@ -77,3 +77,25 @@ def test_import_rejects_conflicting_existing_checkpoint() -> None:
     conflicting["checkpoint"]["metadata"]["status"] = "failed"
     with pytest.raises(CheckpointSnapshotError, match="different data"):
         service.import_bundle(conflicting)
+
+
+def test_restore_bundle_requires_exact_commit_and_marks_checkpoint_restored() -> None:
+    bundle = create_bundle()
+    database = Database(":memory:")
+    restored = CheckpointSnapshotService(database).restore_bundle(
+        bundle,
+        expected_code_commit="a" * 40,
+        actor_id="aros_operations_plane",
+    )
+    assert restored.status.value == "restored"
+
+
+def test_restore_bundle_rejects_commit_mismatch_before_import() -> None:
+    bundle = create_bundle()
+    database = Database(":memory:")
+    with pytest.raises(CheckpointSnapshotError, match="does not match"):
+        CheckpointSnapshotService(database).restore_bundle(
+            bundle,
+            expected_code_commit="b" * 40,
+            actor_id="aros_operations_plane",
+        )
