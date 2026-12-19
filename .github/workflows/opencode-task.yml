@@ -139,6 +139,19 @@ jobs:
       status: ${{ steps.execute.outputs.status }}
       execution_id: ${{ steps.identity.outputs.execution_id }}
     steps:
+      - name: Verify shared lock before repository checkout
+        uses: actions/github-script@v7
+        env:
+          OWNED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = await github.rest.git.getRef({
+              owner, repo, ref: "heads/aros-coordination/opencode-active"
+            });
+            if (ref.data.object.sha !== process.env.OWNED_LOCK_SHA) {
+              throw new Error("Shared DEV lock ownership was lost before checkout.");
+            }
       - name: Assign execution identity
         id: identity
         shell: bash
