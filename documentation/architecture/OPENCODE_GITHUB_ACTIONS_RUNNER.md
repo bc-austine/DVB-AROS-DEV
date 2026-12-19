@@ -138,7 +138,7 @@ AFNB notification is queued only after the report and checkpoint are durably sto
 7. Connect durable CRCE persistence and AROS workflow-run reconciliation.
 8. Connect AFNB notifications after durable persistence.
 9. Test success, partial, blocked, failure, timeout, cancellation, missing report, artifact failure, publisher failure and quota exhaustion.
-10. Open a draft PR for independent review. Do not merge without explicit Project Director approval.
+10. Open a PR for independent review. Do not merge without explicit Project Director approval.
 
 Acceptance requires evidence for each failure mode, proof that the agent job has no repository write permission, proof that OpenCode cannot access publisher credentials, no paid model route or fallback, and successful PR CI. No PROD changes are in scope.
 
