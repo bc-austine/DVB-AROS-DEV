@@ -26,8 +26,11 @@ class AuditService:
         self._id_factory = id_factory or (lambda: str(uuid.uuid4()))
         self._clock = clock or utc_now
 
-    def append(self, event: AuditEvent) -> AuditEvent:
-        return self._repository.append(event)
+    def append(
+        self, event: AuditEvent, *, connection=None
+    ) -> AuditEvent:
+        """Append an event, optionally inside a caller-owned unit of work."""
+        return self._repository.append(event, connection=connection)
 
     def record(
         self,
@@ -41,6 +44,7 @@ class AuditService:
         correlation_id: str | None = None,
         event_id: str | None = None,
         occurred_at: datetime | None = None,
+        connection=None,
     ) -> AuditEvent:
         event = AuditEvent(
             id=event_id or self._id_factory(),
@@ -53,7 +57,7 @@ class AuditService:
             metadata=metadata or {},
             correlation_id=correlation_id,
         )
-        return self.append(event)
+        return self.append(event, connection=connection)
 
     def list_recent(self, *, limit: int = 100) -> list[AuditEvent]:
         return self._repository.list(limit=limit)
