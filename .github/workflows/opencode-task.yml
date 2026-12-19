@@ -168,7 +168,7 @@ jobs:
           retention-days: 14
 
   publish:
-    name: Preserve checkpoint and create draft PR
+    name: Preserve checkpoint and create PR
     needs: agent
     if: always() && needs.agent.outputs.execution_id != ''
     runs-on: ubuntu-latest
