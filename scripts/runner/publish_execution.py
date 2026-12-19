@@ -79,6 +79,7 @@ def build_pr_completion_report(
     branch: str,
     run_url: str,
     checkpoint_path: str,
+    crce_bundle_path: str,
 ) -> str:
     files = "\n".join(f"- `{path}`" for path in report.changed_files) or "- No repository files changed."
     tests = (
@@ -394,6 +395,7 @@ def main() -> int:
             f"- Execution: `{args.execution_id}`\n"
             f"- Base: `{args.base_ref}`\n"
             f"- Checkpoint: `{checkpoint_rel.as_posix()}`\n"
+            f"- CRCE bundle: `{crce_bundle_path.as_posix()}`\n"
             f"- Execution report: `{report_rel.as_posix()}`\n"
             f"- Tests reported by agent: {', '.join(report.tests_executed) or 'None'}\n"
             f"- Changed files: {', '.join(report.changed_files)}\n\n"
@@ -444,6 +446,7 @@ def main() -> int:
                 branch=branch,
                 run_url=run_url,
                 checkpoint_path=checkpoint_rel.as_posix(),
+                crce_bundle_path=crce_bundle_path.as_posix(),
             ),
             encoding="utf-8",
         )
@@ -460,6 +463,7 @@ def main() -> int:
             stream.write(f"checkpoint_branch={branch}\n")
             stream.write(f"pr_url={pr_url}\n")
             stream.write(f"checkpoint_path={checkpoint_rel.as_posix()}\n")
+        stream.write(f"crce_bundle_path={crce_bundle_path.as_posix()}\n")
     print(f"Checkpoint saved on branch: {branch}")
     if pr_url:
         print(f"Pull request created: {pr_url}")
