@@ -15,6 +15,7 @@ if ($nodeMajor -lt 22) { throw "Node.js 22+ is required." }
 & gh auth status *> $null
 if ($LASTEXITCODE -ne 0) { throw "Authenticate GitHub CLI with DEV-only permissions first." }
 & gh auth setup-git
+if ($LASTEXITCODE -ne 0) { throw "GitHub CLI Git credential setup failed." }
 if (-not (Test-Path (Join-Path $Root ".git"))) { throw "Clone the DEV repository manually, then rerun." }
 $remote = (& git -C $Root remote get-url origin)
 $remotePath = $remote -replace '^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)', ''
@@ -22,11 +23,13 @@ $remotePath = $remotePath -replace '\.git$', ''
 if ($remotePath -ne $Repo) { throw "Origin is not the authorised DEV repository." }
 if ((& git -C $Root status --porcelain)) { throw "Dirty worktree; no changes made." }
 New-Item -ItemType Directory -Force -Path $HomeAros | Out-Null
-if (-not (Test-Path $Venv)) { & python -m venv $Venv }
+if (-not (Test-Path $Venv)) { & python -m venv $Venv; if ($LASTEXITCODE -ne 0) { throw "Python virtual environment creation failed." } }
 $VenvPython = Join-Path $Venv "Scripts\python.exe"
 & $VenvPython -m pip install -e $Root
+if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
 if (-not (Get-Command opencode -ErrorAction SilentlyContinue) -or ((& opencode --version 2>&1) -notmatch "2.6.4")) {
   & npm install --prefix $NpmPrefix "@opencode/cli@2.6.4"
+  if ($LASTEXITCODE -ne 0) { throw "OpenCode CLI installation failed." }
 }
 Write-Host "Provisioned Python environment at $Venv"
 Write-Host "Add $NpmPrefix to PATH if OpenCode is not already on PATH."
