@@ -96,28 +96,24 @@ Only the output digest, exit code, status, profile, timeout and redacted command
 
 ## Tests Executed
 
-The branch was pushed and GitHub Actions CI was triggered. The first CI attempt exposed:
-- the mandatory missing PR #9 completion report;
-- five remaining old test call sites that still used arbitrary commands or the old constructor.
-
-Those findings were identified from the CI logs and addressed in subsequent commits on this PR branch. The corrected head requires a fresh complete CI run. No local test execution is claimed in this report.
+The branch was pushed and GitHub Actions CI was triggered. Initial CI exposed a missing completion report and legacy call sites. A subsequent run exposed one assertion that incorrectly treated the `output_digest` field name as raw output. These were corrected. The latest-head GitHub Actions run completed successfully across all four jobs. No local test execution is claimed; verification evidence below is from GitHub-hosted CI.
 
 ## Test Results
 
 | Check | Current evidence |
 |---|---|
 | First CI attempt | Failed; identified legacy call sites and missing report |
-| Updated regression suite | Added; final execution result pending |
-| Python 3.11 | Latest corrected-head result pending |
-| Python 3.12 | Latest corrected-head result pending |
-| Python 3.13 | Latest corrected-head result pending |
-| PR completion report validation | Report added; latest corrected-head result pending |
+| Intermediate CI | Failed on one test assertion that matched the `output_digest` field name |
+| Python 3.11 | **150 passed** |
+| Python 3.12 | **150 passed** |
+| Python 3.13 | **150 passed** |
+| PR completion report validation | **Passed** |
 
 A failed initial run is retained as diagnostic evidence and is not represented as a successful verification. The final report must be updated with exact run IDs and results once the latest commit's CI completes.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow runs Python compilation and the deterministic pytest suite on Python 3.11, 3.12 and 3.13. These checks have not yet been confirmed successful for the latest corrected head. No separate linter or type checker is configured as part of this change.
+The latest-head repository CI workflow completed Python compilation, OpenCode workflow YAML validation and the deterministic pytest suite on Python 3.11, 3.12 and 3.13. All passed. No separate linter or type checker is configured as part of this change.
 
 ## Security and Secrets Checks
 
@@ -131,12 +127,14 @@ The repository CI workflow runs Python compilation and the deterministic pytest 
 
 ## CI/CD Evidence
 
-Initial PR-triggered run: [50554869762](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50554869762), head `fffd648d32f661ff17a7c2fac30aa23e4ab8c8ef`.
+Latest-head PR-triggered run: [50555042657](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657), head `940f7b63c40aaa732edb3f6f9c7cf6aa4d9a5056`, completed successfully.
 
-- PR completion report job failed because the required PR #9 report file had not yet been added.
-- Python 3.13 test job failed with five failures caused by legacy quality-gate API call sites and constructor wiring.
-- Python 3.11 and Python 3.12 were still running when this report was prepared.
-- Subsequent commits remediate the identified failures and add this report. A fresh CI run on the final head is required; no successful final-head CI result is claimed.
+- [PR completion report](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455671) — success.
+- [Tests (Python 3.11)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455839) — success, 150 passed.
+- [Tests (Python 3.12)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455547) — success, 150 passed.
+- [Tests (Python 3.13)](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555042657/job/155992455738) — success, 150 passed.
+- CI also completed Python compilation and OpenCode workflow YAML validation within each test job.
+- Earlier failed runs are retained as diagnostic history and are not treated as acceptance evidence.
 
 ## Known Limitations
 
@@ -144,7 +142,7 @@ Initial PR-triggered run: [50554869762](https://github.com/bc-austine/DVB-AROS-D
 - The four profiles are deliberately fixed. New quality checks require a reviewed code change to the profile allowlist.
 - The `pytest` profile runs the repository test suite, not a caller-selected test path.
 - Evidence stores a digest rather than raw output, so detailed diagnostics must be collected through a separately controlled and redacted diagnostic channel if later required.
-- Final CI verification remains outstanding until all four jobs pass on the latest head.
+- The latest-head CI run is green on Ubuntu/Python 3.11–3.13. Windows process-tree termination remains a known limitation.
 
 ## Outstanding Issues and Blockers
 
