@@ -76,6 +76,6 @@ No material scope deviation occurred. The implementation remains a minimal Pytho
 
 Confirm that all required checks pass on the final PR #4 head, then complete the independent review of the stacked PRs. After the PR stack is reviewed, schedule the authorised local-PC smoke tests and lock/process failure-injection exercises. A successful merge of this corrective PR into the PR #3 implementation branch does not constitute operational acceptance or authorise merging to `main`, activation, release, deployment or DEV-to-PROD promotion.
 
-## Approval and Governance
+## Approval Required
 
 This is a DEV-only corrective PR. The Project Director retains final approval authority. The Project Director has approved merging PR #4 into PR #3's implementation branch and has authorised independent review of PRs #1–#4. No merge to `main`, release, deployment, activation or DEV-to-PROD promotion is authorised by that approval.
