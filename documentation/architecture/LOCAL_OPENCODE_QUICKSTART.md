@@ -30,11 +30,11 @@ From the root of a clean DEV checkout, create a task instruction file outside tr
 
 Linux/macOS:
 
-    bash scripts/runner/run-local.sh --task-id AROS-LOCAL-001 --instruction-file /absolute/path/to/task.md --allowed-path src/** --allowed-path tests/**
+    bash scripts/runner/run-local.sh --task-id AROS-LOCAL-001 --instruction-file /absolute/path/to/task.md --allowed-path "src/**" --allowed-path "tests/**"
 
 Windows:
 
-    .\scripts\runner\run-local.ps1 --task-id AROS-LOCAL-001 --instruction-file C:\path\to\task.md --allowed-path src/** --allowed-path tests/**
+    .\scripts\runner\run-local.ps1 --task-id AROS-LOCAL-001 --instruction-file C:\path\to\task.md --allowed-path "src/**" --allowed-path "tests/**"
 
 Use only task IDs and path scopes authorised by the Project Director. The runner waits (15-second polling by default) for another local OpenCode process and for the shared DEV lock to become available. It obtains a local OS advisory lock, then acquires the shared GitHub lock. Only after both locks are held does it check worktree cleanliness, verify that the checkout is on the approved base branch, fast-forward that base, create a disposable isolated Git worktree and task branch, and load task instructions. Your primary local checkout stays on the clean base branch; the disposable task worktree is removed after successful checkpoint/PR publication. If publication fails or lock ownership is lost, the task worktree is retained for recovery. Use Ctrl+C to stop waiting. A dirty worktree blocks execution; no stash/reset/overwrite is attempted. A dirty worktree blocks execution; no stash/reset/overwrite is attempted.
 
@@ -42,7 +42,7 @@ Use only task IDs and path scopes authorised by the Project Director. The runner
 
 The shared lock is a fixed DEV ref, refs/heads/aros-coordination/opencode-active, whose commit contains a non-secret owner record. Acquisition is atomic because GitHub rejects creation when the ref already exists. Local heartbeat updates are fast-forward commits and verify the expected owner SHA. Lock loss stops the managed OpenCode process and prevents normal completion.
 
-The lock is deliberately not auto-stolen on timeout. If a machine crashes or a workflow is forcibly terminated before release, an operator must first verify the owner is no longer running, inspect the owner record, and then remove the stale ref through the GitHub UI/API. Never delete an active owner's lock. The Actions workflow releases its lock in an always-run cleanup job; hard cancellation or infrastructure failure can still require manual recovery.
+The lock is deliberately not auto-stolen on timeout. If a machine crashes or a workflow is forcibly terminated before release, an operator must first verify the owner is no longer running, inspect the owner record, and then remove the stale ref. The explicit recovery helper requires the exact lock SHA, exact owner ID and an affirmative dead-owner confirmation: scripts/runner/recover_stale_lock.py --expected-lock-sha SHA --confirm-owner-id OWNER_ID --confirm-owner-dead. It also checks the GitHub Actions run state for Actions-owned locks. For a local owner, you must independently confirm that PC's runner is no longer active. Never delete an active owner's lock. The Actions workflow releases its lock in an always-run cleanup job; hard cancellation or infrastructure failure can still require manual recovery.
 
 The local process scan can detect processes on that PC only. Unmanaged remote PCs are outside the coordination guarantee. All AROS-managed runs must use this coordinator.
 
