@@ -142,7 +142,7 @@ def mvp_harness(memory_database: Database) -> SimpleNamespace:
         environments=environments,
         compute=ComputeManager(environments, audit, clock=lambda: FIXED_NOW),
         gate=LocalCommandQualityGate(
-            evidence, audit, clock=lambda: FIXED_NOW, timeout_seconds=30
+            evidence, audit, tasks, clock=lambda: FIXED_NOW, timeout_seconds=30
         ),
         approval_requests=ApprovalRequestRepository(memory_database),
         approval_decisions=ApprovalDecisionRepository(memory_database),
