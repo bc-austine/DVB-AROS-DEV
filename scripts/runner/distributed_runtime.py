@@ -210,24 +210,25 @@ class LocalProcessLock:
 
 
 def detect_opencode_processes() -> list[str]:
-    """Find OpenCode processes other than this process; conservative on scan errors."""
+    """Find OpenCode executables without exposing command-line arguments."""
     system = platform.system().lower()
     if system == "windows":
         command = ["tasklist", "/FO", "CSV", "/NH"]
     else:
-        command = ["ps", "-eo", "pid=,comm=,args="]
+        command = ["ps", "-eo", "pid=,comm="]
     result = subprocess.run(command, text=True, capture_output=True, check=False)
     if result.returncode:
         raise CoordinationError("Could not reliably inspect local processes; refusing to launch.")
     found: list[str] = []
     for line in result.stdout.splitlines():
-        lower = line.lower()
-        if "opencode" not in lower:
-            continue
-        # Do not report raw command lines, which may contain sensitive arguments.
-        if str(os.getpid()) in line:
-            continue
-        found.append(line.split(",", 1)[0].strip() if system == "windows" else line.strip().split(maxsplit=1)[0])
+        if system == "windows":
+            image_name = line.split(",", 1)[0].strip('"').lower()
+            if image_name in {"opencode.exe", "opencode"}:
+                found.append(line.split(",", 1)[1].strip().strip('"') if "," in line else "active")
+        else:
+            parts = line.strip().split(maxsplit=1)
+            if len(parts) == 2 and Path(parts[1]).name.lower() in {"opencode", "opencode.exe"}:
+                found.append(parts[0])
     return sorted(set(found))
 
 
