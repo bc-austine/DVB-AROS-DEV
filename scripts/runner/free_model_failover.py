@@ -25,6 +25,7 @@ class ModelRoute:
     verified_free: bool
     priority: int
     evidence_url: str
+    last_verified: str
 
 
 def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
@@ -33,7 +34,7 @@ def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
         raise ProviderPolicyError("Unsupported free-provider registry schema.")
     routes: list[ModelRoute] = []
     for row in data.get("routes", []):
-        required = ("provider", "model", "quota_scope", "priority", "evidence_url")
+        required = ("provider", "model", "quota_scope", "priority", "evidence_url", "last_verified")
         if any(not row.get(k) for k in required):
             raise ProviderPolicyError("Free-provider route is missing required metadata.")
         if not VALID_ID.fullmatch(row["provider"]) or not VALID_ID.fullmatch(row["model"]):
@@ -44,6 +45,7 @@ def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
             provider=row["provider"], model=row["model"], quota_scope=row["quota_scope"],
             enabled=bool(row["enabled"]), verified_free=bool(row["verified_free"]),
             priority=int(row["priority"]), evidence_url=row["evidence_url"],
+            last_verified=row["last_verified"],
         ))
     return sorted(routes, key=lambda route: route.priority)
 
