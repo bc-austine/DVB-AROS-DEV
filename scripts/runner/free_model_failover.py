@@ -36,10 +36,9 @@ def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
     routes: list[ModelRoute] = []
     for row in data.get("routes", []):
         required = (
-            "provider", "model", "quota_scope", "priority", "evidence_url",
-            "last_verified", "enabled", "verified_free",
+            "provider", "model", "quota_scope", "priority", "evidence_url", "last_verified",
         )
-        if any(not row.get(k) for k in required):
+        if any(not row.get(k) for k in required) or "enabled" not in row or "verified_free" not in row:
             raise ProviderPolicyError("Free-provider route is missing required metadata.")
         if not isinstance(row["enabled"], bool) or not isinstance(row["verified_free"], bool):
             raise ProviderPolicyError("Provider enablement and free verification must be booleans.")
