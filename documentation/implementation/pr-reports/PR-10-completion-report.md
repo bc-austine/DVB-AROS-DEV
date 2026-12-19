@@ -27,6 +27,16 @@ Out of scope: live providers, remote compute, GitHub publisher or OpenCode runne
 - Unversioned databases with existing user tables must be rejected without DDL.
 - CRCE import must remain idempotent and reject conflicting record IDs without partial writes.
 
+## Files Changed
+
+- `src/dvbaros/persistence/repositories.py`
+- `src/dvbaros/services/audit_service.py`
+- `src/dvbaros/services/checkpoint.py`
+- `tests/unit/test_checkpoint.py`
+- `tests/unit/test_schema_v2.py`
+- `tests/unit/test_checkpoint_snapshot.py`
+- `documentation/implementation/pr-reports/PR-10-completion-report.md`
+
 ## Implementation Details
 
 - `BaseRepository.transaction()` exposes the existing database transaction context for a coordinated unit of work.
@@ -44,7 +54,7 @@ The exact checkpoint ID and expected code commit are validated during restore. T
 
 ## Tests Executed
 
-GitHub Actions run [50555590664](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555590664) was triggered for this branch. The Python 3.11, 3.12 and 3.13 suites were still running when this report was updated. The report-validation job in that run failed because this report did not yet contain the repository's required heading structure; that documentation issue is being corrected. No local test execution is claimed.
+GitHub Actions PR run [50555637130](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50555637130) completed all three Python test jobs successfully on implementation/report head `571725bdc74ef95a818b4538707548cdac9518e2`. Each interpreter reported 148 passed. The report-validation job identified one remaining missing required heading, `## Files Changed`; that heading has now been added. A fresh PR run on this corrected report commit is required to close report validation. No local test execution is claimed.
 
 ## Test Results
 
@@ -56,11 +66,11 @@ New regression cases:
 - Repeated initialisation of the current schema remains safe.
 - Conflicting audit event during CRCE import rolls back the newly attempted checkpoint and handover inserts.
 
-Final cross-version test counts are pending the latest CI run.
+Final cross-version test counts are recorded under CI/CD Evidence.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow runs Python compilation, OpenCode workflow YAML validation and pytest on Python 3.11, 3.12 and 3.13. Final latest-head results are pending. No separate linter or type checker is configured for this increment.
+The repository CI workflow runs Python compilation, OpenCode workflow YAML validation and pytest on Python 3.11, 3.12 and 3.13. Python compilation and OpenCode workflow YAML validation passed in the three successful test jobs on head `571725bdc74ef95a818b4538707548cdac9518e2`. The corrected report commit is awaiting a fresh PR validation. No separate linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
