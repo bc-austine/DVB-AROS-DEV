@@ -301,9 +301,15 @@ def main() -> int:
     report_rel = checkpoint_dir / "execution-report.json"
     checkpoint_rel = checkpoint_dir / "checkpoint.json"
 
-    run(["git", "config", "user.name", "github-actions[bot]"])
-    run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-    run(["git", "config", "core.hooksPath", "/dev/null"])
+    hooks_dir = artifact_dir / "empty-git-hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["GIT_CONFIG_COUNT"] = "1"
+    os.environ["GIT_CONFIG_KEY_0"] = "core.hooksPath"
+    os.environ["GIT_CONFIG_VALUE_0"] = str(hooks_dir)
+    os.environ["GIT_AUTHOR_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_AUTHOR_EMAIL"] = "aros-publisher@users.noreply.github.com"
+    os.environ["GIT_COMMITTER_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_COMMITTER_EMAIL"] = "aros-publisher@users.noreply.github.com"
     run(["git", "switch", "--create", branch, f"origin/{args.base_ref}"])
 
     if successful:
