@@ -80,7 +80,7 @@ def write_publisher_outputs(
 
 def pull_request_number(pr_url: str) -> str:
     """Extract the numeric PR identifier from a canonical GitHub PR URL."""
-    match = re.search(r"/pull/(\\d+)$", pr_url)
+    match = re.search(r"/pull/(\d+)$", pr_url)
     if not match:
         raise ValueError("GitHub CLI did not return a valid pull request URL.")
     return match.group(1)
@@ -453,10 +453,10 @@ def main() -> int:
         checkpoint_data["pull_request_url"] = pr_url
         write_json(checkpoint_rel, checkpoint_data)
 
-        pr_match = re.search(r"/pull/(\\d+)$", pr_url)
-        if not pr_match:
-            raise SystemExit("GitHub CLI did not return a valid pull request URL.")
-        pr_number = pr_match.group(1)
+    match = re.search(r"/pull/(\d+)$", pr_url)
+            pr_number = pull_request_number(pr_url)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
         pr_report_path = Path(
             f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
         )
