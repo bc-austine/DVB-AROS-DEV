@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,39 @@ from distributed_runtime import (
 )
 
 
+
+def terminate_process_tree(child: subprocess.Popen) -> None:
+    """Stop OpenCode and descendants before releasing the shared execution lock."""
+    if child.poll() is not None:
+        return
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(child.pid), "/T", "/F"],
+            capture_output=True, text=True, check=False,
+        )
+        try:
+            child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+        return
+    try:
+        os.killpg(child.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        child.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        child.wait()
+
+
+def _termination_signal(signum, frame) -> None:
+    raise KeyboardInterrupt(f"Received termination signal {signum}")
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=os.getenv("AROS_REPOSITORY", "bc-austine/DVB-AROS-DEV"))
@@ -33,6 +67,7 @@ def main() -> int:
     parser.add_argument("--wait-interval-seconds", type=int, default=15)
     parser.add_argument("--no-wait", action="store_true", help="Exit instead of waiting for another run to finish.")
     args = parser.parse_args()
+    signal.signal(signal.SIGTERM, _termination_signal)
     workspace = Path.cwd().resolve()
     if args.wait_interval_seconds < 1:
         raise SystemExit("Wait interval must be at least one second.")
@@ -114,19 +149,22 @@ def main() -> int:
             if k in approved_provider_keys
             or not any(x in k.upper() for x in ("TOKEN", "SECRET", "PASSWORD", "API_KEY", "CREDENTIAL", "GITHUB_", "GH_TOKEN"))
         }
-        child = subprocess.Popen(command, cwd=workspace, env=child_env)
-        while child.poll() is None:
-            try:
-                lease.heartbeat()
-            except CoordinationError as exc:
-                child.terminate()
+        popen_options = {"start_new_session": True} if os.name != "nt" else {
+            "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        }
+        child = subprocess.Popen(command, cwd=workspace, env=child_env, **popen_options)
+        try:
+            while child.poll() is None:
                 try:
-                    child.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                lost.append(str(exc))
-                break
-            time.sleep(25)
+                    lease.heartbeat()
+                except CoordinationError as exc:
+                    terminate_process_tree(child)
+                    lost.append(str(exc))
+                    break
+                time.sleep(25)
+        except BaseException:
+            terminate_process_tree(child)
+            raise
         if lost:
             raise CoordinationError(lost[0])
 
