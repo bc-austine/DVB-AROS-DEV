@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 REPO="${AROS_REPOSITORY:-bc-austine/DVB-AROS-DEV}"
+[ "$REPO" = "bc-austine/DVB-AROS-DEV" ] || { echo "This provisioner is restricted to bc-austine/DVB-AROS-DEV."; exit 2; }
 ROOT="${AROS_WORKSPACE:-$PWD}"
 HOME_AROS="${HOME}/.dvbaros"
 VENV="$HOME_AROS/venv"
