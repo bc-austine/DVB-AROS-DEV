@@ -51,7 +51,15 @@ class LocalCommandQualityGate:
     never persisted. Each run is tied to an existing task and audited.
     """
 
-    _REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+    _REPOSITORY_ROOT = next(
+        (
+            parent
+            for parent in Path(__file__).resolve().parents
+            if (parent / "pyproject.toml").is_file()
+            and (parent / "src" / "dvbaros").is_dir()
+        ),
+        None,
+    )
 
     def __init__(
         self,
@@ -66,9 +74,16 @@ class LocalCommandQualityGate:
     ) -> None:
         if timeout_seconds < 1:
             raise ValueError("timeout_seconds must be positive")
-        roots = trusted_roots or (self._REPOSITORY_ROOT,)
+        if trusted_roots is not None:
+            roots = trusted_roots
+        elif self._REPOSITORY_ROOT is not None:
+            roots = (self._REPOSITORY_ROOT,)
+        else:
+            roots = ()
         if not roots:
-            raise ValueError("at least one trusted root is required")
+            raise ValueError(
+                "trusted_roots must be configured when the repository root cannot be discovered"
+            )
         self._trusted_roots = tuple(Path(root).resolve(strict=True) for root in roots)
         if any(not root.is_dir() for root in self._trusted_roots):
             raise ValueError("trusted roots must be existing directories")
@@ -84,7 +99,7 @@ class LocalCommandQualityGate:
         return hashlib.sha256(output).hexdigest()
 
     def _working_directory(self, cwd: Path | None) -> Path:
-        candidate = (cwd if cwd is not None else self._REPOSITORY_ROOT).resolve(
+        candidate = (cwd if cwd is not None else self._trusted_roots[0]).resolve(
             strict=True
         )
         if not candidate.is_dir():
