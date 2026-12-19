@@ -180,6 +180,7 @@ jobs:
       pr_url: ${{ steps.publish.outputs.pr_url }}
       checkpoint_branch: ${{ steps.publish.outputs.checkpoint_branch }}
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
+      crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
       - name: Check out authorised base branch
         uses: actions/checkout@v4
@@ -251,6 +252,7 @@ jobs:
           PR_URL: ${{ needs.publish.outputs.pr_url }}
           CHECKPOINT_BRANCH: ${{ needs.publish.outputs.checkpoint_branch }}
           CHECKPOINT_PATH: ${{ needs.publish.outputs.checkpoint_path }}
+          CRCE_BUNDLE_PATH: ${{ needs.publish.outputs.crce_bundle_path }}
         shell: bash
         run: |
           python - <<'PY'
@@ -266,6 +268,7 @@ jobs:
           pr_url = os.environ.get("PR_URL", "")
           checkpoint_branch = os.environ.get("CHECKPOINT_BRANCH", "")
           checkpoint_path = os.environ.get("CHECKPOINT_PATH", "")
+          crce_bundle_path = os.environ.get("CRCE_BUNDLE_PATH", "")
           if not status:
               status = "interrupted" if agent_result == "cancelled" else "failed"
           report = {
@@ -277,6 +280,7 @@ jobs:
               "pull_request_url": pr_url or None,
               "checkpoint_branch": checkpoint_branch or None,
               "checkpoint_path": checkpoint_path or None,
+              "crce_bundle_path": crce_bundle_path or None,
               "fallback": not bool(execution_id),
               "note": (
                   "No agent execution ID was available. Treat this as an abnormal or interrupted run; "
@@ -300,6 +304,8 @@ jobs:
                   stream.write(f"- Checkpoint branch: `{checkpoint_branch}`\n")
               if checkpoint_path:
                   stream.write(f"- Checkpoint: `{checkpoint_path}`\n")
+              if crce_bundle_path:
+                  stream.write(f"- CRCE bundle: `{crce_bundle_path}`\n")
               stream.write("\nThe execution report is informational; CI and independent review remain mandatory.\n")
           PY
 
