@@ -96,6 +96,37 @@ class CheckpointSnapshotService:
             "audit_events": [event.model_dump(mode="json") for event in audit_events],
         }
 
+    def restore_bundle(
+        self,
+        bundle: Mapping[str, Any],
+        *,
+        expected_code_commit: str,
+        actor_id: str,
+    ) -> Checkpoint:
+        """Import a bundle and resume only when its recorded commit matches exactly."""
+        try:
+            checkpoint = Checkpoint.model_validate(bundle["checkpoint"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise CheckpointSnapshotError("CRCE checkpoint bundle is invalid") from exc
+        if checkpoint.code_commit != expected_code_commit:
+            raise CheckpointSnapshotError(
+                "checkpoint code commit does not match the checked-out recovery commit"
+            )
+        if not actor_id.strip():
+            raise CheckpointSnapshotError("checkpoint restore requires an actor ID")
+
+        self.import_bundle(bundle)
+        checkpoint_service = CheckpointService(
+            CheckpointRepository(self._database),
+            HandoverPackageRepository(self._database),
+            AuditService(self._database),
+        )
+        return checkpoint_service.resume(
+            checkpoint.task_id,
+            expected_code_commit=expected_code_commit,
+            actor_id=actor_id,
+        )
+
     def import_bundle(self, bundle: Mapping[str, Any]) -> SnapshotImportResult:
         if bundle.get("schema_version") != self.SCHEMA_VERSION:
             raise CheckpointSnapshotError("unsupported CRCE checkpoint bundle version")
