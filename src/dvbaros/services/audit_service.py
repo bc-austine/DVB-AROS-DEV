@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 import uuid
 from datetime import datetime
 from typing import Callable
@@ -27,7 +28,7 @@ class AuditService:
         self._clock = clock or utc_now
 
     def append(
-        self, event: AuditEvent, *, connection=None
+        self, event: AuditEvent, *, connection: sqlite3.Connection | None = None
     ) -> AuditEvent:
         """Append an event, optionally inside a caller-owned unit of work."""
         return self._repository.append(event, connection=connection)
@@ -44,7 +45,7 @@ class AuditService:
         correlation_id: str | None = None,
         event_id: str | None = None,
         occurred_at: datetime | None = None,
-        connection=None,
+        connection: sqlite3.Connection | None = None,
     ) -> AuditEvent:
         event = AuditEvent(
             id=event_id or self._id_factory(),
