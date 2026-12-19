@@ -60,6 +60,32 @@ def write_json(path: Path, value: dict[str, Any]) -> None:
     )
 
 
+def write_publisher_outputs(
+    *,
+    branch: str,
+    pr_url: str,
+    checkpoint_path: str,
+    crce_bundle_path: str,
+) -> None:
+    """Write all publisher outputs atomically within the open GITHUB_OUTPUT stream."""
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if not output_path:
+        return
+    with Path(output_path).open("a", encoding="utf-8") as stream:
+        stream.write(f"published_branch={branch}\n")
+        stream.write(f"pr_url={pr_url}\n")
+        stream.write(f"checkpoint_path={checkpoint_path}\n")
+        stream.write(f"crce_bundle_path={crce_bundle_path}\n")
+
+
+def pull_request_number(pr_url: str) -> str:
+    """Extract the numeric PR identifier from a canonical GitHub PR URL."""
+    match = re.search(r"/pull/(\\d+)$", pr_url)
+    if not match:
+        raise ValueError("GitHub CLI did not return a valid pull request URL.")
+    return match.group(1)
+
+
 def changed_paths_from_patch(patch_path: Path) -> tuple[str, ...]:
     output = run(["git", "apply", "--numstat", str(patch_path)])
     paths: list[str] = []
@@ -457,13 +483,12 @@ def main() -> int:
         run(["git", "push", "origin", branch])
         run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
 
-    output_path = os.environ.get("GITHUB_OUTPUT")
-    if output_path:
-        with Path(output_path).open("a", encoding="utf-8") as stream:
-            stream.write(f"published_branch={branch}\n")
-            stream.write(f"pr_url={pr_url}\n")
-            stream.write(f"checkpoint_path={checkpoint_rel.as_posix()}\n")
-        stream.write(f"crce_bundle_path={crce_bundle_path.as_posix()}\n")
+    write_publisher_outputs(
+        branch=branch,
+        pr_url=pr_url,
+        checkpoint_path=checkpoint_rel.as_posix(),
+        crce_bundle_path=crce_bundle_path.as_posix(),
+    )
     print(f"Checkpoint saved on branch: {branch}")
     if pr_url:
         print(f"Pull request created: {pr_url}")
