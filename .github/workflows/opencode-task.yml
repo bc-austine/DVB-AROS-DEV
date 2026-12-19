@@ -53,7 +53,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: opencode-task-${{ github.run_id }}
+  group: opencode-task-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
