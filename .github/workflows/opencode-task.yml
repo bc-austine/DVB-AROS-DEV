@@ -183,6 +183,7 @@ jobs:
           MAX_FILES: ${{ inputs.max_files }}
           TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
           MODEL: ${{ inputs.model }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AROS_TASK_ID: ${{ inputs.task_id }}
           EXECUTION_ID: ${{ steps.identity.outputs.execution_id }}
         shell: bash
