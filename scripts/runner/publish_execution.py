@@ -10,16 +10,13 @@ import os
 import re
 import shutil
 import subprocess
-import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.domain.models import ExecutionReport
-from dvbaros.services.execution_reporting import (
-    ExecutionReportingError,
-    contains_secret_pattern if False else validate_changed_paths,
-)
+from dvbaros.services.execution_reporting import validate_changed_paths
 
 
 def parse_args() -> argparse.Namespace:
@@ -165,9 +162,7 @@ def main() -> int:
     checkpoint_data["branch"] = branch
     checkpoint_data["checkpoint_reference"] = f"{branch}:{checkpoint_rel.as_posix()}"
     checkpoint_data["checkpoint_durable"] = True
-    checkpoint_data["published_at"] = __import__("datetime").datetime.now(
-        __import__("datetime").timezone.utc
-    ).isoformat()
+    checkpoint_data["published_at"] = datetime.now(timezone.utc).isoformat()
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     write_json(report_rel, report_data)
