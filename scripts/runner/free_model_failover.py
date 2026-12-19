@@ -85,7 +85,15 @@ def next_route(routes: list[ModelRoute], current: ModelRoute, failure: str, atte
         return None
     candidates = [r for r in routes if r.enabled and r.verified_free and r.model not in attempted]
     if failure == "model_scoped":
-        candidates = [r for r in candidates if r.provider == current.provider and r.model != current.model]
+        same_provider = [
+            r for r in candidates
+            if r.provider == current.provider and r.model != current.model
+        ]
+        if same_provider:
+            return same_provider[0]
+        # If every model in this provider is model-specifically unavailable,
+        # move to a genuinely independent provider rather than stop prematurely.
+        candidates = [r for r in candidates if r.quota_scope != current.quota_scope]
     else:
         # Never cycle to another model within the exhausted provider quota scope.
         candidates = [r for r in candidates if r.quota_scope != current.quota_scope]
