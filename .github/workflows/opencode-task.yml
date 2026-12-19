@@ -299,7 +299,7 @@ jobs:
               stream.write(f"- Agent job: **{agent_result}**\n")
               stream.write(f"- Publisher job: **{publisher_result}**\n")
               if pr_url:
-                  stream.write(f"- Draft PR: {pr_url}\n")
+                  stream.write(f"- Pull request: {pr_url}\n")
               if published_branch:
                   stream.write(f"- Published branch: `{published_branch}`\n")
               if checkpoint_path:
