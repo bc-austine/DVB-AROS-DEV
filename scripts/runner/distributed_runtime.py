@@ -227,7 +227,7 @@ def detect_opencode_processes() -> list[str]:
             "$p=Get-CimInstance Win32_Process | Where-Object { "
             "$_.ProcessId -ne $exclude -and "
             "(($_.Name -match '(?i)opencode') -or "
-            ($_.CommandLine -match '(?i)([\\\\/])opencode(\\.exe|\\.js|\\.mjs)?(\\s|$)|@opencode/cli')) "
+            "($_.CommandLine -match '(?i)([\\\\/])opencode(\\.exe|\\.js|\\.mjs)?(\\s|$)|@opencode/cli')) "
             "} | Select-Object ProcessId,Name; "
             "if ($p) { $p | ConvertTo-Json -Compress }"
         )
