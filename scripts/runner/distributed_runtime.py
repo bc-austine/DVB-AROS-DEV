@@ -252,7 +252,7 @@ def detect_opencode_processes() -> list[str]:
     if result.returncode:
         raise CoordinationError("Could not reliably inspect local processes; refusing to launch.")
     found: list[str] = []
-    matcher = re.compile(r"(?i)(?:^|[\\\\/])opencode(?:\\.exe|\\.js|\\.mjs)?(?:\\s|$)|@opencode/cli")
+    matcher = re.compile(r"(?i)(?:^|[\\/])opencode(?:\.exe|\.js|\.mjs)?(?:\s|$)|@opencode/cli")
     for line in result.stdout.splitlines():
         parts = line.strip().split(maxsplit=2)
         if len(parts) < 2 or parts[0] == str(os.getpid()):
