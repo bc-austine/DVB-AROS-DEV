@@ -157,6 +157,9 @@ class ApprovalService:
         Authority is established by the injected verifier, not by caller-supplied
         strings, enums, actor IDs, or actor types. The default verifier denies.
         """
+        if not isinstance(decision, ApprovalDecision):
+            raise ApprovalStateError("decision must be a typed ApprovalDecision value")
+
         try:
             verified = self._authority_verifier.verify_project_director(principal)
             if not isinstance(verified, VerifiedDirectorPrincipal):
