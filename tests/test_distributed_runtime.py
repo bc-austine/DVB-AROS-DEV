@@ -10,7 +10,7 @@ from scripts.runner.free_model_failover import (
     ModelRoute, classify_failure, load_routes, next_route,
 )
 from scripts.runner.distributed_runtime import (
-    CoordinationError, LocalProcessLock, detect_opencode_processes,
+    CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,
 )
 
 
@@ -67,3 +67,39 @@ def test_process_scan_uses_safe_process_identity(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr("scripts.runner.distributed_runtime.subprocess.run", lambda *a, **k: subprocess.CompletedProcess(a[0], 0, "111 opencode\n222 python\n", ""))
     monkeypatch.setattr("scripts.runner.distributed_runtime.os.getpid", lambda: 999)
     assert detect_opencode_processes() == ["111"]
+
+
+
+def test_global_lock_ref_conflict_is_reported_as_busy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.runner import distributed_runtime as runtime
+
+    def fake_gh(repo: str, method: str, endpoint: str, payload=None):
+        if method == "GET":
+            return {"object": {"sha": "base-sha"}}
+        if method == "POST" and endpoint.endswith("git/refs"):
+            raise CoordinationError("HTTP 422: Reference already exists")
+        raise AssertionError((method, endpoint))
+
+    monkeypatch.setattr(runtime, "_gh", fake_gh)
+    monkeypatch.setattr(runtime, "_create_lock_commit", lambda repo, parent, record: "lock-sha")
+    lease = GlobalLease("owner/repo", "owner-1", "task-1", "main")
+    with pytest.raises(LockBusyError):
+        lease.acquire()
+
+
+def test_global_heartbeat_refuses_when_owner_changed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.runner import distributed_runtime as runtime
+
+    lease = GlobalLease("owner/repo", "owner-1", "task-1", "main", current_sha="my-sha")
+    monkeypatch.setattr(runtime, "_ref", lambda repo: {"object": {"sha": "other-sha"}})
+    with pytest.raises(CoordinationError, match="ownership was lost"):
+        lease.heartbeat()
+
+
+def test_global_release_refuses_to_delete_another_owner(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.runner import distributed_runtime as runtime
+
+    lease = GlobalLease("owner/repo", "owner-1", "task-1", "main", current_sha="my-sha")
+    monkeypatch.setattr(runtime, "_ref", lambda repo: {"object": {"sha": "other-sha"}})
+    with pytest.raises(CoordinationError, match="Refusing to release"):
+        lease.release()
