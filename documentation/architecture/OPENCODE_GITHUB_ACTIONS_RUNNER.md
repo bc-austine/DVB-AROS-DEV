@@ -28,7 +28,7 @@ OpenCode must never approve or merge its own PR. CI success is evidence, not hum
 Use separate jobs with separate permissions:
 
 - **Agent job:** `contents: read` only. It receives no repository write token and cannot push, create PRs, merge or change repository settings. It runs OpenCode and produces a patch plus evidence.
-- **Publisher job:** runs only after a successful agent outcome. It receives narrowly scoped `contents: write` and `pull-requests: write` permissions. It applies the patch to a clean checkout, creates a task branch, commits the changes and opens a draft PR. It must not execute scripts, tests, build steps or other code supplied by the patch.
+- **Publisher job:** runs only after a successful agent outcome. It receives narrowly scoped `contents: write` and `pull-requests: write` permissions. It applies the patch to a clean checkout, creates a task branch, commits the changes and opens a PR for review. It must not execute scripts, tests, build steps or other code supplied by the patch.
 - **Validation job:** existing CI runs on the resulting PR with read-only permissions and no model-provider secrets.
 - **Reporting job:** runs with `if: always()`. It collects the agent result, job conclusion, exit code, logs, diff summary and checkpoint status. It must create a fallback failure/interruption report if OpenCode did not produce one.
 
@@ -105,7 +105,7 @@ Model selection is provider-neutral configuration. The workflow must reject paid
 
 ## 9. Pull request lifecycle
 
-The agent job cannot push. The isolated publisher job validates the patch paths and file limits, creates a branch named with the task/execution identifier, commits the patch and opens a **draft PR** against the authorised base branch. It adds the required PR completion report and execution evidence references. The PR description includes task ID, execution ID, report path, tests, CI expectations, limitations and outstanding approvals.
+The agent job cannot push. The isolated publisher job validates the patch paths and file limits, creates a branch named with the task/execution identifier, commits the patch and opens a **PR for review** against the authorised base branch. It adds the required PR completion report and execution evidence references. The PR description includes task ID, execution ID, report path, tests, CI expectations, limitations and outstanding approvals.
 
 The publisher must not merge or mark the PR approved. Existing branch protection and required CI checks remain in force. A revision request creates a new bounded execution linked to the original task/PR; it must preserve prior evidence and history.
 
