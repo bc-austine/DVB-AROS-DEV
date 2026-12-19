@@ -9,7 +9,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 10,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -18,7 +19,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 20,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -27,7 +29,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 30,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "external-provider-template",
@@ -36,7 +39,8 @@
       "enabled": false,
       "verified_free": false,
       "priority": 100,
-      "evidence_url": "https://example.invalid/replace-with-official-free-tier-terms"
+      "evidence_url": "https://example.invalid/replace-with-official-free-tier-terms",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -45,7 +49,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 40,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -54,7 +59,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 41,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -63,7 +69,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 42,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -72,7 +79,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 43,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -81,7 +89,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 44,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -90,7 +99,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 45,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "opencode",
@@ -99,7 +109,8 @@
       "enabled": true,
       "verified_free": true,
       "priority": 46,
-      "evidence_url": "https://opencode.ai/docs/models/"
+      "evidence_url": "https://opencode.ai/docs/models/",
+      "last_verified": "2026-12-19"
     },
     {
       "provider": "groq",
@@ -110,7 +121,8 @@
       "priority": 80,
       "evidence_url": "https://console.groq.com/docs/rate-limits",
       "credentials_required": "GROQ_API_KEY",
-      "activation_note": "Disabled until a free Groq account/API key is configured and provider terms are reviewed. Never enable a paid tier."
+      "activation_note": "Disabled until a free Groq account/API key is configured and provider terms are reviewed. Never enable a paid tier.",
+      "last_verified": "2026-12-19"
     }
   ]
 }
