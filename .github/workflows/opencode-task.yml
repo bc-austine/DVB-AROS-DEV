@@ -42,12 +42,12 @@ on:
       max_files:
         description: "Maximum number of changed files"
         required: true
-        default: "10"
+        default: 10
         type: number
       timeout_minutes:
         description: "Maximum OpenCode execution time"
         required: true
-        default: "30"
+        default: 30
         type: number
 
 permissions: {}
@@ -65,8 +65,17 @@ jobs:
       contents: read
     outputs:
       status: ${{ steps.execute.outputs.status }}
-      execution_id: ${{ steps.execute.outputs.execution_id }}
+      execution_id: ${{ steps.identity.outputs.execution_id }}
     steps:
+      - name: Assign execution identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          execution_id="$(python -c "import uuid; print(uuid.uuid4())")"
+          echo "execution_id=$execution_id" >> "$GITHUB_OUTPUT"
+          echo "AROS_EXECUTION_ID=$execution_id" >> "$GITHUB_ENV"
+
       - name: Check out authorised base branch
         uses: actions/checkout@v4
         with:
@@ -124,13 +133,14 @@ jobs:
           TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
           MODEL: ${{ inputs.model }}
           AROS_TASK_ID: ${{ inputs.task_id }}
+          EXECUTION_ID: ${{ steps.identity.outputs.execution_id }}
         shell: bash
         run: |
           set -euo pipefail
           IFS=',' read -r -a raw_paths <<< "$ALLOWED_PATHS"
           args=()
           for path in "${raw_paths[@]}"; do
-            path="${path#" ${path%%[![:space:]]*}"}"
+            path="${path#"${path%%[![:space:]]*}"}"
             path="${path%"${path##*[![:space:]]}"}"
             [[ -n "$path" ]] || { echo "Empty allowed path"; exit 2; }
             [[ "$path" != /* && "$path" != *".."* && "$path" != "*" && "$path" != "**" ]] || { echo "Unsafe or unrestricted allowed path"; exit 2; }
@@ -138,6 +148,7 @@ jobs:
           done
           python scripts/runner/execute_opencode.py \
             --task-id "$TASK_ID" \
+            --execution-id "$EXECUTION_ID" \
             --instruction-file "${RUNNER_TEMP}/task-instruction.md" \
             --base-commit "$(git rev-parse HEAD)" \
             --branch "$BASE_REF" \
