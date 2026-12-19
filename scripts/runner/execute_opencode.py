@@ -88,10 +88,12 @@ def safe_environment() -> dict[str, str]:
         "ACTIONS_",
         "RUNNER_",
     )
+    approved_provider_keys = {"GROQ_API_KEY"}
     return {
         key: value
         for key, value in os.environ.items()
-        if not any(marker in key.upper() for marker in blocked_markers)
+        if key in approved_provider_keys
+        or not any(marker in key.upper() for marker in blocked_markers)
     } | {"CI": "1", "NO_COLOR": "1"}
 
 
