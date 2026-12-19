@@ -164,9 +164,13 @@ def test_full_lifecycle_requires_evidence_and_approval(
             "T-1", request_id=request_id, actor_id="test-agent"
         )
 
-    failing = mvp_harness.gate.run(
-        "T-1", profile=QualityCommandProfile.PIP_CHECK
-    )
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            mvp_harness.gate, "_execute", lambda command, cwd: (1, b"synthetic failure")
+        )
+        failing = mvp_harness.gate.run(
+            "T-1", profile=QualityCommandProfile.PIP_CHECK
+        )
     assert failing.status.value == "failed"
     with pytest.raises(OrchestratorError, match="no passing quality-gate evidence"):
         mvp_harness.orchestrator.accept(
