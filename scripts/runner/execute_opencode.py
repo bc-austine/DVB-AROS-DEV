@@ -319,6 +319,7 @@ Mandatory boundaries:
     current_route = route_by_model[args.model]
     attempted = {args.model}
     model_attempts: list[dict[str, Any]] = []
+    provider_retries: dict[str, int] = {}
     deadline = time.monotonic() + args.timeout_seconds
     while True:
         remaining = int(deadline - time.monotonic())
@@ -347,6 +348,12 @@ Mandatory boundaries:
         })
         if exit_code == 0 or timed_out or tool_calls_attempt > 0:
             break
+        if failure_kind == "provider_outage" and provider_retries.get(current_route.provider, 0) < 1:
+            retry_number = provider_retries.get(current_route.provider, 0) + 1
+            provider_retries[current_route.provider] = retry_number
+            backoff_seconds = min(2 ** retry_number, 8)
+            time.sleep(min(backoff_seconds, max(0, int(deadline - time.monotonic()))))
+            continue
         next_model = next_route(routes, current_route, failure_kind, attempted)
         if next_model is None:
             break
