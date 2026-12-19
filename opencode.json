@@ -15,6 +15,7 @@
 
     { "action": "edit", "resource": "src/**", "effect": "allow" },
     { "action": "edit", "resource": "tests/**", "effect": "allow" },
+    { "action": "edit", "resource": ".aros-runner/**", "effect": "allow" },
     { "action": "edit", "resource": "scripts/**", "effect": "allow" },
     { "action": "edit", "resource": "documentation/**", "effect": "allow" },
     { "action": "edit", "resource": ".github/workflows/**", "effect": "allow" },
