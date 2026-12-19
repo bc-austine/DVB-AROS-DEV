@@ -97,9 +97,11 @@ Install OpenCode afresh on each runner. Pin the CLI version after compatibility 
 
 Do not use `--auto` until the project permission policy is explicitly configured and tested. Configure least-privilege OpenCode V2 permissions:
 - allow repository reads and bounded file edits;
-- allow only the specific inspection and test commands needed by the task;
+- allow only exact, complete shell command strings for local inspection and test execution; wildcard shell permission patterns are prohibited because they can broaden command matching;
 - deny Git push, GitHub write operations, merge, release, deployment, destructive operations, credential reads and access outside the workspace;
 - do not allow arbitrary network tools or MCP integrations by default.
+
+The shell allowlist is intentionally limited to exact Git inspection commands and fixed local validation commands. Do not add wildcard shell patterns or commands that accept arbitrary trailing arguments. The agent's task-specific path allowlist remains independently enforced by the runner and publisher.
 
 Model selection is provider-neutral configuration. The workflow must reject paid model IDs and must not silently fall back to a paid provider/model. If the free model cannot be selected or its quota is exhausted, record `blocked` or `failed` and stop.
 
@@ -142,7 +144,6 @@ AFNB notification is queued only after the report and checkpoint are durably sto
 
 Acceptance requires evidence for each failure mode, proof that the agent job has no repository write permission, proof that OpenCode cannot access publisher credentials, no paid model route or fallback, and successful PR CI. No PROD changes are in scope.
 
-
 ## 13. Initial runner experiments (19 December 2026)
 
 The following checks were performed on the actual DEV GitHub-hosted `ubuntu-latest` runner:
@@ -159,7 +160,6 @@ The HTTP 429 response identified the provider's free-usage limit and a retry del
 
 The current project permission policy is recorded in the root `opencode.json`. Its restricted mode must be re-tested when free inference becomes available. Until that test passes, the live task runner is not accepted for production engineering assignments.
 
-
 ### Follow-up restricted-tool validation
 
 A later run completed successfully with the repository's `opencode.json` deny-by-default policy, the project and development dependencies installed, and no provider credentials. OpenCode used the permitted file-write tool to create one test file under `tests/_runner_probe/`, then used the explicitly allowed `python -m pytest` shell command. The test passed (1 passed); the runner independently repeated the test and verified the file. The run's OpenCode event stream reported cost 0.
@@ -167,7 +167,6 @@ A later run completed successfully with the repository's `opencode.json` deny-by
 Evidence: [Restricted workspace tool probe — success](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516442998).
 
 This validates the selected free model's basic file-edit and test-command tool use under the current permission configuration. The earlier HTTP 429 remains a real quota condition and must be handled as a blocker; no automatic paid fallback or unbounded retry is permitted.
-
 
 ## 14. CRCE checkpoint persistence and restoration bridge
 
@@ -179,8 +178,7 @@ The additive database schema v3 migration persists `HandoverPackage.checkpoint_i
 
 **Current boundary:** GitHub Actions creates and stores the portable CRCE bundle, and local import and commit-verified restoration are implemented and tested. Automatic discovery and retrieval of checkpoint branches by the live AROS Operations Plane, followed by invocation of these services, remains a subsequent integration task. Until that bridge is active, a checkpoint is durable in GitHub but is not automatically restored into the live Operations Plane database.
 
-
-## 16. Implementation status and activation gate
+## 15. Implementation status and activation gate
 
 The implementation branch is `infra/opencode-github-actions-runner`. The workflow is manually dispatched and must be merged into the repository's default branch before GitHub exposes it for `workflow_dispatch`. It is not yet an active production workflow and has not yet completed a full task-to-PR end-to-end run.
 

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 from scripts.runner.execute_opencode import (
     FREE_MODELS,
     contains_secret_pattern,
@@ -46,9 +49,43 @@ def test_open_code_environment_does_not_receive_tokens_or_runner_controls(
     assert env["PATH"] == "/usr/bin"
 
 
+def test_opencode_shell_permissions_use_exact_commands_only() -> None:
+    config_path = Path(__file__).resolve().parents[2] / "opencode.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    permissions = config["permissions"]
+
+    assert permissions[0] == {
+        "action": "*",
+        "resource": "*",
+        "effect": "deny",
+    }
+    shell_allows = {
+        item["resource"]
+        for item in permissions
+        if item["action"] == "shell" and item["effect"] == "allow"
+    }
+    assert shell_allows == {
+        "git status --short",
+        "git diff",
+        "git diff --check",
+        "git log -5 --oneline",
+        "git ls-files",
+        "git branch --show-current",
+        "python -m pytest",
+        "python -m compileall -q src tests",
+        "python -m pip check",
+        "python scripts/run_mvp_demo.py",
+    }
+    assert all("*" not in command and "?" not in command for command in shell_allows)
+    assert not any(
+        item["action"] in {"execute", "webfetch", "websearch", "subagent", "skill"}
+        and item["effect"] == "allow"
+        for item in permissions
+    )
+
 
 def test_event_metrics_capture_session_and_tool_calls() -> None:
-    events = "\n".join(
+    events = chr(10).join(
         [
             '{"type":"step_start","sessionID":"ses-test-123"}',
             '{"type":"tool_use","sessionID":"ses-test-123","tool":"write"}',
