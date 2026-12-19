@@ -24,7 +24,10 @@ from dvbaros.services.execution_reporting import (
     validate_changed_paths,
 )
 from dvbaros.redaction import redact_sensitive_text
-from free_model_failover import classify_failure, load_routes, next_route
+try:
+    from .free_model_failover import classify_failure, load_routes, next_route
+except ImportError:  # direct script execution
+    from free_model_failover import classify_failure, load_routes, next_route
 
 FREE_MODELS = frozenset(
     {
