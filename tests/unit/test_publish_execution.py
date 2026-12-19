@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from scripts.runner.publish_execution import (\n    pull_request_number,\n    validate_base_ref,\n    write_publisher_outputs,\n)
+from scripts.runner.publish_execution import (
+    pull_request_number,
+    validate_base_ref,
+    write_publisher_outputs,
+)
 
 
 def test_pull_request_number_extracts_numeric_identifier() -> None:
