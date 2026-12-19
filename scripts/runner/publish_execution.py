@@ -324,6 +324,8 @@ def main() -> int:
     report_data["checkpoint_reference"] = f"{branch}:{checkpoint_rel.as_posix()}"
     report_data["checkpoint_durable"] = True
     report_data["pull_request_url"] = None
+    report = ExecutionReport.model_validate(report_data)
+    report_data = report.model_dump(mode="json")
     checkpoint_data["branch"] = branch
     checkpoint_data["checkpoint_reference"] = f"{branch}:{checkpoint_rel.as_posix()}"
     checkpoint_data["checkpoint_durable"] = True
@@ -353,7 +355,7 @@ def main() -> int:
             f"- Tests reported by agent: {', '.join(report.tests_executed) or 'None'}\n"
             f"- Changed files: {', '.join(report.changed_files)}\n\n"
             f"Independent CI and human technical review are required. "
-            f"This draft PR must not be merged without Project Director approval."
+            f"This PR must not be merged without Project Director approval."
         )
         body_path = artifact_dir / "pull-request-body.md"
         body_path.write_text(body, encoding="utf-8")
@@ -417,7 +419,7 @@ def main() -> int:
             stream.write(f"checkpoint_path={checkpoint_rel.as_posix()}\n")
     print(f"Checkpoint saved on branch: {branch}")
     if pr_url:
-        print(f"Draft pull request created: {pr_url}")
+        print(f"Pull request created: {pr_url}")
     else:
         print("No PR created because the agent execution did not complete successfully.")
     return 0
