@@ -35,6 +35,7 @@ def test_generated_pr_completion_report_satisfies_ci_validator(tmp_path) -> None
         branch=report.branch,
         run_url="https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/123",
         checkpoint_path=".aros/checkpoints/AROS-TEST-001/checkpoint.json",
+        crce_bundle_path=".aros/checkpoints/AROS-TEST-001/crce-bundle.json",
     )
     path = tmp_path / "PR-1-completion-report.md"
     path.write_text(markdown, encoding="utf-8")
