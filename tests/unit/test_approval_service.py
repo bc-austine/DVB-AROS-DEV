@@ -6,7 +6,12 @@ from datetime import timedelta
 
 import pytest
 
-from tests.conftest import FIXED_NOW, TestOnlyDirectorVerifier, TestOnlyPrincipal, approve_for_test
+from tests.conftest import (
+    FIXED_NOW,
+    TestOnlyDirectorVerifier as _TestOnlyDirectorVerifier,
+    TestOnlyPrincipal as _TestOnlyPrincipal,
+    approve_for_test,
+)
 from dvbaros.domain.enums import (
     ApprovalDecision,
     ApprovalStatus,
@@ -64,7 +69,7 @@ def test_expired_request_cannot_be_approved_and_is_marked_expired(mvp_harness) -
     )
     expired_service = ApprovalService(
         mvp_harness.database,
-        authority_verifier=TestOnlyDirectorVerifier(),
+        authority_verifier=_TestOnlyDirectorVerifier(),
         clock=lambda: FIXED_NOW + timedelta(minutes=1),
     )
 
@@ -72,7 +77,7 @@ def test_expired_request_cannot_be_approved_and_is_marked_expired(mvp_harness) -
         expired_service.record_decision(
             request_id=request.id,
             decision=ApprovalDecision.APPROVED,
-            principal=TestOnlyPrincipal(),
+            principal=_TestOnlyPrincipal(),
             reason="late approval attempt",
         )
 
@@ -106,7 +111,7 @@ def test_decision_and_request_status_roll_back_if_audit_write_fails(
         mvp_harness.approvals.record_decision(
             request_id=request.id,
             decision=ApprovalDecision.APPROVED,
-            principal=TestOnlyPrincipal(),
+            principal=_TestOnlyPrincipal(),
             reason="test-only approval",
         )
 
