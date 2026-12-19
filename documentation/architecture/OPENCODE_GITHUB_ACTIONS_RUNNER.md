@@ -1,0 +1,143 @@
+# OpenCode GitHub Actions Runner Architecture
+
+**Version:** 1.0  
+**Date:** 19 December 2026  
+**Status:** Implementation specification — Project Director-approved operating requirements
+
+## 1. Purpose and scope
+
+Run OpenCode exclusively on ephemeral GitHub-hosted `ubuntu-latest` runners in the DEV repository. Each run executes one bounded, authorised engineering assignment, preserves evidence and recovery state, and submits successful changes through a pull request. OpenCode must not run in Codespaces or on the Operations Plane.
+
+This is a zero-budget design. Use only free model inference and GitHub Actions allowances already available to the repository. No paid fallback, credit purchase, paid runner, automatic top-up or quota circumvention is permitted. If free inference or Actions capacity is unavailable, stop safely and report the condition.
+
+## 2. Authority and workflow
+
+1. The Project Director authorises the task, scope, target base branch and acceptance criteria.
+2. GitHub Actions allocates an ephemeral runner and assigns a unique execution ID.
+3. OpenCode restores the latest verified task checkpoint, inspects the repository and implements only the assigned scope.
+4. OpenCode records progress, changes, tests, blockers and a final machine-readable outcome.
+5. A successful implementation is transferred to a separate publisher job. The publisher creates a task branch and PR; it does not merge.
+6. GitHub CI independently validates the PR.
+7. The Technical Lead/reviewer examines the PR and evidence and recommends acceptance or revision.
+8. The Project Director retains final approval authority. Merge, release, deployment and DEV-to-PROD promotion remain separately approval-gated.
+
+OpenCode must never approve or merge its own PR. CI success is evidence, not human approval.
+
+## 3. Workflow isolation and permissions
+
+Use separate jobs with separate permissions:
+
+- **Agent job:** `contents: read` only. It receives no repository write token and cannot push, create PRs, merge or change repository settings. It runs OpenCode and produces a patch plus evidence.
+- **Publisher job:** runs only after a successful agent outcome. It receives narrowly scoped `contents: write` and `pull-requests: write` permissions. It applies the patch to a clean checkout, creates a task branch, commits the changes and opens a draft PR. It must not execute scripts, tests, build steps or other code supplied by the patch.
+- **Validation job:** existing CI runs on the resulting PR with read-only permissions and no model-provider secrets.
+- **Reporting job:** runs with `if: always()`. It collects the agent result, job conclusion, exit code, logs, diff summary and checkpoint status. It must create a fallback failure/interruption report if OpenCode did not produce one.
+
+Never expose the publisher token to OpenCode. Do not use `pull_request_target` to execute PR code. Fork PRs receive no secrets.
+
+## 4. Task input and identity
+
+Every execution has:
+- `execution_id`: unique UUID generated at workflow start;
+- `task_id`: stable AROS task identifier;
+- `task_instruction`: bounded implementation specification;
+- `base_ref`: explicitly authorised DEV base branch;
+- `allowed_paths` and `max_files`: task scope controls;
+- `acceptance_criteria`: machine-checkable requirements;
+- GitHub repository, workflow run ID, run attempt and commit SHA.
+
+The first delivery uses manually dispatched tasks. A later AROS integration may use a verified dispatch event. Reject missing, malformed or unauthorised task inputs. Never accept a user-supplied arbitrary base branch without an allowlist.
+
+## 5. Execution states
+
+The execution protocol distinguishes:
+- `queued`
+- `running`
+- `completed`
+- `partial`
+- `blocked`
+- `failed`
+- `interrupted`
+- `cancelled`
+
+A task is not complete merely because the OpenCode process exits with code zero. Completion requires a valid structured report, a non-empty and scope-compliant change set (unless the task is explicitly documentation/research-only), successful required agent-side checks, and a publisher-created PR. Independent CI and human review remain subsequent gates.
+
+Missing or invalid reports, process timeouts, cancelled runs, runner loss and failed publisher operations must never be treated as success.
+
+## 6. Evidence contract
+
+Each run produces an evidence bundle containing:
+- `execution-report.json`: execution ID, task ID, status, timestamps, summary, blockers, files changed, commands/tests, exit codes, checkpoint reference, branch and PR URL when available;
+- `opencode-events.jsonl`: structured `opencode run --format json` events, with secret-safe handling;
+- `opencode.log`: captured standard output/error, redacted before publication;
+- `changes.patch`: binary-safe Git diff for publisher handoff;
+- `change-summary.txt`: changed paths, diff statistics and commit/base identifiers;
+- `test-results`: exact commands and results;
+- `checkpoint`: latest recoverable state and resume metadata;
+- `failure-diagnostics.json`: fallback job outcome, failing step, exit code and recovery recommendation.
+
+Evidence must distinguish agent-reported claims from independently verified facts. Do not fabricate test results, PR URLs, approvals or checkpoint success. Do not include prompts or raw session exports by default; sanitised session exports may be retained only when they are needed and have passed secret scanning.
+
+## 7. CRCE continuity and durable persistence
+
+The existing CRCE foundation uses local SQLite checkpoint and handover repositories. A GitHub-hosted runner is ephemeral, so its local database cannot be the sole durable store.
+
+Before implementation, inspect and reuse the existing checkpoint service and repository contracts. Define a runner adapter that:
+1. restores only a verified checkpoint matching task ID, base commit and execution lineage;
+2. records progress at bounded milestones;
+3. writes a portable, versioned checkpoint payload and integrity digest;
+4. uploads the payload and evidence even when the agent job fails;
+5. transfers successful task state to durable DEV/CRCE storage;
+6. records interrupted runs as recoverable, not completed.
+
+GitHub Actions artefacts are short-term transport/evidence, not the only durable record. Durable checkpoint state must be stored in the approved DEV/CRCE persistence mechanism and linked to the execution ID, task ID, workflow run and commit. Do not commit SQLite runtime databases, credentials or unredacted logs to Git.
+
+## 8. OpenCode execution and permissions
+
+Install OpenCode afresh on each runner. Pin the CLI version after compatibility testing; do not rely on an unpinned moving installer in the final workflow. Use non-interactive `opencode run --standalone --format json` and an explicit model selected from the currently available free-model catalogue.
+
+Do not use `--auto` until the project permission policy is explicitly configured and tested. Configure least-privilege OpenCode V2 permissions:
+- allow repository reads and bounded file edits;
+- allow only the specific inspection and test commands needed by the task;
+- deny Git push, GitHub write operations, merge, release, deployment, destructive operations, credential reads and access outside the workspace;
+- do not allow arbitrary network tools or MCP integrations by default.
+
+Model selection is provider-neutral configuration. The workflow must reject paid model IDs and must not silently fall back to a paid provider/model. If the free model cannot be selected or its quota is exhausted, record `blocked` or `failed` and stop.
+
+## 9. Pull request lifecycle
+
+The agent job cannot push. The isolated publisher job validates the patch paths and file limits, creates a branch named with the task/execution identifier, commits the patch and opens a **draft PR** against the authorised base branch. It adds the required PR completion report and execution evidence references. The PR description includes task ID, execution ID, report path, tests, CI expectations, limitations and outstanding approvals.
+
+The publisher must not merge or mark the PR approved. Existing branch protection and required CI checks remain in force. A revision request creates a new bounded execution linked to the original task/PR; it must preserve prior evidence and history.
+
+## 10. Failure and recovery behaviour
+
+- OpenCode non-zero exit: retain diff and evidence; no PR unless a separate explicit partial-work policy authorises one.
+- Blocked: record the exact missing decision/dependency and checkpoint; do not spin/retry.
+- Tests fail: preserve changes and logs; do not claim success; create a remediation-ready record.
+- Timeout/cancellation: reporting job runs regardless; recover only from the latest verified checkpoint.
+- Missing report: reporting job creates a fallback report from runner/job metadata and marks the execution abnormal.
+- Artifact upload failure: mark evidence persistence failure; do not report the task complete.
+- Publisher failure: preserve the patch and report; no PR claim.
+- Free inference unavailable/quota exhausted: stop; no paid fallback and no quota evasion.
+- Retry only transient failures, with bounded attempts and distinct execution IDs.
+
+## 11. Notifications and AROS integration
+
+The reporting job publishes a concise GitHub Actions summary and preserves links to the run and evidence artefacts. AROS Event/Audit Manager later reconciles workflow completion using repository, workflow ID, run ID, attempt, task ID, branch and head SHA. Processing must be idempotent.
+
+AFNB notification is queued only after the report and checkpoint are durably stored. Notifications distinguish completed-for-review, blocked, failed and interrupted. A notification is never an approval or executable merge action. If the AROS runtime is offline, the event remains queued for later delivery; GitHub remains the immediate source of run status.
+
+## 12. Implementation and acceptance sequence
+
+1. Inspect CRCE, task, evidence and audit interfaces; document the exact integration boundary.
+2. Define and test execution-report and portable-checkpoint schemas.
+3. Implement progress/event capture and fallback reporting.
+4. Implement a provider-neutral OpenCode runner with free-only model enforcement.
+5. Implement isolated patch handoff and publisher job.
+6. Connect PR CI and mandatory completion-report validation.
+7. Connect durable CRCE persistence and AROS workflow-run reconciliation.
+8. Connect AFNB notifications after durable persistence.
+9. Test success, partial, blocked, failure, timeout, cancellation, missing report, artifact failure, publisher failure and quota exhaustion.
+10. Open a draft PR for independent review. Do not merge without explicit Project Director approval.
+
+Acceptance requires evidence for each failure mode, proof that the agent job has no repository write permission, proof that OpenCode cannot access publisher credentials, no paid model route or fallback, and successful PR CI. No PROD changes are in scope.
