@@ -178,7 +178,7 @@ jobs:
       pull-requests: write
     outputs:
       pr_url: ${{ steps.publish.outputs.pr_url }}
-      checkpoint_branch: ${{ steps.publish.outputs.checkpoint_branch }}
+      published_branch: ${{ steps.publish.outputs.published_branch }}
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
       crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
@@ -250,7 +250,7 @@ jobs:
           EXECUTION_ID: ${{ needs.agent.outputs.execution_id }}
           PUBLISH_JOB_RESULT: ${{ needs.publish.result }}
           PR_URL: ${{ needs.publish.outputs.pr_url }}
-          CHECKPOINT_BRANCH: ${{ needs.publish.outputs.checkpoint_branch }}
+          PUBLISHED_BRANCH: ${{ needs.publish.outputs.published_branch }}
           CHECKPOINT_PATH: ${{ needs.publish.outputs.checkpoint_path }}
           CRCE_BUNDLE_PATH: ${{ needs.publish.outputs.crce_bundle_path }}
         shell: bash
@@ -266,7 +266,7 @@ jobs:
           execution_id = os.environ.get("EXECUTION_ID", "")
           publisher_result = os.environ.get("PUBLISH_JOB_RESULT", "unknown")
           pr_url = os.environ.get("PR_URL", "")
-          checkpoint_branch = os.environ.get("CHECKPOINT_BRANCH", "")
+          published_branch = os.environ.get("PUBLISHED_BRANCH", "")
           checkpoint_path = os.environ.get("CHECKPOINT_PATH", "")
           crce_bundle_path = os.environ.get("CRCE_BUNDLE_PATH", "")
           if not status:
@@ -278,7 +278,7 @@ jobs:
               "agent_job_result": agent_result,
               "publisher_job_result": publisher_result,
               "pull_request_url": pr_url or None,
-              "checkpoint_branch": checkpoint_branch or None,
+              "published_branch": published_branch or None,
               "checkpoint_path": checkpoint_path or None,
               "crce_bundle_path": crce_bundle_path or None,
               "fallback": not bool(execution_id),
@@ -286,7 +286,7 @@ jobs:
                   "No agent execution ID was available. Treat this as an abnormal or interrupted run; "
                   "inspect the GitHub Actions job logs."
                   if not execution_id
-                  else "See the execution artefact and checkpoint branch for detailed evidence."
+                  else "See the GitHub Actions run logs and published branch for available evidence."
               ),
           }
           out = Path(os.environ["RUNNER_TEMP"]) / "fallback-execution-report.json"
@@ -300,8 +300,8 @@ jobs:
               stream.write(f"- Publisher job: **{publisher_result}**\n")
               if pr_url:
                   stream.write(f"- Draft PR: {pr_url}\n")
-              if checkpoint_branch:
-                  stream.write(f"- Checkpoint branch: `{checkpoint_branch}`\n")
+              if published_branch:
+                  stream.write(f"- Published branch: `{published_branch}`\n")
               if checkpoint_path:
                   stream.write(f"- Checkpoint: `{checkpoint_path}`\n")
               if crce_bundle_path:
