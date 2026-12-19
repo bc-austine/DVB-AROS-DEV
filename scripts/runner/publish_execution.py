@@ -67,6 +67,96 @@ def changed_paths_from_patch(patch_path: Path) -> tuple[str, ...]:
     return tuple(paths)
 
 
+def build_pr_completion_report(
+    *,
+    report: ExecutionReport,
+    task_id: str,
+    base_ref: str,
+    allowed_paths: list[str],
+    branch: str,
+    run_url: str,
+    checkpoint_path: str,
+) -> str:
+    files = "\\n".join(f"- `{path}`" for path in report.changed_files) or "- No repository files changed."
+    tests = (
+        "\\n".join(f"- `{command}` (agent-reported; independently re-run by CI)" for command in report.tests_executed)
+        or "- No test commands were reported by the agent; independent PR CI is required."
+    )
+    blockers = "\\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
+    return f"""# PR Completion Report
+
+## Executive Summary
+
+{report.summary}
+
+Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a draft pull request for independent review.
+
+## Objectives and Scope
+
+The task was executed against base branch `{base_ref}`. The authorised path scope was: {", ".join(f"`{path}`" for path in allowed_paths)}.
+
+## Requirements Addressed
+
+The execution report records task `{task_id}`, execution `{report.execution_id}`, a successful agent process exit, and the files changed within the authorised task scope.
+
+## Implementation Details
+
+The implementation was produced on branch `{branch}`. OpenCode ran with the repository's deny-by-default permission configuration and did not receive GitHub write credentials.
+
+## Files Changed
+
+{files}
+
+## Architecture and Design Decisions
+
+The agent ran on an ephemeral `ubuntu-latest` runner. A separate publisher job applied the validated patch, saved the checkpoint and created this draft PR. The publisher did not execute code supplied by the agent.
+
+## Tests Executed
+
+{tests}
+
+## Test Results
+
+The OpenCode process exited with code {report.agent_exit_code}. Agent-reported test commands are not treated as independent proof. The PR CI test matrix and required checks must pass before approval.
+
+## Static Analysis and Quality Checks
+
+PR CI compiles the Python source and runs the deterministic test suite on Python 3.11, 3.12 and 3.13. Reviewers should inspect the actual check results on this pull request.
+
+## Security and Secrets Checks
+
+The agent job had read-only repository permissions. Provider credentials and GitHub control tokens were not passed to the OpenCode process. The publisher validates changed paths and rejects credential-like material, environment files, private keys and local database files.
+
+## CI/CD Evidence
+
+Execution run: {run_url}
+
+Checkpoint: `{checkpoint_path}`
+
+## Known Limitations
+
+Free model availability and quota are not guaranteed. The workflow stops when free inference is unavailable and has no paid fallback. Runner files are ephemeral; the committed checkpoint and GitHub run artefacts provide the recovery trail.
+
+## Outstanding Issues and Blockers
+
+{blockers}
+
+Independent CI, technical review and Project Director approval remain outstanding.
+
+## Deviations from the Approved Task
+
+No deviations were reported by the agent. Reviewers should compare the actual diff with the task specification and acceptance criteria.
+
+## Handover and Recommended Next Steps
+
+Review the complete diff, execution report, checkpoint, CI checks and test evidence. Request revisions through a new bounded execution if required.
+
+## Approval Required
+
+This is a draft PR only. Do not merge until independent technical review is complete, all required CI checks pass, and the Project Director explicitly approves the merge.
+"""
+
+
 def main() -> int:
     args = parse_args()
     if args.base_ref != "main":
@@ -210,10 +300,40 @@ def main() -> int:
         ).splitlines()[-1]
 
         report_data["pull_request_url"] = pr_url
-        write_json(report_rel, report_data)
-        run(["git", "add", "--", report_rel.as_posix()])
-        run(["git", "commit", "-m", "aros: link execution report to pull request"])
+        report_data["branch"] = branch
+        validated_report = ExecutionReport.model_validate(report_data)
+        write_json(report_rel, validated_report.model_dump(mode="json"))
+        checkpoint_data["pull_request_url"] = pr_url
+        write_json(checkpoint_rel, checkpoint_data)
+
+        pr_match = re.search(r"/pull/(\\d+)$", pr_url)
+        if not pr_match:
+            raise SystemExit("GitHub CLI did not return a valid pull request URL.")
+        pr_number = pr_match.group(1)
+        pr_report_path = Path(
+            f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
+        )
+        repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
+        run_url = f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+        pr_report_path.parent.mkdir(parents=True, exist_ok=True)
+        pr_report_path.write_text(
+            build_pr_completion_report(
+                report=validated_report,
+                task_id=args.task_id,
+                base_ref=args.base_ref,
+                allowed_paths=args.allowed_path,
+                branch=branch,
+                run_url=run_url,
+                checkpoint_path=checkpoint_rel.as_posix(),
+            ),
+            encoding="utf-8",
+        )
+        body += f"\\n\\nExecution run: {run_url}\\nCompletion report: `{pr_report_path.as_posix()}`"
+        body_path.write_text(body, encoding="utf-8")
+        run(["git", "add", "--", report_rel.as_posix(), checkpoint_rel.as_posix(), pr_report_path.as_posix()])
+        run(["git", "commit", "-m", "aros: attach PR completion report and run evidence"])
         run(["git", "push", "origin", branch])
+        run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
 
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
