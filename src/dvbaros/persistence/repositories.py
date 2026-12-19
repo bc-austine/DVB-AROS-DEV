@@ -36,6 +36,10 @@ class BaseRepository(Generic[T]):
     def __init__(self, database: Database) -> None:
         self._database = database
 
+    def transaction(self):
+        """Expose one unit-of-work transaction for coordinated repository writes."""
+        return self._database.transaction()
+
     @contextmanager
     def _transaction(
         self, connection: sqlite3.Connection | None

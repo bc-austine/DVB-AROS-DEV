@@ -156,3 +156,83 @@ def test_v2_database_migrates_checkpoint_links_without_losing_handovers(
     assert row[0] == "Existing handover"
     assert row[1] == "[]"
     database.close()
+
+
+def test_failed_v2_to_v3_migration_rolls_back_column_and_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "v2-failure.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(V1_SCHEMA_SQL + V2_SCHEMA_SQL)
+    connection.execute(
+        "INSERT INTO schema_meta(key, value) VALUES ('schema_version', '2')"
+    )
+    connection.execute(
+        "INSERT INTO handover_packages "
+        "(id, task_id, from_specialist_id, to_specialist_id, status, summary, "
+        "context_reference, created_at, metadata) "
+        "VALUES ('H-ROLLBACK', 'T-ROLLBACK', 'opencode', 'reviewer', 'valid', "
+        "'Preserve this handover', 'report.json', "
+        "'2026-12-19T12:00:00+00:00', '{}')"
+    )
+    connection.commit()
+    connection.close()
+
+    monkeypatch.setattr(
+        database_module,
+        "MIGRATION_V3_STATEMENTS",
+        (
+            "ALTER TABLE handover_packages ADD COLUMN temporary_column TEXT;",
+            "THIS IS NOT VALID SQL;",
+        ),
+    )
+    database = Database(path)
+    with pytest.raises(sqlite3.OperationalError):
+        database.initialize()
+
+    active = database.connect()
+    version = active.execute(
+        "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+    ).fetchone()[0]
+    columns = {
+        row[1] for row in active.execute("PRAGMA table_info(handover_packages)")
+    }
+    handover = active.execute(
+        "SELECT summary FROM handover_packages WHERE id = 'H-ROLLBACK'"
+    ).fetchone()
+    assert version == "2"
+    assert "temporary_column" not in columns
+    assert "checkpoint_ids" not in columns
+    assert handover[0] == "Preserve this handover"
+    database.close()
+
+
+def test_unversioned_database_is_left_untouched(tmp_path: Path) -> None:
+    path = tmp_path / "unversioned.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE legacy_data (id TEXT PRIMARY KEY)")
+    connection.execute("INSERT INTO legacy_data(id) VALUES ('preserve-me')")
+    connection.commit()
+    connection.close()
+
+    database = Database(path)
+    with pytest.raises(SchemaVersionError, match="unversioned tables"):
+        database.initialize()
+
+    active = database.connect()
+    assert Database._table_exists(active, "schema_meta") is False
+    assert active.execute(
+        "SELECT id FROM legacy_data"
+    ).fetchone()[0] == "preserve-me"
+    assert Database._table_exists(active, "checkpoints") is False
+    database.close()
+
+
+def test_initialise_current_schema_is_idempotent(memory_database: Database) -> None:
+    memory_database.initialize()
+    connection = memory_database.connect()
+    version = connection.execute(
+        "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+    ).fetchone()[0]
+    assert version == str(SCHEMA_VERSION)
+    assert Database._table_exists(connection, "handover_packages") is True

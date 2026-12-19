@@ -105,27 +105,32 @@ class CheckpointService:
             checkpoint_ids=[checkpoint.id],
             created_at=now,
         )
-        self._checkpoints.add(checkpoint)
-        self._handovers.add(package)
-        self._audit.record(
-            event_type=AuditEventType.CHECKPOINT_RECORDED,
-            actor_id="checkpoint_service",
-            actor_type=AuditActorType.SYSTEM,
-            entity_type="task",
-            entity_id=task_id,
-            metadata={
-                "checkpoint_id": checkpoint.id,
-                "code_commit": checkpoint.code_commit,
-            },
-        )
-        self._audit.record(
-            event_type=AuditEventType.HANDOVER_RECORDED,
-            actor_id="checkpoint_service",
-            actor_type=AuditActorType.SYSTEM,
-            entity_type="task",
-            entity_id=task_id,
-            metadata={"handover_id": package.id, "status": package.status.value},
-        )
+        # Checkpoint, handover and both audit events form one durable unit.
+        # A failure at any point rolls the entire save back.
+        with self._checkpoints.transaction() as connection:
+            self._checkpoints.add(checkpoint, connection=connection)
+            self._handovers.add(package, connection=connection)
+            self._audit.record(
+                event_type=AuditEventType.CHECKPOINT_RECORDED,
+                actor_id="checkpoint_service",
+                actor_type=AuditActorType.SYSTEM,
+                entity_type="task",
+                entity_id=task_id,
+                metadata={
+                    "checkpoint_id": checkpoint.id,
+                    "code_commit": checkpoint.code_commit,
+                },
+                connection=connection,
+            )
+            self._audit.record(
+                event_type=AuditEventType.HANDOVER_RECORDED,
+                actor_id="checkpoint_service",
+                actor_type=AuditActorType.SYSTEM,
+                entity_type="task",
+                entity_id=task_id,
+                metadata={"handover_id": package.id, "status": package.status.value},
+                connection=connection,
+            )
         return checkpoint, package
 
     def validate(self, task_id: str, *, expected_code_commit: str) -> Checkpoint:
@@ -160,28 +165,35 @@ class CheckpointService:
         actor_id: str,
     ) -> Checkpoint:
         """Restore one exact checkpoint after verifying its recorded code commit."""
-        checkpoint = self._checkpoints.get(checkpoint_id)
-        if checkpoint is None:
-            raise ContinuityError(f"checkpoint {checkpoint_id!r} does not exist")
-        if checkpoint.status is not CheckpointStatus.CREATED:
-            raise ContinuityError(f"checkpoint {checkpoint_id!r} is not restorable")
-        if checkpoint.code_commit != expected_code_commit:
-            raise ContinuityError(
-                f"checkpoint code commit does not match checkpoint {checkpoint_id!r}"
-            )
         if not actor_id.strip():
             raise ContinuityError("checkpoint restore requires an actor ID")
 
-        restored = Checkpoint.model_validate(
-            {**checkpoint.model_dump(), "status": CheckpointStatus.RESTORED}
-        )
-        self._checkpoints.update_status(checkpoint.id, CheckpointStatus.RESTORED)
-        self._audit.record(
-            event_type=AuditEventType.CHECKPOINT_RESTORED,
-            actor_id=actor_id,
-            actor_type=AuditActorType.SYSTEM,
-            entity_type="task",
-            entity_id=checkpoint.task_id,
-            metadata={"checkpoint_id": checkpoint.id},
-        )
+        # Read, transition and audit atomically so a failed audit write cannot
+        # leave the checkpoint marked restored without a durable audit trail.
+        with self._checkpoints.transaction() as connection:
+            checkpoint = self._checkpoints.get(checkpoint_id, connection=connection)
+            if checkpoint is None:
+                raise ContinuityError(f"checkpoint {checkpoint_id!r} does not exist")
+            if checkpoint.status is not CheckpointStatus.CREATED:
+                raise ContinuityError(f"checkpoint {checkpoint_id!r} is not restorable")
+            if checkpoint.code_commit != expected_code_commit:
+                raise ContinuityError(
+                    f"checkpoint code commit does not match checkpoint {checkpoint_id!r}"
+                )
+
+            restored = Checkpoint.model_validate(
+                {**checkpoint.model_dump(), "status": CheckpointStatus.RESTORED}
+            )
+            self._checkpoints.update_status(
+                checkpoint.id, CheckpointStatus.RESTORED, connection=connection
+            )
+            self._audit.record(
+                event_type=AuditEventType.CHECKPOINT_RESTORED,
+                actor_id=actor_id,
+                actor_type=AuditActorType.SYSTEM,
+                entity_type="task",
+                entity_id=checkpoint.task_id,
+                metadata={"checkpoint_id": checkpoint.id},
+                connection=connection,
+            )
         return restored
