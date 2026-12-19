@@ -158,3 +158,12 @@ The following checks were performed on the actual DEV GitHub-hosted `ubuntu-late
 The HTTP 429 response identified the provider's free-usage limit and a retry delay of approximately 3,691 seconds. No paid route was attempted. This is an observed quota limitation, not evidence that the repository permission configuration or GitHub runner failed. Do not retry before the reported wait expires; subsequent work must still stop safely if the free quota remains exhausted.
 
 The current project permission policy is recorded in the root `opencode.json`. Its restricted mode must be re-tested when free inference becomes available. Until that test passes, the live task runner is not accepted for production engineering assignments.
+
+
+### Follow-up restricted-tool validation
+
+A later run completed successfully with the repository's `opencode.json` deny-by-default policy, the project and development dependencies installed, and no provider credentials. OpenCode used the permitted file-write tool to create one test file under `tests/_runner_probe/`, then used the explicitly allowed `python -m pytest` shell command. The test passed (1 passed); the runner independently repeated the test and verified the file. The run's OpenCode event stream reported cost 0.
+
+Evidence: [Restricted workspace tool probe — success](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516442998).
+
+This validates the selected free model's basic file-edit and test-command tool use under the current permission configuration. The earlier HTTP 429 remains a real quota condition and must be handled as a blocker; no automatic paid fallback or unbounded retry is permitted.
