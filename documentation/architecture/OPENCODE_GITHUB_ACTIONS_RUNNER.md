@@ -197,3 +197,16 @@ Not yet activated or end-to-end verified:
 - Automatic GitHub run reconciliation by the AROS Operations Plane and AFNB notification delivery.
 
 The first activation must be a small, explicitly authorised DEV smoke task with a narrow allowed-path list and no production or external side effects. The Project Director must review the infrastructure PR before it is merged to the default branch.
+
+
+## 17. Approved extension — local execution and independent free-provider failover
+
+**Authority:** ADR-0007, accepted by the Project Director on 19 December 2026.
+
+The previous Actions-only runtime boundary is superseded for the Development Plane. OpenCode may run either on ephemeral GitHub Actions runners or on authorised local Windows, macOS and Linux PCs. Both execution targets must use the common coordinator and the architecture in [OpenCode Distributed Execution](OPENCODE_DISTRIBUTED_EXECUTION.md).
+
+The coordinator must acquire the shared DEV lock and local process/advisory lock before repository synchronisation, context refresh or CRCE restoration. It must detect an already-running local OpenCode process, refuse a second launch, fail closed on a dirty worktree, and terminate the managed agent if shared-lock ownership is lost. GitHub Actions concurrency remains an additional guard, not the global lock.
+
+The free-model policy now permits optional independently authorised free-tier providers, each requiring its own free account/key configuration where applicable. The built-in OpenCode free catalogue remains the starting route. Provider-wide/account-wide quota exhaustion must never cause cycling through models sharing that quota; only an independently authorised free provider may be tried. Ambiguous quota errors are treated as provider-wide. If no independent free route is configured and verified, the task is blocked until reset. No paid fallback, trial credits, auto-recharge, account rotation or quota evasion is permitted.
+
+**Implementation status:** ADR-0007 and the architecture specification are recorded. The cross-platform coordinator, shared lock, process guard, provider registry/failover, local provisioners and Actions integration remain to be implemented and validated. This amendment does not make the feature operational and does not authorise merging PR #1 or any changes to PROD.
