@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.runner.publish_execution import pull_request_number, write_publisher_outputs
+from scripts.runner.publish_execution import (\n    pull_request_number,\n    validate_base_ref,\n    write_publisher_outputs,\n)
 
 
 def test_pull_request_number_extracts_numeric_identifier() -> None:
@@ -57,3 +57,14 @@ def test_publisher_outputs_are_optional_outside_github_actions(
         checkpoint_path=".aros/checkpoints/task/checkpoint.json",
         crce_bundle_path=".aros/checkpoints/task/crce-bundle.json",
     )
+
+
+
+def test_publisher_accepts_only_main_and_approved_integration_base() -> None:
+    validate_base_ref("main")
+    validate_base_ref("feat/phases-2-8-mvp-integration")
+
+
+def test_publisher_rejects_unapproved_base_branch() -> None:
+    with pytest.raises(ValueError, match="not authorised"):
+        validate_base_ref("some-other-branch")
