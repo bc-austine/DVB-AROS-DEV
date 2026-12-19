@@ -105,6 +105,8 @@ The implementation was produced on branch `{branch}`. OpenCode ran with the repo
 
 ## Files Changed
 
+The validated patch changed the following repository files:
+
 {files}
 
 ## Architecture and Design Decisions
