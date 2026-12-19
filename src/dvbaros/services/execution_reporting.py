@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from fnmatch import fnmatchcase
 from pathlib import PurePosixPath
 from typing import Any, Mapping
@@ -123,7 +124,7 @@ def build_execution_report(
     execution_id: str,
     task_id: str,
     status: ExecutionStatus,
-    started_at: Any,
+    started_at: datetime,
     summary: str,
     agent_exit_code: int | None,
     base_commit: str,
