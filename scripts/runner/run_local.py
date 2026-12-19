@@ -11,7 +11,9 @@ import time
 import uuid
 from pathlib import Path
 
-from distributed_runtime import (\n    CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,\n)
+from distributed_runtime import (
+    CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,
+)
 
 
 def main() -> int:
