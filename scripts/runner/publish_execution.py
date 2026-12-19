@@ -21,7 +21,11 @@ from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
 from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
 
 
-ALLOWED_BASE_REFS = frozenset({\n    "main",\n    "feat/phases-2-8-mvp-integration",\n    "infra/opencode-github-actions-runner-pr",\n})
+ALLOWED_BASE_REFS = frozenset({
+    "main",
+    "feat/phases-2-8-mvp-integration",
+    "infra/opencode-github-actions-runner-pr",
+})
 
 
 def validate_base_ref(base_ref: str) -> None:
