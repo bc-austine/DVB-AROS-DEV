@@ -19,7 +19,7 @@ The existing DEV repository contains a local SQLite-backed CRCE checkpoint found
 4. Every task receives an execution ID and produces structured progress, completion/failure reporting, Git change evidence, test evidence, diagnostics and a recoverable CRCE checkpoint.
 5. The workflow handles success, partial completion, blocked execution, failure, interruption, cancellation, missing reports and evidence/publisher failures explicitly.
 6. OpenCode executes with read-only repository credentials. It cannot push, create PRs, approve, merge, release, deploy or promote to PROD.
-7. A separate least-privilege publisher job transfers a validated patch, creates an authorised DEV task branch and opens a draft PR. It must not execute agent-supplied code.
+7. A separate least-privilege publisher job transfers a validated patch, creates an authorised DEV task branch and opens a PR for review. It must not execute agent-supplied code.
 8. Independent CI validates the PR. A human reviewer performs technical review. The Project Director retains final approval authority.
 9. An independent reporting job runs even when OpenCode fails and creates fallback diagnostics if the agent does not produce a valid report.
 10. GitHub Actions artefacts are temporary evidence/transport, not the sole durable checkpoint store. Durable state belongs to the approved DEV/CRCE persistence mechanism.
@@ -45,4 +45,4 @@ The existing DEV repository contains a local SQLite-backed CRCE checkpoint found
 
 ## Implementation
 
-See [OpenCode GitHub Actions Runner Architecture](../architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md). The implementation must proceed incrementally, with evidence for success and every specified failure mode. A draft PR is the normal successful delivery; merging remains a separate explicit approval.
+See [OpenCode GitHub Actions Runner Architecture](../architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md). The implementation must proceed incrementally, with evidence for success and every specified failure mode. A PR for review is the normal successful delivery; merging remains a separate explicit approval.
