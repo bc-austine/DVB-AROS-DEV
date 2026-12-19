@@ -167,3 +167,14 @@ A later run completed successfully with the repository's `opencode.json` deny-by
 Evidence: [Restricted workspace tool probe — success](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50516442998).
 
 This validates the selected free model's basic file-edit and test-command tool use under the current permission configuration. The earlier HTTP 429 remains a real quota condition and must be handled as a blocker; no automatic paid fallback or unbounded retry is permitted.
+
+
+## 14. CRCE checkpoint persistence and restoration bridge
+
+The runner publisher now uses the existing CRCE `CheckpointService.save` to create genuine `Checkpoint`, `HandoverPackage` and audit-event records in an ephemeral SQLite database. It exports those records as `.aros/checkpoints/<task>/<execution>/crce-bundle.json` on the durable DEV checkpoint or PR branch. No SQLite database file is committed.
+
+The additive database schema v3 migration persists `HandoverPackage.checkpoint_ids`, which links a handover to its checkpoint without changing existing records. Version 1 and version 2 databases migrate additively to version 3; the migration is transactional and preserves existing handover rows.
+
+`CheckpointSnapshotService.import_bundle` validates the exported records and imports them atomically and idempotently into a local CRCE database. The importer rejects unsupported bundle versions, mismatched task IDs, missing checkpoint links and conflicting record IDs.
+
+**Current boundary:** GitHub Actions creates and stores the portable CRCE bundle, and the local import service is implemented and tested. Automatic discovery and retrieval of checkpoint branches by the live AROS Operations Plane, followed by automatic import and `CheckpointService.resume`, remains a subsequent integration task. Until that bridge is active, a checkpoint is durable in GitHub but is not automatically restored into the live Operations Plane database.
