@@ -135,3 +135,16 @@ def test_model_specific_failure_uses_independent_provider_after_local_catalogue(
     ]
     result = next_route(routes, routes[1], "model_scoped", {"opencode/a", "opencode/b"})
     assert result == routes[2]
+
+
+
+def test_windows_process_scan_returns_only_process_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("scripts.runner.distributed_runtime.platform.system", lambda: "Windows")
+    monkeypatch.setattr("scripts.runner.distributed_runtime.os.getpid", lambda: 999)
+    monkeypatch.setattr(
+        "scripts.runner.distributed_runtime.subprocess.run",
+        lambda *a, **k: subprocess.CompletedProcess(
+            a[0], 0, '[{"ProcessId": 111, "Name": "node.exe"}, {"ProcessId": 999, "Name": "powershell.exe"}]', ""
+        ),
+    )
+    assert detect_opencode_processes() == ["111"]
