@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from types import SimpleNamespace
 
 import pytest
@@ -16,6 +15,7 @@ from dvbaros.domain.enums import (
 )
 from dvbaros.domain.models import Specialist, SpecialistRole, SpecialistStatus
 from dvbaros.services.approval_service import ApprovalAuthorityError, ApprovalDecision
+from dvbaros.services.quality_gate import QualityCommandProfile
 from dvbaros.services.orchestrator import (
     ApprovalRequiredError,
     InvalidTransitionError,
@@ -56,7 +56,7 @@ def _complete(harness: SimpleNamespace, task_id: str, request_id: str) -> None:
         actor_id="test-agent",
     )
     harness.orchestrator.submit_result(task_id, actor_id="test-agent")
-    harness.gate.run(task_id, command=(sys.executable, "-c", "print('ok')"))
+    harness.gate.run(task_id, profile=QualityCommandProfile.PIP_CHECK)
     harness.orchestrator.accept(
         task_id, request_id=request_id, actor_id="test-agent"
     )
@@ -165,7 +165,7 @@ def test_full_lifecycle_requires_evidence_and_approval(
         )
 
     failing = mvp_harness.gate.run(
-        "T-1", command=(sys.executable, "-c", "import sys; sys.exit(1)")
+        "T-1", profile=QualityCommandProfile.PIP_CHECK
     )
     assert failing.status.value == "failed"
     with pytest.raises(OrchestratorError, match="no passing quality-gate evidence"):
@@ -174,7 +174,7 @@ def test_full_lifecycle_requires_evidence_and_approval(
         )
 
     passing = mvp_harness.gate.run(
-        "T-1", command=(sys.executable, "-c", "print('ok')")
+        "T-1", profile=QualityCommandProfile.PIP_CHECK
     )
     assert passing.status.value == "passed"
     completed = mvp_harness.orchestrator.accept(
