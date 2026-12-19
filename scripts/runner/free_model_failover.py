@@ -80,10 +80,21 @@ def classify_failure(message: str) -> str:
     return "unknown"
 
 
-def next_route(routes: list[ModelRoute], current: ModelRoute, failure: str, attempted: set[str]) -> ModelRoute | None:
+def next_route(
+    routes: list[ModelRoute],
+    current: ModelRoute,
+    failure: str,
+    attempted: set[str],
+    blocked_scopes: set[str] | None = None,
+) -> ModelRoute | None:
     if failure in {"authentication", "unknown"}:
         return None
-    candidates = [r for r in routes if r.enabled and r.verified_free and r.model not in attempted]
+    blocked = blocked_scopes or set()
+    candidates = [
+        r for r in routes
+        if r.enabled and r.verified_free and r.model not in attempted
+        and r.quota_scope not in blocked
+    ]
     if failure == "model_scoped":
         same_provider = [
             r for r in candidates
@@ -93,10 +104,16 @@ def next_route(routes: list[ModelRoute], current: ModelRoute, failure: str, atte
             return same_provider[0]
         # If every model in this provider is model-specifically unavailable,
         # move to a genuinely independent provider rather than stop prematurely.
-        candidates = [r for r in candidates if r.quota_scope != current.quota_scope]
+        candidates = [
+            r for r in candidates
+            if r.provider != current.provider and r.quota_scope != current.quota_scope
+        ]
     else:
-        # Never cycle to another model within the exhausted provider quota scope.
-        candidates = [r for r in candidates if r.quota_scope != current.quota_scope]
+        # Never revisit any quota scope already exhausted or marked unavailable.
+        candidates = [
+            r for r in candidates
+            if r.provider != current.provider and r.quota_scope != current.quota_scope
+        ]
     return candidates[0] if candidates else None
 
 
