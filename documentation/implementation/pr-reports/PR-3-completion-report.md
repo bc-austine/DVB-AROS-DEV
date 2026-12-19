@@ -19,17 +19,17 @@ Implemented the first executable foundation for the Project Director-approved lo
 
 - No paid provider or compute service added.
 - The built-in OpenCode model entries share one quota scope; provider-wide exhaustion does not trigger same-provider model rotation.
-- External provider template remains disabled and unverified.
-- OpenCode child environment excludes GitHub and coordinator credentials.
+- Optional Groq GPT-OSS 120B route is registered as verified-free but disabled until a separate free account/key is configured and its terms are reviewed; the generic provider template remains disabled and unverified.
+- OpenCode child environment excludes GitHub and coordinator credentials; only the explicitly allowlisted optional inference key can be passed to the model process.
 - No PROD access, merge, release, deployment or promotion is added.
 
 ## Validation
 
-Automated validation is defined in .github/workflows/distributed-runtime-ci.yml for Ubuntu, Windows and macOS with Python 3.11 and 3.12. Results must be reviewed after GitHub Actions completes. No claim of passing CI or end-to-end operation is made in this report.
+An earlier six-job runtime matrix passed on Ubuntu, Windows and macOS with Python 3.11 and 3.12. The existing Phase 1 CI passed on Python 3.11, 3.12 and 3.13. A fresh expanded matrix (including shell, PowerShell and JSON validation) is queued for the latest code. No claim of final latest-commit CI success or end-to-end operation is made in this report.
 
 ## Known Limitations / Outstanding Work
 
-- The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock using the explicit recovery helper.
+- The shared lock uses a fixed ref and conservative manual stale-lock recovery; hard workflow termination may require an operator to inspect and remove a stale lock using the explicit recovery helper. The helper refuses to clear an active Actions run and requires exact owner/SHA confirmation.
 - Local process detection covers the local PC only; remote unmanaged OpenCode processes cannot be detected.
 - The Actions lock is held through the agent/publisher chain and released in an always-run cleanup job; hard runner loss can leave a stale lock. Local locks are heartbeated during agent execution and released after trusted publication.
 - External provider credentials and provider-specific authentication have not been enabled or tested.
