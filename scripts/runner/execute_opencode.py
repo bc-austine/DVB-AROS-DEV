@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -313,12 +314,17 @@ Mandatory boundaries:
     current_route = route_by_model[args.model]
     attempted = {args.model}
     model_attempts: list[dict[str, Any]] = []
+    deadline = time.monotonic() + args.timeout_seconds
     while True:
+        remaining = int(deadline - time.monotonic())
+        if remaining < 1:
+            exit_code, timed_out, output, stdout = 124, True, "Overall model fallback time budget exhausted.", ""
+            break
         result_path.unlink(missing_ok=True)
         exit_code, timed_out, output, stdout = run_agent(
             prompt=prompt,
             model=current_route.model,
-            timeout_seconds=args.timeout_seconds,
+            timeout_seconds=remaining,
             workspace=workspace,
             output_dir=output_dir,
         )
