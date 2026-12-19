@@ -13,6 +13,7 @@ $nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]"))
 if ($nodeMajor -lt 22) { throw "Node.js 22+ is required." }
 & gh auth status *> $null
 if ($LASTEXITCODE -ne 0) { throw "Authenticate GitHub CLI with DEV-only permissions first." }
+& gh auth setup-git
 if (-not (Test-Path (Join-Path $Root ".git"))) { throw "Clone the DEV repository manually, then rerun." }
 $remote = (& git -C $Root remote get-url origin)
 if ($remote -notmatch [regex]::Escape($Repo)) { throw "Origin is not the authorised DEV repository." }
