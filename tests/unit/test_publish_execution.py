@@ -67,6 +67,7 @@ def test_publisher_outputs_are_optional_outside_github_actions(
 def test_publisher_accepts_only_main_and_approved_integration_base() -> None:
     validate_base_ref("main")
     validate_base_ref("feat/phases-2-8-mvp-integration")
+    validate_base_ref("infra/opencode-github-actions-runner-pr")
 
 
 def test_publisher_rejects_unapproved_base_branch() -> None:
