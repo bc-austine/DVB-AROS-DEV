@@ -38,6 +38,8 @@ def main() -> int:
         raise SystemExit("Wait interval must be at least one second.")
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", args.task_id):
         raise SystemExit("Task ID must contain only letters, numbers, dot, underscore or hyphen (max 64).")
+    if args.base_branch != "main":
+        raise SystemExit("The trusted local publisher is currently restricted to base branch main.")
     if not args.instruction_file.is_file():
         raise SystemExit("Task instruction file not found.")
     local_lock = LocalProcessLock(Path.home() / ".dvbaros" / "locks" / "opencode.lock")
