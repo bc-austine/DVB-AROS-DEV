@@ -16,7 +16,7 @@ from typing import Any
 
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.domain.models import ExecutionReport
-from dvbaros.services.execution_reporting import validate_changed_paths
+from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
 
 
 def parse_args() -> argparse.Namespace:
@@ -191,6 +191,10 @@ def main() -> int:
             raise ValueError("Execution artefact identity does not match the workflow inputs.")
         if checkpoint_data.get("execution_id") != args.execution_id:
             raise ValueError("Checkpoint execution ID mismatch.")
+        if checkpoint_data.get("task_id") != args.task_id:
+            raise ValueError("Checkpoint task ID mismatch.")
+        if checkpoint_data.get("status") != report.status.value:
+            raise ValueError("Checkpoint status mismatch.")
         if args.status and report.status.value != args.status:
             raise ValueError("Agent output status does not match the execution report.")
     except (OSError, ValueError, json.JSONDecodeError) as exc:
@@ -233,6 +237,8 @@ def main() -> int:
         }
 
     patch_bytes = patch_path.read_bytes() if patch_path.is_file() else b""
+    if fallback_reason is not None:
+        patch_bytes = b""
     safe_patch_paths: tuple[str, ...] = ()
     patch_error: str | None = None
     if patch_bytes and fallback_reason is None:
