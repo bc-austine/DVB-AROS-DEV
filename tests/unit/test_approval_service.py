@@ -169,3 +169,20 @@ def test_approval_request_and_audit_creation_roll_back_together(
     assert mvp_harness.audit_events.list(
         event_type=AuditEventType.APPROVAL_REQUEST_CREATED
     ) == []
+
+
+def test_untyped_decision_value_is_rejected_without_state_change(mvp_harness) -> None:
+    request = _request(mvp_harness, request_id="APR-UNTYPED")
+
+    with pytest.raises(ApprovalStateError, match="typed ApprovalDecision"):
+        mvp_harness.approvals.record_decision(
+            request_id=request.id,
+            decision="approved",
+            principal=_TestOnlyPrincipal(),
+            reason="untyped decision must be rejected",
+        )
+
+    persisted = mvp_harness.approval_requests.get(request.id)
+    assert persisted is not None
+    assert persisted.status is ApprovalStatus.PENDING
+    assert mvp_harness.approval_decisions.get_for_request(request.id) is None
