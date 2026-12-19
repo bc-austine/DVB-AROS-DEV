@@ -165,25 +165,48 @@ class GlobalLease:
 
 
 class LocalProcessLock:
-    """Atomic exclusive lock file. OS releases the handle on process death."""
+    """Cross-platform advisory lock; the OS releases ownership after process death."""
     def __init__(self, path: Path):
         self.path = path
         self.handle = None
 
     def acquire(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.handle = self.path.open("a+", encoding="utf-8")
         try:
-            self.handle = self.path.open("x", encoding="utf-8")
-        except FileExistsError as exc:
+            if os.name == "nt":
+                import msvcrt
+                self.handle.seek(0)
+                if self.path.stat().st_size == 0:
+                    self.handle.write(" ")
+                    self.handle.flush()
+                self.handle.seek(0)
+                msvcrt.locking(self.handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (OSError, BlockingIOError) as exc:
+            self.handle.close()
+            self.handle = None
             raise CoordinationError(f"Another AROS local runner holds {self.path}; refusing to continue.") from exc
+        self.handle.seek(0)
+        self.handle.truncate()
         self.handle.write(json.dumps({"pid": os.getpid(), "owner": str(uuid.uuid4())}))
         self.handle.flush()
 
     def release(self) -> None:
         if self.handle:
-            self.handle.close()
-            self.handle = None
-            self.path.unlink(missing_ok=True)
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.handle.seek(0)
+                    msvcrt.locking(self.handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.handle.fileno(), fcntl.LOCK_UN)
+            finally:
+                self.handle.close()
+                self.handle = None
 
 
 def detect_opencode_processes() -> list[str]:
