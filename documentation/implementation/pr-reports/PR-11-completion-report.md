@@ -65,9 +65,10 @@ New regression cases:
 - Expired approval requests are marked expired, receive a rejection event, and cannot receive a decision record.
 - A failure while writing the approval decision audit event rolls back both the decision row and request status change.
 - Exact request ID, action type and action reference are required for authorisation.
+- A raw string such as `approved` is rejected instead of being interpreted inconsistently with the enum-based status transition.
 - A failure while writing the request-created audit event rolls back the request insert.
 
-Final PR CI completed successfully on implementation head `07c2dcf19e82d7f8ba75500390aa42f26091afac`: Python 3.11, 3.12 and 3.13 each reported **147 passed**, with no pytest collection warnings.
+Initial PR CI completed successfully on implementation head `07c2dcf19e82d7f8ba75500390aa42f26091afac`: Python 3.11, 3.12 and 3.13 each reported **147 passed**, with no pytest collection warnings. A further strict enum-type guard and regression test were then added; final CI results for that follow-up are pending.
 
 ## Static Analysis and Quality Checks
 
@@ -79,7 +80,7 @@ No credentials, tokens, passwords, private keys or secret values were added. The
 
 ## CI/CD Evidence
 
-PR-triggered GitHub Actions run [50556027204](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50556027204) completed successfully on head `07c2dcf19e82d7f8ba75500390aa42f26091afac`:
+Initial PR-triggered GitHub Actions run [50556027204](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50556027204) completed successfully on head `07c2dcf19e82d7f8ba75500390aa42f26091afac`:
 - Python 3.11: **147 passed**.
 - Python 3.12: **147 passed**.
 - Python 3.13: **147 passed**.
