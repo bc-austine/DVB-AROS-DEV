@@ -36,7 +36,7 @@ Windows:
 
     .\scripts\runner\run-local.ps1 --task-id AROS-LOCAL-001 --instruction-file C:\path\to\task.md --allowed-path src/** --allowed-path tests/**
 
-Use only task IDs and path scopes authorised by the Project Director. The runner checks for another local OpenCode process, obtains a local OS advisory lock, then acquires the shared DEV GitHub lock. Only after both locks are held does it check worktree cleanliness, fast-forward the approved base, and load task instructions. A dirty worktree blocks execution; no stash/reset/overwrite is attempted.
+Use only task IDs and path scopes authorised by the Project Director. The runner waits (15-second polling by default) for another local OpenCode process and for the shared DEV lock to become available. It obtains a local OS advisory lock, then acquires the shared GitHub lock. Only after both locks are held does it check worktree cleanliness, verify that the checkout is on the approved base branch, fast-forward that base, create an isolated local task branch, and load task instructions. Use Ctrl+C to stop waiting. A dirty worktree blocks execution; no stash/reset/overwrite is attempted. A dirty worktree blocks execution; no stash/reset/overwrite is attempted.
 
 ## Lock behaviour and recovery
 
@@ -48,7 +48,7 @@ The local process scan can detect processes on that PC only. Unmanaged remote PC
 
 ## Free model policy
 
-The registry is scripts/runner/free_providers.json. Only enabled, verified-free entries are eligible. All current built-in OpenCode routes share the same opencode-account quota scope, so an account-wide quota error will not rotate among them. A model-scoped unavailability can move to another model in the same provider only before any tool has run. An independent provider may be added only after its free tier is verified and the user separately configures its free credentials. Ambiguous 429/rate-limit errors are treated as provider-wide. There is no paid fallback, credit purchase, trial-credit route or account rotation.
+The registry is scripts/runner/free_providers.json. Only enabled, verified-free entries are eligible. Registry verification expires after 30 days; stale routes are automatically disabled until their free-tier terms are rechecked and the verification date is refreshed. All current built-in OpenCode routes share the same opencode-account quota scope, so an account-wide quota error will not rotate among them. A model-scoped unavailability can move to another model in the same provider only before any tool has run. An independent provider may be added only after its free tier is verified and the user separately configures its free credentials. Ambiguous 429/rate-limit errors are treated as provider-wide. There is no paid fallback, credit purchase, trial-credit route or account rotation.
 
 ## Outputs and limits
 
