@@ -11,7 +11,7 @@ import time
 import uuid
 from pathlib import Path
 
-from distributed_runtime import CoordinationError, GlobalLease, LocalProcessLock, detect_opencode_processes
+from distributed_runtime import (\n    CoordinationError, LockBusyError, GlobalLease, LocalProcessLock, detect_opencode_processes,\n)
 
 
 def main() -> int:
@@ -24,19 +24,55 @@ def main() -> int:
     parser.add_argument("--model", default="opencode/big-pickle")
     parser.add_argument("--max-files", type=int, default=10)
     parser.add_argument("--timeout-seconds", type=int, default=1800)
+    parser.add_argument("--wait-interval-seconds", type=int, default=15)
+    parser.add_argument("--no-wait", action="store_true", help="Exit instead of waiting for another run to finish.")
     args = parser.parse_args()
     workspace = Path.cwd().resolve()
-    if detect_opencode_processes():
-        raise SystemExit("An OpenCode process is already active locally; refusing repository sync.")
+    if args.wait_interval_seconds < 1:
+        raise SystemExit("Wait interval must be at least one second.")
     if not args.instruction_file.is_file():
         raise SystemExit("Task instruction file not found.")
     local_lock = LocalProcessLock(Path.home() / ".dvbaros" / "locks" / "opencode.lock")
-    local_lock.acquire()
     lease = GlobalLease(args.repo, str(uuid.uuid4()), args.task_id, args.base_branch)
+    while True:
+        active = detect_opencode_processes()
+        if active:
+            if args.no_wait:
+                raise SystemExit("OpenCode is already running locally (PID(s): " + ", ".join(active) + ").")
+            print("Waiting for existing local OpenCode process to finish: " + ", ".join(active), flush=True)
+            time.sleep(args.wait_interval_seconds)
+            continue
+        try:
+            local_lock.acquire()
+        except LockBusyError:
+            if args.no_wait:
+                raise
+            print("Waiting for the existing local AROS runner to release its lock.", flush=True)
+            time.sleep(args.wait_interval_seconds)
+            continue
+        # Re-scan after obtaining the local lock to close the process-scan race.
+        active = detect_opencode_processes()
+        if active:
+            local_lock.release()
+            if args.no_wait:
+                raise SystemExit("OpenCode started locally during preflight; refusing sync.")
+            time.sleep(args.wait_interval_seconds)
+            continue
+        try:
+            lease.acquire()
+            break
+        except LockBusyError:
+            if args.no_wait:
+                local_lock.release()
+                raise
+            print("Waiting for another managed DEV execution to release the shared lock.", flush=True)
+            time.sleep(args.wait_interval_seconds)
+        except Exception:
+            local_lock.release()
+            raise
     stop = threading.Event()
     lost: list[str] = []
     try:
-        lease.acquire()
         # Repository sync and context refresh are deliberately after global lock acquisition.
         if subprocess.run(["git", "status", "--porcelain"], cwd=workspace, capture_output=True, text=True, check=True).stdout.strip():
             raise CoordinationError("Worktree is dirty; refusing to overwrite or stash local changes.")
