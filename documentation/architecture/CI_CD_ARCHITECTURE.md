@@ -1,8 +1,8 @@
 # DVB-AROS CI/CD Architecture and Implementation Specification
 
-**Version:** 1.0  
-**Date:** 16 December 2026  
-**Status:** Proposed — Project Director review required
+**Version:** 1.1  
+**Date:** 19 December 2026  
+**Status:** Approved amendment for DEV implementation; remaining Operations Plane integration is pending
 
 ## 1. Purpose
 
@@ -150,7 +150,7 @@ Rules:
 
 Implement incrementally:
 1. .github/workflows/ci.yml: PR and feature-branch push validation, Python test matrix, dependency installation and pytest.
-2. Main-branch validation on pushes to main.
+2. .github/workflows/opencode-task.yml: manually dispatched OpenCode engineering execution, isolated publisher, PR/checkpoint publication and always-run outcome reporting. The workflow becomes dispatchable when merged into the repository default branch.
 3. Manual build workflow once package/build commands exist.
 4. Optional scheduled maintenance only after core CI is stable.
 
@@ -193,3 +193,14 @@ Do not add a workflow that calls commands or test paths which do not yet exist. 
 - Secrets passed to untrusted PR workflows.
 - CI workflows that bypass platform quotas or approvals.
 - Assuming GitHub Actions can keep a local HP runtime alive or notify a device while AROS services are offline.
+
+
+## 15. Approved amendment — OpenCode development runner
+
+**Authority:** ADR-0006, accepted by the Project Director on 19 December 2026.
+
+The earlier statement that GitHub Actions is not the primary agent runtime is superseded for the **Development Plane only**. GitHub Actions is now the authorised ephemeral execution environment for OpenCode engineering assignments. This does not make GitHub Actions an Operations Plane compute provider and does not replace Kaggle/Colab or other workload-specific compute.
+
+The detailed execution, permission isolation, evidence, CRCE recovery, PR publication, failure reporting and zero-budget requirements are defined in [OpenCode GitHub Actions Runner Architecture](OPENCODE_GITHUB_ACTIONS_RUNNER.md). That specification takes precedence where this document's earlier workflow assumptions differ.
+
+OpenCode executes in a read-only agent job. A separate publisher job creates a DEV feature branch and PR from validated patch artefacts. Independent CI and human review remain mandatory. No automatic merge, release, deployment or PROD promotion is permitted.

@@ -1,0 +1,319 @@
+name: OpenCode Task Execution
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: "Authorised AROS task identifier"
+        required: true
+        type: string
+      task_instruction:
+        description: "Bounded implementation instructions and acceptance criteria"
+        required: true
+        type: string
+      allowed_paths:
+        description: "Comma-separated repository path patterns, e.g. src/**,tests/**"
+        required: true
+        default: "src/**,tests/**"
+        type: string
+      base_ref:
+        description: "Target base branch"
+        required: true
+        default: "main"
+        type: choice
+        options:
+          - main
+      model:
+        description: "Free OpenCode model (no paid fallback)"
+        required: true
+        default: "opencode/deepseek-v4.1-flash-free"
+        type: choice
+        options:
+          - opencode/deepseek-v4.1-flash-free
+          - opencode/big-pickle
+          - opencode/mimo-v2.6-flash-free
+          - opencode/nemotron-3.5-lightning-free
+          - opencode/nemotron-3.5-super-vl-free
+          - opencode/flint-v1.1-free
+          - opencode/hy4-flash-free
+          - opencode/iceman-free
+          - opencode/muse-ember-1.1-free
+          - opencode/subq-savant-1.4-free
+      max_files:
+        description: "Maximum number of changed files"
+        required: true
+        default: 10
+        type: number
+      timeout_minutes:
+        description: "Maximum OpenCode execution time"
+        required: true
+        default: 30
+        type: number
+
+permissions: {}
+
+concurrency:
+  group: opencode-task-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    name: OpenCode implementation (read-only GitHub access)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    outputs:
+      status: ${{ steps.execute.outputs.status }}
+      execution_id: ${{ steps.identity.outputs.execution_id }}
+    steps:
+      - name: Assign execution identity
+        id: identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          execution_id="$(python -c "import uuid; print(uuid.uuid4())")"
+          echo "execution_id=$execution_id" >> "$GITHUB_OUTPUT"
+          echo "AROS_EXECUTION_ID=$execution_id" >> "$GITHUB_ENV"
+
+      - name: Check out authorised base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install project dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.6.4
+
+      - name: Prepare isolated OpenCode home
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/opencode-home"
+          echo "HOME=${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
+
+      - name: Prepare task instruction
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          TASK_INSTRUCTION: ${{ inputs.task_instruction }}
+          BASE_REF: ${{ inputs.base_ref }}
+          ALLOWED_PATHS: ${{ inputs.allowed_paths }}
+          MAX_FILES: ${{ inputs.max_files }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Invalid task ID"; exit 2; }
+          [[ "$BASE_REF" == "main" ]] || { echo "Only main is authorised as the initial base branch"; exit 2; }
+          [[ -n "$TASK_INSTRUCTION" && ${#TASK_INSTRUCTION} -le 12000 ]] || { echo "Task instruction is empty or too long"; exit 2; }
+          [[ "$MAX_FILES" =~ ^[0-9]+$ && "$MAX_FILES" -ge 1 && "$MAX_FILES" -le 50 ]] || { echo "max_files must be between 1 and 50"; exit 2; }
+          [[ "$TIMEOUT_MINUTES" =~ ^[0-9]+$ && "$TIMEOUT_MINUTES" -ge 1 && "$TIMEOUT_MINUTES" -le 40 ]] || { echo "timeout_minutes must be between 1 and 40"; exit 2; }
+          [[ -n "$ALLOWED_PATHS" ]] || { echo "Allowed paths are required"; exit 2; }
+          printf '%s' "$TASK_INSTRUCTION" > "${RUNNER_TEMP}/task-instruction.md"
+
+      - name: Execute OpenCode task
+        id: execute
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_REF: ${{ inputs.base_ref }}
+          ALLOWED_PATHS: ${{ inputs.allowed_paths }}
+          MAX_FILES: ${{ inputs.max_files }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+          MODEL: ${{ inputs.model }}
+          AROS_TASK_ID: ${{ inputs.task_id }}
+          EXECUTION_ID: ${{ steps.identity.outputs.execution_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IFS=',' read -r -a raw_paths <<< "$ALLOWED_PATHS"
+          args=()
+          for path in "${raw_paths[@]}"; do
+            path="${path#"${path%%[![:space:]]*}"}"
+            path="${path%"${path##*[![:space:]]}"}"
+            [[ -n "$path" ]] || { echo "Empty allowed path"; exit 2; }
+            [[ "$path" != /* && "$path" != *".."* && "$path" != "*" && "$path" != "**" ]] || { echo "Unsafe or unrestricted allowed path"; exit 2; }
+            args+=(--allowed-path "$path")
+          done
+          python scripts/runner/execute_opencode.py \
+            --task-id "$TASK_ID" \
+            --execution-id "$EXECUTION_ID" \
+            --instruction-file "${RUNNER_TEMP}/task-instruction.md" \
+            --base-commit "$(git rev-parse HEAD)" \
+            --branch "$BASE_REF" \
+            --max-files "$MAX_FILES" \
+            --timeout-seconds "$((TIMEOUT_MINUTES * 60))" \
+            --model "$MODEL" \
+            --output-dir "${RUNNER_TEMP}/aros-runner-output" \
+            "${args[@]}"
+
+      - name: Upload execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aros-execution-${{ inputs.task_id }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/aros-runner-output/
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Preserve checkpoint and create PR
+    needs: agent
+    if: always() && needs.agent.outputs.execution_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      pr_url: ${{ steps.publish.outputs.pr_url }}
+      published_branch: ${{ steps.publish.outputs.published_branch }}
+      checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
+      crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
+    steps:
+      - name: Check out authorised base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install trusted publisher dependencies
+        run: python -m pip install .
+
+      - name: Download agent evidence
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: aros-execution-${{ inputs.task_id }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/aros-agent-artifacts
+
+      - name: Publish patch or preserve failure checkpoint
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASK_ID: ${{ inputs.task_id }}
+          EXECUTION_ID: ${{ needs.agent.outputs.execution_id }}
+          AGENT_STATUS: ${{ needs.agent.outputs.status }}
+          AGENT_JOB_RESULT: ${{ needs.agent.result }}
+          BASE_REF: ${{ inputs.base_ref }}
+          ALLOWED_PATHS: ${{ inputs.allowed_paths }}
+          MAX_FILES: ${{ inputs.max_files }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          IFS=',' read -r -a raw_paths <<< "$ALLOWED_PATHS"
+          args=()
+          for path in "${raw_paths[@]}"; do
+            path="${path#"${path%%[![:space:]]*}"}"
+            path="${path%"${path##*[![:space:]]}"}"
+            args+=(--allowed-path "$path")
+          done
+          python scripts/runner/publish_execution.py \
+            --artifact-dir "${RUNNER_TEMP}/aros-agent-artifacts" \
+            --task-id "$TASK_ID" \
+            --execution-id "$EXECUTION_ID" \
+            --status "$AGENT_STATUS" \
+            --agent-job-result "$AGENT_JOB_RESULT" \
+            --base-ref "$BASE_REF" \
+            --max-files "$MAX_FILES" \
+            "${args[@]}"
+
+  report:
+    name: Always publish execution outcome
+    if: always()
+    needs: [agent, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Write fallback report and GitHub summary
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          AGENT_JOB_RESULT: ${{ needs.agent.result }}
+          AGENT_STATUS: ${{ needs.agent.outputs.status }}
+          EXECUTION_ID: ${{ needs.agent.outputs.execution_id }}
+          PUBLISH_JOB_RESULT: ${{ needs.publish.result }}
+          PR_URL: ${{ needs.publish.outputs.pr_url }}
+          PUBLISHED_BRANCH: ${{ needs.publish.outputs.published_branch }}
+          CHECKPOINT_PATH: ${{ needs.publish.outputs.checkpoint_path }}
+          CRCE_BUNDLE_PATH: ${{ needs.publish.outputs.crce_bundle_path }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          task_id = os.environ.get("TASK_ID", "")
+          agent_result = os.environ.get("AGENT_JOB_RESULT", "unknown")
+          status = os.environ.get("AGENT_STATUS", "")
+          execution_id = os.environ.get("EXECUTION_ID", "")
+          publisher_result = os.environ.get("PUBLISH_JOB_RESULT", "unknown")
+          pr_url = os.environ.get("PR_URL", "")
+          published_branch = os.environ.get("PUBLISHED_BRANCH", "")
+          checkpoint_path = os.environ.get("CHECKPOINT_PATH", "")
+          crce_bundle_path = os.environ.get("CRCE_BUNDLE_PATH", "")
+          if not status:
+              status = "interrupted" if agent_result == "cancelled" else "failed"
+          report = {
+              "task_id": task_id,
+              "execution_id": execution_id or None,
+              "status": status,
+              "agent_job_result": agent_result,
+              "publisher_job_result": publisher_result,
+              "pull_request_url": pr_url or None,
+              "published_branch": published_branch or None,
+              "checkpoint_path": checkpoint_path or None,
+              "crce_bundle_path": crce_bundle_path or None,
+              "fallback": not bool(execution_id),
+              "note": (
+                  "No agent execution ID was available. Treat this as an abnormal or interrupted run; "
+                  "inspect the GitHub Actions job logs."
+                  if not execution_id
+                  else "See the GitHub Actions run logs and published branch for available evidence."
+              ),
+          }
+          out = Path(os.environ["RUNNER_TEMP"]) / "fallback-execution-report.json"
+          out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a", encoding="utf-8") as stream:
+              stream.write(f"## DVB-AROS OpenCode task: {status}\n\n")
+              stream.write(f"- Task: `{task_id}`\n")
+              stream.write(f"- Execution: `{execution_id or 'not recorded'}`\n")
+              stream.write(f"- Agent job: **{agent_result}**\n")
+              stream.write(f"- Publisher job: **{publisher_result}**\n")
+              if pr_url:
+                  stream.write(f"- Pull request: {pr_url}\n")
+              if published_branch:
+                  stream.write(f"- Published branch: `{published_branch}`\n")
+              if checkpoint_path:
+                  stream.write(f"- Checkpoint: `{checkpoint_path}`\n")
+              if crce_bundle_path:
+                  stream.write(f"- CRCE bundle: `{crce_bundle_path}`\n")
+              stream.write("\nThe execution report is informational; CI and independent review remain mandatory.\n")
+          PY
+
+      - name: Upload fallback outcome report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aros-fallback-report-${{ github.run_id }}
+          path: ${{ runner.temp }}/fallback-execution-report.json
+          if-no-files-found: error
+          retention-days: 14

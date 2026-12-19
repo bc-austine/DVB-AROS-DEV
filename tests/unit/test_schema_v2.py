@@ -1,4 +1,4 @@
-"""Version-gated additive migration from the verified Phase 1 schema."""
+"""Version-gated additive migrations through the current CRCE schema."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from dvbaros.persistence import database as database_module
 from dvbaros.persistence.database import (
     SCHEMA_VERSION,
     V1_SCHEMA_SQL,
+    V2_SCHEMA_SQL,
     Database,
 )
 from dvbaros.persistence.errors import SchemaVersionError
@@ -34,7 +35,7 @@ def _make_v1_database(path: Path) -> sqlite3.Connection:
 
 def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Database) -> None:
     connection = memory_database.connect()
-    assert SCHEMA_VERSION == 2
+    assert SCHEMA_VERSION == 3
     for table in (
         "tasks",
         "approval_requests",
@@ -50,7 +51,9 @@ def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Dat
     row = connection.execute(
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
-    assert row[0] == "2"
+    assert row[0] == "3"
+    columns = {item[1] for item in connection.execute("PRAGMA table_info(handover_packages)")}
+    assert "checkpoint_ids" in columns
 
 
 def test_v1_database_is_migrated_additively_without_data_loss(tmp_path: Path) -> None:
@@ -65,7 +68,7 @@ def test_v1_database_is_migrated_additively_without_data_loss(tmp_path: Path) ->
     row = connection.execute(
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
-    assert row[0] == "2"
+    assert row[0] == "3"
     assert Database._table_exists(connection, "evidence_records") is True
     task = connection.execute("SELECT title FROM tasks WHERE id = 'T-V1'").fetchone()
     assert task[0] == "v1 task"
@@ -118,4 +121,38 @@ def test_unsupported_version_receives_no_v2_ddl(tmp_path: Path) -> None:
         database.initialize()
     active = database.connect()
     assert Database._table_exists(active, "evidence_records") is False
+    database.close()
+
+
+def test_v2_database_migrates_checkpoint_links_without_losing_handovers(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "v2.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(V1_SCHEMA_SQL + V2_SCHEMA_SQL)
+    connection.execute(
+        "INSERT INTO schema_meta(key, value) VALUES ('schema_version', '2')"
+    )
+    connection.execute(
+        "INSERT INTO handover_packages "
+        "(id, task_id, from_specialist_id, to_specialist_id, status, summary, "
+        "context_reference, created_at, metadata) "
+        "VALUES ('H-V2', 'T-V2', 'opencode', 'reviewer', 'valid', "
+        "'Existing handover', 'report.json', '2026-12-19T12:00:00+00:00', '{}')"
+    )
+    connection.commit()
+    connection.close()
+
+    database = Database(path)
+    database.initialize()
+    active = database.connect()
+    version = active.execute(
+        "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+    ).fetchone()[0]
+    row = active.execute(
+        "SELECT summary, checkpoint_ids FROM handover_packages WHERE id = 'H-V2'"
+    ).fetchone()
+    assert version == "3"
+    assert row[0] == "Existing handover"
+    assert row[1] == "[]"
     database.close()

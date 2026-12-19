@@ -30,3 +30,6 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+# Ephemeral OpenCode runner handoff (never commit agent-local output)
+.aros-runner/

@@ -4,6 +4,7 @@ from dvbaros.domain.enums import (
     ApprovalDecision,
     ApprovalStatus,
     AuditEventType,
+    ExecutionStatus,
     GatedActionType,
     TaskStatus,
 )
@@ -11,6 +12,7 @@ from dvbaros.domain.models import (
     ApprovalDecisionRecord,
     ApprovalRequest,
     AuditEvent,
+    ExecutionReport,
     Task,
 )
 
@@ -21,6 +23,8 @@ __all__ = [
     "ApprovalStatus",
     "AuditEvent",
     "AuditEventType",
+    "ExecutionReport",
+    "ExecutionStatus",
     "GatedActionType",
     "Task",
     "TaskStatus",
