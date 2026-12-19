@@ -196,6 +196,7 @@ jobs:
         run: python -m pip install .
 
       - name: Download agent evidence
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: aros-execution-${{ inputs.task_id }}-${{ github.run_id }}
@@ -208,6 +209,7 @@ jobs:
           TASK_ID: ${{ inputs.task_id }}
           EXECUTION_ID: ${{ needs.agent.outputs.execution_id }}
           AGENT_STATUS: ${{ needs.agent.outputs.status }}
+          AGENT_JOB_RESULT: ${{ needs.agent.result }}
           BASE_REF: ${{ inputs.base_ref }}
           ALLOWED_PATHS: ${{ inputs.allowed_paths }}
           MAX_FILES: ${{ inputs.max_files }}
