@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,16 +35,30 @@ def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
         raise ProviderPolicyError("Unsupported free-provider registry schema.")
     routes: list[ModelRoute] = []
     for row in data.get("routes", []):
-        required = ("provider", "model", "quota_scope", "priority", "evidence_url", "last_verified")
+        required = (
+            "provider", "model", "quota_scope", "priority", "evidence_url",
+            "last_verified", "enabled", "verified_free",
+        )
         if any(not row.get(k) for k in required):
             raise ProviderPolicyError("Free-provider route is missing required metadata.")
+        if not isinstance(row["enabled"], bool) or not isinstance(row["verified_free"], bool):
+            raise ProviderPolicyError("Provider enablement and free verification must be booleans.")
         if not VALID_ID.fullmatch(row["provider"]) or not VALID_ID.fullmatch(row["model"]):
             raise ProviderPolicyError("Invalid provider or model identifier.")
+        if not row["evidence_url"].startswith("https://"):
+            raise ProviderPolicyError("Provider evidence must use HTTPS.")
+        try:
+            verified_date = date.fromisoformat(row["last_verified"])
+        except (TypeError, ValueError) as exc:
+            raise ProviderPolicyError("Provider last_verified must be an ISO date.") from exc
+        still_fresh = (datetime.now(timezone.utc).date() - verified_date).days <= 30
+        enabled = row["enabled"] and still_fresh
+        verified_free = row["verified_free"] and still_fresh
         if row["enabled"] and not row["verified_free"]:
             raise ProviderPolicyError("Unverified route cannot be enabled.")
         routes.append(ModelRoute(
             provider=row["provider"], model=row["model"], quota_scope=row["quota_scope"],
-            enabled=bool(row["enabled"]), verified_free=bool(row["verified_free"]),
+            enabled=enabled, verified_free=verified_free,
             priority=int(row["priority"]), evidence_url=row["evidence_url"],
             last_verified=row["last_verified"],
         ))
