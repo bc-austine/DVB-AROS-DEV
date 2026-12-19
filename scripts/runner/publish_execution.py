@@ -87,13 +87,14 @@ def build_pr_completion_report(
         or "- No test commands were reported by the agent; independent PR CI is required."
     )
     blockers = "\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
+    execution_environment = "ephemeral GitHub Actions runner" if report.github_run_id else "authorised local PC"
     return f"""# PR Completion Report
 
 ## Executive Summary
 
 {report.summary}
 
-Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a pull request for independent review.
+Task `{task_id}` was implemented by OpenCode on an {execution_environment} and submitted as a pull request for independent review.
 
 ## Objectives and Scope
 
@@ -115,7 +116,7 @@ The validated patch changed the following repository files:
 
 ## Architecture and Design Decisions
 
-The agent ran on an ephemeral `ubuntu-latest` runner. A separate publisher job applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
+The agent ran on an {execution_environment}. A separate trusted publisher applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
 
 ## Tests Executed
 
@@ -300,9 +301,15 @@ def main() -> int:
     report_rel = checkpoint_dir / "execution-report.json"
     checkpoint_rel = checkpoint_dir / "checkpoint.json"
 
-    run(["git", "config", "user.name", "github-actions[bot]"])
-    run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-    run(["git", "config", "core.hooksPath", "/dev/null"])
+    hooks_dir = artifact_dir / "empty-git-hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["GIT_CONFIG_COUNT"] = "1"
+    os.environ["GIT_CONFIG_KEY_0"] = "core.hooksPath"
+    os.environ["GIT_CONFIG_VALUE_0"] = str(hooks_dir)
+    os.environ["GIT_AUTHOR_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_AUTHOR_EMAIL"] = "aros-publisher@users.noreply.github.com"
+    os.environ["GIT_COMMITTER_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_COMMITTER_EMAIL"] = "aros-publisher@users.noreply.github.com"
     run(["git", "switch", "--create", branch, f"origin/{args.base_ref}"])
 
     if successful:
@@ -435,7 +442,11 @@ def main() -> int:
             f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
         )
         repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
-        run_url = f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+        run_url = (
+            f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+            if report.github_run_id
+            else "Local execution on an authorised PC; no GitHub Actions run URL."
+        )
         pr_report_path.parent.mkdir(parents=True, exist_ok=True)
         pr_report_path.write_text(
             build_pr_completion_report(

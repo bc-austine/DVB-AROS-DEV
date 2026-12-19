@@ -57,7 +57,79 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lock:
+    name: Acquire shared DEV OpenCode lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      lock_sha: ${{ steps.acquire.outputs.lock_sha }}
+    steps:
+      - name: Atomically acquire repository-wide lock before checkout
+        id: acquire
+        uses: actions/github-script@v7
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_REF: ${{ inputs.base_ref }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "heads/aros-coordination/opencode-active";
+            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+            let acquiredSha = null;
+            for (let attempt = 1; attempt <= 90; attempt++) {
+              try {
+                await github.rest.git.getRef({ owner, repo, ref });
+                core.info("Another managed execution holds the DEV lock; waiting (attempt " + attempt + "/90).");
+                await sleep(30000);
+                continue;
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              const now = new Date().toISOString();
+              const base = await github.rest.git.getRef({ owner, repo, ref: "heads/" + process.env.BASE_REF });
+              const baseCommit = await github.rest.git.getCommit({ owner, repo, commit_sha: base.data.object.sha });
+              const record = {
+                schema_version: 1,
+                owner_id: "gha-" + context.runId + "-" + context.runAttempt,
+                task_id: process.env.TASK_ID,
+                environment: "github-actions",
+                machine: "github-hosted-runner",
+                run_id: String(context.runId),
+                started_at: now,
+                heartbeat_at: now,
+                base_commit: base.data.object.sha,
+                base_branch: process.env.BASE_REF,
+                protocol: "dvbaros-opencode-lock/1"
+              };
+              const blob = await github.rest.git.createBlob({
+                owner, repo, content: JSON.stringify(record, null, 2) + "\n", encoding: "utf-8"
+              });
+              const tree = await github.rest.git.createTree({
+                owner, repo, base_tree: baseCommit.data.tree.sha,
+                tree: [{ path: ".aros-coordination/lock.json", mode: "100644", type: "blob", sha: blob.data.sha }]
+              });
+              const commit = await github.rest.git.createCommit({
+                owner, repo, message: "aros: acquire OpenCode execution lock " + record.owner_id,
+                tree: tree.data.sha, parents: [base.data.object.sha]
+              });
+              try {
+                await github.rest.git.createRef({ owner, repo, ref: "refs/" + ref, sha: commit.data.sha });
+                acquiredSha = commit.data.sha;
+                break;
+              } catch (error) {
+                if (error.status !== 422 && error.status !== 409) throw error;
+                core.info("Concurrent lock acquisition won the race; waiting.");
+                await sleep(30000);
+              }
+            }
+            if (!acquiredSha) throw new Error("Timed out waiting for the shared DEV OpenCode lock. No repository checkout occurred.");
+            core.setOutput("lock_sha", acquiredSha);
+            core.info("Shared DEV execution lock acquired.");
+
   agent:
+    needs: [lock]
     name: OpenCode implementation (read-only GitHub access)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -67,6 +139,19 @@ jobs:
       status: ${{ steps.execute.outputs.status }}
       execution_id: ${{ steps.identity.outputs.execution_id }}
     steps:
+      - name: Verify shared lock before repository checkout
+        uses: actions/github-script@v7
+        env:
+          OWNED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = await github.rest.git.getRef({
+              owner, repo, ref: "heads/aros-coordination/opencode-active"
+            });
+            if (ref.data.object.sha !== process.env.OWNED_LOCK_SHA) {
+              throw new Error("Shared DEV lock ownership was lost before checkout.");
+            }
       - name: Assign execution identity
         id: identity
         shell: bash
@@ -132,6 +217,7 @@ jobs:
           MAX_FILES: ${{ inputs.max_files }}
           TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
           MODEL: ${{ inputs.model }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AROS_TASK_ID: ${{ inputs.task_id }}
           EXECUTION_ID: ${{ steps.identity.outputs.execution_id }}
         shell: bash
@@ -169,8 +255,8 @@ jobs:
 
   publish:
     name: Preserve checkpoint and create PR
-    needs: agent
-    if: always() && needs.agent.outputs.execution_id != ''
+    needs: [lock, agent]
+    if: always() && needs.lock.result == 'success' && needs.agent.outputs.execution_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -182,6 +268,19 @@ jobs:
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
       crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
+      - name: Verify shared lock ownership before publisher checkout
+        uses: actions/github-script@v7
+        env:
+          OWNED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = await github.rest.git.getRef({
+              owner, repo, ref: "heads/aros-coordination/opencode-active"
+            });
+            if (ref.data.object.sha !== process.env.OWNED_LOCK_SHA) {
+              throw new Error("Shared DEV lock ownership was lost; publisher will not publish.");
+            }
       - name: Check out authorised base branch
         uses: actions/checkout@v4
         with:
@@ -233,6 +332,41 @@ jobs:
             --base-ref "$BASE_REF" \
             --max-files "$MAX_FILES" \
             "${args[@]}"
+
+  release-lock:
+    name: Release shared DEV OpenCode lock
+    if: always() && needs.lock.result == 'success'
+    needs: [lock, agent, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Release only the lock acquired by this run
+        uses: actions/github-script@v7
+        env:
+          OWNED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = "heads/aros-coordination/opencode-active";
+            const owned = process.env.OWNED_LOCK_SHA;
+            if (!owned) throw new Error("Missing lock owner SHA; refusing blind deletion.");
+            let current;
+            try {
+              current = await github.rest.git.getRef({ owner, repo, ref });
+            } catch (error) {
+              if (error.status === 404) {
+                core.warning("Shared lock ref is already absent.");
+                return;
+              }
+              throw error;
+            }
+            if (current.data.object.sha !== owned) {
+              throw new Error("Shared lock owner changed; refusing to delete another execution's lock.");
+            }
+            await github.rest.git.deleteRef({ owner, repo, ref });
+            core.info("Shared DEV execution lock released.");
 
   report:
     name: Always publish execution outcome

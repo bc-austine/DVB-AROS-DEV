@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Date:** 19 December 2026  
-**Status:** Approved design; implementation and validation pending  
+**Status:** Approved design; first implementation delivered in draft PR #3; operational acceptance pending  
 **Authority:** Project Director approval recorded in the 19 December 2026 project conversation
 
 ## 1. Purpose
@@ -204,4 +204,4 @@ If the process is interrupted, preserve a checkpoint and mark the task interrupt
 
 ## 12. Delivery status
 
-This document records the approved architecture and implementation contract. The feature is **not operational** until the work packages and acceptance criteria above are implemented, tested, independently reviewed and accepted by the Project Director. Existing PR #1 remains unmerged and is not implicitly approved by this amendment.
+The first implementation is recorded in draft PR #3: shared lock acquisition/heartbeat/release, local process and OS lock guards, wait-before-sync, disposable task worktrees, local trusted publication, provider registry/failover, local provisioners and cross-platform CI. PR #3 remains under review. Lock race/failure-injection coverage, stale-lock recovery exercises, real local-PC smoke testing and a live provider-key test remain outstanding. The feature is **not operational** until the work packages and acceptance criteria above are implemented, tested, independently reviewed and accepted by the Project Director. Existing PR #1 and PR #2 remain unmerged and are not implicitly approved by this amendment.

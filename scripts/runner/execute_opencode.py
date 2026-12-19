@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,10 @@ from dvbaros.services.execution_reporting import (
     validate_changed_paths,
 )
 from dvbaros.redaction import redact_sensitive_text
+try:
+    from .free_model_failover import classify_failure, load_routes, next_route
+except ImportError:  # direct script execution
+    from free_model_failover import classify_failure, load_routes, next_route
 
 FREE_MODELS = frozenset(
     {
@@ -60,7 +65,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--branch", required=True)
     parser.add_argument("--allowed-path", action="append", default=[])
     parser.add_argument("--max-files", type=int, default=10)
-    parser.add_argument("--model", default="opencode/deepseek-v4.1-flash-free")
+    parser.add_argument("--model", default="opencode/big-pickle")
     parser.add_argument("--timeout-seconds", type=int, default=1800)
     parser.add_argument("--output-dir", required=True, type=Path)
     return parser.parse_args()
@@ -83,10 +88,12 @@ def safe_environment() -> dict[str, str]:
         "ACTIONS_",
         "RUNNER_",
     )
+    approved_provider_keys = {"GROQ_API_KEY"}
     return {
         key: value
         for key, value in os.environ.items()
-        if not any(marker in key.upper() for marker in blocked_markers)
+        if key in approved_provider_keys
+        or not any(marker in key.upper() for marker in blocked_markers)
     } | {"CI": "1", "NO_COLOR": "1"}
 
 
@@ -273,8 +280,10 @@ def main() -> int:
         },
     )
 
-    if args.model not in FREE_MODELS:
-        raise SystemExit("Selected model is not in the approved free-model allowlist.")
+    routes = load_routes()
+    route_by_model = {route.model: route for route in routes if route.enabled and route.verified_free}
+    if args.model not in route_by_model:
+        raise SystemExit("Selected model is not enabled and verified free in the provider registry.")
     if args.timeout_seconds < 60 or args.max_files < 1 or not args.allowed_path:
         raise SystemExit("Invalid task limits or empty allowed-path scope.")
 
@@ -306,13 +315,56 @@ Mandatory boundaries:
 - Use status completed only when implementation is finished and required task checks pass.
 """
 
-    exit_code, timed_out, output, stdout = run_agent(
-        prompt=prompt,
-        model=args.model,
-        timeout_seconds=args.timeout_seconds,
-        workspace=workspace,
-        output_dir=output_dir,
-    )
+    # Switch only on safe, classified failures before any tool has run.
+    current_route = route_by_model[args.model]
+    attempted = {args.model}
+    model_attempts: list[dict[str, Any]] = []
+    provider_retries: dict[str, int] = {}
+    blocked_quota_scopes: set[str] = set()
+    deadline = time.monotonic() + args.timeout_seconds
+    while True:
+        remaining = int(deadline - time.monotonic())
+        if remaining < 1:
+            exit_code, timed_out, output, stdout = 124, True, "Overall model fallback time budget exhausted.", ""
+            break
+        result_path.unlink(missing_ok=True)
+        exit_code, timed_out, output, stdout = run_agent(
+            prompt=prompt,
+            model=current_route.model,
+            timeout_seconds=remaining,
+            workspace=workspace,
+            output_dir=output_dir,
+        )
+        session_id_attempt, event_count_attempt, tool_calls_attempt = event_metrics(stdout)
+        failure_kind = classify_failure(output)
+        model_attempts.append({
+            "provider": current_route.provider,
+            "model": current_route.model,
+            "quota_scope": current_route.quota_scope,
+            "failure_classification": failure_kind if exit_code != 0 else None,
+            "exit_code": exit_code,
+            "timed_out": timed_out,
+            "session_id": session_id_attempt,
+            "tool_calls": tool_calls_attempt,
+        })
+        if exit_code == 0 or timed_out or tool_calls_attempt > 0:
+            break
+        if failure_kind == "provider_outage" and provider_retries.get(current_route.provider, 0) < 1:
+            retry_number = provider_retries.get(current_route.provider, 0) + 1
+            provider_retries[current_route.provider] = retry_number
+            backoff_seconds = min(2 ** retry_number, 8)
+            time.sleep(min(backoff_seconds, max(0, int(deadline - time.monotonic()))))
+            continue
+        if failure_kind in {"provider_quota", "ambiguous_quota", "provider_outage"}:
+            blocked_quota_scopes.add(current_route.quota_scope)
+        next_model = next_route(
+            routes, current_route, failure_kind, attempted, blocked_quota_scopes
+        )
+        if next_model is None:
+            break
+        current_route = next_model
+        attempted.add(current_route.model)
+    write_json(output_dir / "model-failover.json", {"attempts": model_attempts})
 
     agent_result: dict[str, Any] | None = None
     result_error: str | None = None
@@ -330,6 +382,11 @@ Mandatory boundaries:
         result_error = "OpenCode did not produce the required agent result file."
 
     quota_reason = quota_blocker(output)
+    if exit_code != 0 and not timed_out and classify_failure(output) in {"provider_quota", "ambiguous_quota"}:
+        quota_reason = (
+            "All enabled independent free-provider routes were exhausted or unavailable; "
+            "execution is blocked until a verified independent free route is available or quota resets."
+        )
     if quota_reason:
         agent_result = {
             "status": "blocked",
