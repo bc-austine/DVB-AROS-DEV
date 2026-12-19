@@ -28,6 +28,10 @@ class CoordinationError(RuntimeError):
     pass
 
 
+class LockBusyError(CoordinationError):
+    pass
+
+
 def _gh(repo: str, method: str, endpoint: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     cmd = ["gh", "api", "--method", method, endpoint]
     if payload is not None:
@@ -120,11 +124,12 @@ class GlobalLease:
                 "ref": f"refs/{LOCK_REF}", "sha": lock_commit,
             })
         except CoordinationError as exc:
-            raise CoordinationError(
-                "Another managed OpenCode execution owns the shared DEV lock. "
-                "No repository update or task context was loaded. If the owner is "
-                "confirmed dead, use the documented manual stale-lock recovery procedure."
-            ) from exc
+            message = str(exc).lower()
+            if "already exists" in message or "http 422" in message or "http 409" in message:
+                raise LockBusyError(
+                    "Another managed OpenCode execution owns the shared DEV lock."
+                ) from exc
+            raise
         self.current_sha = lock_commit
 
     def heartbeat(self) -> None:
@@ -188,7 +193,7 @@ class LocalProcessLock:
         except (OSError, BlockingIOError) as exc:
             self.handle.close()
             self.handle = None
-            raise CoordinationError(f"Another AROS local runner holds {self.path}; refusing to continue.") from exc
+            raise LockBusyError(f"Another AROS local runner holds {self.path}.") from exc
         self.handle.seek(0)
         self.handle.truncate()
         self.handle.write(json.dumps({"pid": os.getpid(), "owner": str(uuid.uuid4())}))
