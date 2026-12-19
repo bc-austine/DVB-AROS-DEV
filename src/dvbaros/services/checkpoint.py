@@ -146,6 +146,32 @@ class CheckpointService:
         actor_id: str,
     ) -> Checkpoint:
         checkpoint = self.validate(task_id, expected_code_commit=expected_code_commit)
+        return self.resume_checkpoint(
+            checkpoint.id,
+            expected_code_commit=expected_code_commit,
+            actor_id=actor_id,
+        )
+
+    def resume_checkpoint(
+        self,
+        checkpoint_id: str,
+        *,
+        expected_code_commit: str,
+        actor_id: str,
+    ) -> Checkpoint:
+        """Restore one exact checkpoint after verifying its recorded code commit."""
+        checkpoint = self._checkpoints.get(checkpoint_id)
+        if checkpoint is None:
+            raise ContinuityError(f"checkpoint {checkpoint_id!r} does not exist")
+        if checkpoint.status is not CheckpointStatus.CREATED:
+            raise ContinuityError(f"checkpoint {checkpoint_id!r} is not restorable")
+        if checkpoint.code_commit != expected_code_commit:
+            raise ContinuityError(
+                f"checkpoint code commit does not match checkpoint {checkpoint_id!r}"
+            )
+        if not actor_id.strip():
+            raise ContinuityError("checkpoint restore requires an actor ID")
+
         restored = Checkpoint.model_validate(
             {**checkpoint.model_dump(), "status": CheckpointStatus.RESTORED}
         )
@@ -155,7 +181,7 @@ class CheckpointService:
             actor_id=actor_id,
             actor_type=AuditActorType.SYSTEM,
             entity_type="task",
-            entity_id=task_id,
+            entity_id=checkpoint.task_id,
             metadata={"checkpoint_id": checkpoint.id},
         )
         return restored
