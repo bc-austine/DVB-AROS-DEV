@@ -7,6 +7,7 @@ import pytest
 from dvbaros.persistence.continuity_repository import CheckpointRepository, HandoverPackageRepository
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.repositories import AuditEventRepository
+from dvbaros.domain.enums import AuditActorType, AuditEventType
 from dvbaros.domain.models import AuditEvent
 from dvbaros.services.audit_service import AuditService
 from dvbaros.services.checkpoint import CheckpointService
@@ -157,3 +158,35 @@ def test_import_conflict_rolls_back_checkpoint_and_handover_inserts() -> None:
         entity_type="task", entity_id="AROS-001"
     )
     assert events == [conflicting_event]
+
+
+def test_create_bundle_excludes_unrelated_task_audit_events() -> None:
+    source = Database(":memory:")
+    source.initialize()
+    AuditService(source).record(
+        event_type=AuditEventType.CHECKPOINT_RECORDED,
+        actor_id="other-task-service",
+        actor_type=AuditActorType.SYSTEM,
+        entity_type="task",
+        entity_id="OTHER-TASK",
+        metadata={"checkpoint_id": "other-checkpoint"},
+    )
+
+    bundle = CheckpointSnapshotService.create_bundle(
+        source,
+        task_id="AROS-001",
+        job_id="execution-002",
+        code_commit="b" * 40,
+        location="checkpoint://AROS-001/2",
+        summary="Scoped CRCE bundle.",
+        from_specialist_id="opencode",
+        to_specialist_id="technical_reviewer",
+    )
+
+    assert len(bundle["audit_events"]) == 2
+    assert all(event["entity_id"] == "AROS-001" for event in bundle["audit_events"])
+    assert {
+        event["metadata"].get("checkpoint_id")
+        for event in bundle["audit_events"]
+        if event["event_type"] == AuditEventType.CHECKPOINT_RECORDED.value
+    } == {bundle["checkpoint"]["id"]}
