@@ -54,6 +54,26 @@ def terminate_process_tree(child: subprocess.Popen) -> None:
 def _termination_signal(signum, frame) -> None:
     raise KeyboardInterrupt(f"Received termination signal {signum}")
 
+def verify_dev_origin(workspace: Path, repository: str) -> None:
+    allowed = "bc-austine/DVB-AROS-DEV"
+    if repository != allowed:
+        raise CoordinationError(f"Local OpenCode runner is restricted to {allowed}.")
+    remote = subprocess.run(
+        ["git", "remote", "get-url", "origin"], cwd=workspace,
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    if remote.startswith("https://github.com/"):
+        remote_path = remote.removeprefix("https://github.com/")
+    elif remote.startswith("git@github.com:"):
+        remote_path = remote.removeprefix("git@github.com:")
+    elif remote.startswith("ssh://git@github.com/"):
+        remote_path = remote.removeprefix("ssh://git@github.com/")
+    else:
+        raise CoordinationError("Origin must be the official GitHub DEV repository URL.")
+    if remote_path.removesuffix(".git").lower() != allowed.lower():
+        raise CoordinationError("Local origin does not match the authorised DEV repository.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=os.getenv("AROS_REPOSITORY", "bc-austine/DVB-AROS-DEV"))
@@ -69,6 +89,7 @@ def main() -> int:
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, _termination_signal)
     workspace = Path.cwd().resolve()
+    verify_dev_origin(workspace, args.repo)
     if args.wait_interval_seconds < 1:
         raise SystemExit("Wait interval must be at least one second.")
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", args.task_id):
