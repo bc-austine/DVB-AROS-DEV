@@ -7,7 +7,7 @@ This guide provisions the DEV-only local runner. It does not grant PROD access o
 - Windows 10/11, macOS or a supported Linux distribution.
 - Git, Python 3.11+, Node.js 22+, npm and GitHub CLI.
 - An existing clean clone of bc-austine/DVB-AROS-DEV.
-- GitHub CLI authenticated with a DEV-only account/token that can create and delete the shared coordination ref, push DEV task/checkpoint branches and create DEV pull requests. The publisher needs Contents write and Pull requests write on DEV only.
+- GitHub CLI authenticated with a DEV-only account/token that can create and delete the shared coordination ref, push DEV task/checkpoint branches and create DEV pull requests. The publisher needs Contents write and Pull requests write on DEV only. Actions read is also needed if you use the stale-lock recovery helper to inspect an Actions run.
 - OpenCode authentication to the built-in free catalogue. Optional external free providers remain disabled until their independent free terms and credentials have been reviewed and configured.
 
 The local OpenCode process is never given the GitHub CLI token. The coordinator invokes gh separately.
