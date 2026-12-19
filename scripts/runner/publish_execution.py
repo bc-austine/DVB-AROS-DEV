@@ -77,12 +77,12 @@ def build_pr_completion_report(
     run_url: str,
     checkpoint_path: str,
 ) -> str:
-    files = "\\n".join(f"- `{path}`" for path in report.changed_files) or "- No repository files changed."
+    files = "\n".join(f"- `{path}`" for path in report.changed_files) or "- No repository files changed."
     tests = (
-        "\\n".join(f"- `{command}` (agent-reported; independently re-run by CI)" for command in report.tests_executed)
+        "\n".join(f"- `{command}` (agent-reported; independently re-run by CI)" for command in report.tests_executed)
         or "- No test commands were reported by the agent; independent PR CI is required."
     )
-    blockers = "\\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
+    blockers = "\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
     return f"""# PR Completion Report
 
 ## Executive Summary
@@ -328,7 +328,7 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
-        body += f"\\n\\nExecution run: {run_url}\\nCompletion report: `{pr_report_path.as_posix()}`"
+        body += f"\n\nExecution run: {run_url}\nCompletion report: `{pr_report_path.as_posix()}`"
         body_path.write_text(body, encoding="utf-8")
         run(["git", "add", "--", report_rel.as_posix(), checkpoint_rel.as_posix(), pr_report_path.as_posix()])
         run(["git", "commit", "-m", "aros: attach PR completion report and run evidence"])
