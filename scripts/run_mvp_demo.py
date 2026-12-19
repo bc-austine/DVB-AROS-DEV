@@ -307,7 +307,7 @@ def run() -> int:
         print("Artefacts:", list(prereq_result.artefacts))
         services.orchestrator.submit_result("T-PREREQ", actor_id="demo-agent")
         services.gate.run(
-            "T-PREREQ", command=(sys.executable, "-c", "print('prereq ok')")
+            "T-PREREQ", profile=QualityCommandProfile.PIP_CHECK
         )
         services.orchestrator.accept(
             "T-PREREQ", request_id=prereq_request, actor_id="demo-agent"
