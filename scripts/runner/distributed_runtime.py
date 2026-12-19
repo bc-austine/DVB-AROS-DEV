@@ -20,9 +20,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 LOCK_REF = "heads/aros-coordination/opencode-active"
 LOCK_PATH = ".aros-coordination/lock.json"
+LOCK_REF_API_PATH = f"git/ref/{quote(LOCK_REF, safe='')}"
 
 
 class CoordinationError(RuntimeError):
@@ -91,7 +93,7 @@ def _read_lock_record(repo: str, lock_sha: str) -> dict[str, Any]:
 
 def _ref(repo: str) -> dict[str, Any] | None:
     try:
-        return _gh(repo, "GET", _api_path(repo, f"git/ref/{LOCK_REF}"))
+        return _gh(repo, "GET", _api_path(repo, LOCK_REF_API_PATH))
     except CoordinationError as exc:
         if "404" in str(exc) or "Not Found" in str(exc):
             return None
@@ -145,7 +147,7 @@ class GlobalLease:
         old["heartbeat_at"] = datetime.now(timezone.utc).isoformat()
         new_sha = _create_lock_commit(self.repo, self.current_sha, old)
         # Non-force update: only a descendant of the current lock commit can win.
-        _gh(self.repo, "PATCH", _api_path(self.repo, f"git/refs/{LOCK_REF}"), {
+        _gh(self.repo, "PATCH", _api_path(self.repo, f"git/refs/{quote(LOCK_REF, safe='')}"), {
             "sha": new_sha, "force": False,
         })
         self.current_sha = new_sha
