@@ -139,6 +139,9 @@ def run_agent(
         exit_code = 124
 
     combined = redact_sensitive_text(stdout + ("\n" + stderr if stderr else ""))
+    if contains_secret_pattern(combined.encode("utf-8", errors="replace")):
+        combined = "[REDACTED: execution output matched a credential pattern]"
+        stdout = combined
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "opencode.log").write_text(combined, encoding="utf-8")
     # The JSONL event stream is also redacted before it becomes an artefact.
@@ -147,6 +150,26 @@ def run_agent(
         encoding="utf-8",
     )
     return exit_code, timed_out, combined, stdout
+
+
+def event_metrics(stdout: str) -> tuple[str | None, int, int]:
+    session_id: str | None = None
+    event_count = 0
+    tool_call_count = 0
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        event_count += 1
+        candidate = event.get("sessionID") or event.get("sessionId")
+        if isinstance(candidate, str):
+            session_id = candidate
+        if event.get("type") == "tool_use":
+            tool_call_count += 1
+    return session_id, event_count, tool_call_count
 
 
 def quota_blocker(output: str) -> str | None:
@@ -295,6 +318,9 @@ Mandatory boundaries:
             agent_result = validate_agent_result(
                 json.loads(result_path.read_text(encoding="utf-8"))
             )
+            if contains_secret_pattern(json.dumps(agent_result).encode("utf-8")):
+                agent_result = None
+                result_error = "Agent result contained credential-like material and was withheld."
         except (OSError, json.JSONDecodeError, ExecutionReportingError) as exc:
             result_error = f"Agent result was invalid: {redact_sensitive_text(exc)}"
     else:
@@ -366,6 +392,7 @@ Mandatory boundaries:
         encoding="utf-8",
     )
 
+    session_id, event_count, tool_call_count = event_metrics(stdout)
     blockers = tuple(agent_result.get("blockers", [])) if agent_result else ()
     tests = tuple(agent_result.get("tests_executed", [])) if agent_result else ()
     summary = (
@@ -388,6 +415,9 @@ Mandatory boundaries:
         agent_exit_code=exit_code,
         base_commit=args.base_commit,
         branch=args.branch,
+        opencode_session_id=session_id,
+        opencode_event_count=event_count,
+        opencode_tool_call_count=tool_call_count,
         changed_files=safe_paths,
         tests_executed=tests,
         blockers=blockers,
@@ -416,6 +446,9 @@ Mandatory boundaries:
             "patch_available": bool(patch),
             "checkpoint_durable": False,
             "agent_result": agent_result,
+            "opencode_session_id": session_id,
+            "opencode_event_count": event_count,
+            "opencode_tool_call_count": tool_call_count,
             "failure_reason": failure_reason,
         },
     )
