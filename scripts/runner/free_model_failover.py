@@ -51,7 +51,8 @@ def load_routes(path: Path = REGISTRY_PATH) -> list[ModelRoute]:
             verified_date = date.fromisoformat(row["last_verified"])
         except (TypeError, ValueError) as exc:
             raise ProviderPolicyError("Provider last_verified must be an ISO date.") from exc
-        still_fresh = (datetime.now(timezone.utc).date() - verified_date).days <= 30
+        verification_age = (datetime.now(timezone.utc).date() - verified_date).days
+        still_fresh = 0 <= verification_age <= 30
         enabled = row["enabled"] and still_fresh
         verified_free = row["verified_free"] and still_fresh
         if row["enabled"] and not row["verified_free"]:
