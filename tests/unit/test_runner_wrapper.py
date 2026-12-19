@@ -3,6 +3,7 @@ from __future__ import annotations
 from scripts.runner.execute_opencode import (
     FREE_MODELS,
     contains_secret_pattern,
+    event_metrics,
     quota_blocker,
     safe_environment,
 )
@@ -43,3 +44,23 @@ def test_open_code_environment_does_not_receive_tokens_or_runner_controls(
     assert "OPENROUTER_API_KEY" not in env
     assert "RUNNER_TEMP" not in env
     assert env["PATH"] == "/usr/bin"
+
+
+
+def test_event_metrics_capture_session_and_tool_calls() -> None:
+    events = "\\n".join(
+        [
+            '{"type":"step_start","sessionID":"ses-test-123"}',
+            '{"type":"tool_use","sessionID":"ses-test-123","tool":"write"}',
+            '{"type":"tool_use","sessionID":"ses-test-123","tool":"shell"}',
+            '{"type":"step_finish","sessionID":"ses-test-123"}',
+        ]
+    )
+    session_id, event_count, tool_count = event_metrics(events)
+    assert session_id == "ses-test-123"
+    assert event_count == 4
+    assert tool_count == 2
+
+
+def test_secret_scanner_detects_private_key_material() -> None:
+    assert contains_secret_pattern(b"-----BEGIN PRIVATE KEY-----")
