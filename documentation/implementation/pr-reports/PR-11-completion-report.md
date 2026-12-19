@@ -67,11 +67,11 @@ New regression cases:
 - Exact request ID, action type and action reference are required for authorisation.
 - A failure while writing the request-created audit event rolls back the request insert.
 
-Final cross-version test counts will be recorded after CI completes.
+Final PR CI completed successfully on implementation head `07c2dcf19e82d7f8ba75500390aa42f26091afac`: Python 3.11, 3.12 and 3.13 each reported **147 passed**, with no pytest collection warnings.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow runs Python compilation, OpenCode workflow YAML validation and pytest on Python 3.11, 3.12 and 3.13. Results are pending. No separate linter or type checker is configured for this increment.
+The repository CI workflow ran Python compilation, OpenCode workflow YAML validation and pytest on Python 3.11, 3.12 and 3.13. All passed on the implementation head. No separate linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
@@ -79,7 +79,13 @@ No credentials, tokens, passwords, private keys or secret values were added. The
 
 ## CI/CD Evidence
 
-A PR-triggered GitHub Actions run will validate the completion report and execute the suite across Python 3.11, 3.12 and 3.13. Run IDs and exact outcomes will be recorded after completion. No CI success is claimed before that evidence is available.
+PR-triggered GitHub Actions run [50556027204](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50556027204) completed successfully on head `07c2dcf19e82d7f8ba75500390aa42f26091afac`:
+- Python 3.11: **147 passed**.
+- Python 3.12: **147 passed**.
+- Python 3.13: **147 passed**.
+- PR completion report validation: passed.
+- Python compilation and OpenCode workflow YAML validation: passed in all three interpreter jobs.
+- No pytest collection warnings were reported.
 
 ## Known Limitations
 
