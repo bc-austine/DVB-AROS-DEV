@@ -2,9 +2,9 @@ name: Phase 1 CI
 
 on:
   pull_request:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "infra/**"]
   push:
-    branches: [main, "feat/**", "feature/**"]
+    branches: [main, "feat/**", "feature/**", "infra/**"]
   workflow_dispatch:
 
 permissions:
