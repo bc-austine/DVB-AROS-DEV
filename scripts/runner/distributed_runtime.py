@@ -168,7 +168,7 @@ class GlobalLease:
             raise CoordinationError("Refusing to release a shared lock now owned by another execution.")
         # Deletion is attempted only after an exact owner-SHA check. Automatic stale
         # takeover is intentionally not supported; stale recovery is an operator action.
-        _gh(self.repo, "DELETE", _api_path(self.repo, f"git/refs/{LOCK_REF}"))
+        _gh(self.repo, "DELETE", _api_path(self.repo, f"git/refs/{quote(LOCK_REF, safe='')}"))
         self.current_sha = None
 
 
