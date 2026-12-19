@@ -244,6 +244,13 @@ def main() -> int:
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **publisher_options,
             )
             try:
+                while publisher_process.poll() is None:
+                    try:
+                        lease.heartbeat()
+                    except CoordinationError:
+                        terminate_process_tree(publisher_process)
+                        raise
+                    time.sleep(25)
                 publisher_stdout, publisher_stderr = publisher_process.communicate()
             except BaseException:
                 terminate_process_tree(publisher_process)
