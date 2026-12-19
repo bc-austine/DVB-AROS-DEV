@@ -137,6 +137,7 @@ def build_execution_report(
     github_run_attempt: int | None = None,
     checkpoint_id: str | None = None,
     checkpoint_reference: str | None = None,
+    checkpoint_durable: bool = False,
     pull_request_url: str | None = None,
 ) -> ExecutionReport:
     """Create the validated final report for one runner execution."""
@@ -158,5 +159,6 @@ def build_execution_report(
         github_run_attempt=github_run_attempt,
         checkpoint_id=checkpoint_id,
         checkpoint_reference=checkpoint_reference,
+        checkpoint_durable=checkpoint_durable,
         pull_request_url=pull_request_url,
     )
