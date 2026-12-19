@@ -23,6 +23,7 @@ on:
         type: choice
         options:
           - main
+          - feat/phases-2-8-mvp-integration
       model:
         description: "Free OpenCode model (no paid fallback)"
         required: true
@@ -116,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Invalid task ID"; exit 2; }
-          [[ "$BASE_REF" == "main" ]] || { echo "Only main is authorised as the initial base branch"; exit 2; }
+          [[ "$BASE_REF" == "main" || "$BASE_REF" == "feat/phases-2-8-mvp-integration" ]] || { echo "Unauthorised base branch"; exit 2; }
           [[ -n "$TASK_INSTRUCTION" && ${#TASK_INSTRUCTION} -le 12000 ]] || { echo "Task instruction is empty or too long"; exit 2; }
           [[ "$MAX_FILES" =~ ^[0-9]+$ && "$MAX_FILES" -ge 1 && "$MAX_FILES" -le 50 ]] || { echo "max_files must be between 1 and 50"; exit 2; }
           [[ "$TIMEOUT_MINUTES" =~ ^[0-9]+$ && "$TIMEOUT_MINUTES" -ge 1 && "$TIMEOUT_MINUTES" -le 40 ]] || { echo "timeout_minutes must be between 1 and 40"; exit 2; }
