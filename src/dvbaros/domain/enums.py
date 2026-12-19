@@ -49,6 +49,17 @@ class TaskStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+class ExecutionStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    PARTIAL = "partial"
+    BLOCKED = "blocked"
+    FAILED = "failed"
+    INTERRUPTED = "interrupted"
+    CANCELLED = "cancelled"
+
+
 class TaskPriority(StrEnum):
     LOW = "low"
     NORMAL = "normal"
