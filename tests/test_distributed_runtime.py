@@ -148,3 +148,18 @@ def test_windows_process_scan_returns_only_process_ids(monkeypatch: pytest.Monke
         ),
     )
     assert detect_opencode_processes() == ["111"]
+
+
+
+def test_failover_never_returns_to_previously_exhausted_provider_scope() -> None:
+    routes = [
+        route("opencode", "opencode/a", "opencode-account", 1),
+        route("opencode", "opencode/b", "opencode-account", 2),
+        route("groq", "groq/c", "groq-organisation", 3),
+        route("groq", "groq/d", "groq-organisation", 4),
+    ]
+    first = next_route(routes, routes[0], "provider_quota", {"opencode/a"}, set())
+    assert first == routes[2]
+    blocked = {"opencode-account", "groq-organisation"}
+    second = next_route(routes, first, "provider_quota", {"opencode/a", "groq/c"}, blocked)
+    assert second is None
