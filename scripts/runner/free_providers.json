@@ -100,6 +100,17 @@
       "verified_free": true,
       "priority": 46,
       "evidence_url": "https://opencode.ai/docs/models/"
+    },
+    {
+      "provider": "groq",
+      "model": "groq/openai/gpt-oss-120b",
+      "quota_scope": "groq-organisation",
+      "enabled": false,
+      "verified_free": true,
+      "priority": 80,
+      "evidence_url": "https://console.groq.com/docs/rate-limits",
+      "credentials_required": "GROQ_API_KEY",
+      "activation_note": "Disabled until a free Groq account/API key is configured and provider terms are reviewed. Never enable a paid tier."
     }
   ]
 }
