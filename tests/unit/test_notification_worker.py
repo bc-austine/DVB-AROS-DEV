@@ -46,6 +46,7 @@ def test_service_enqueues_once_and_worker_records_provider_acceptance() -> None:
         assert result.claimed == 1
         assert result.accepted == 1
         assert result.retry_scheduled == 0
+        assert result.recovered == 0
         assert provider.published_event_ids == ["evt-worker"]
         record = outbox.get("evt-worker")
         assert record is not None
@@ -119,3 +120,85 @@ def test_worker_recovers_provider_exception_as_bounded_retry() -> None:
         assert "TimeoutError" in (record.last_error or "")
     finally:
         database.close()
+
+
+def test_worker_recovers_stale_claim_before_processing_due_events() -> None:
+    database, outbox = make_outbox()
+    try:
+        instant = utc_now()
+        stale_time = instant - timedelta(minutes=10)
+        outbox.enqueue(event("evt-stale"))
+        with database.transaction() as connection:
+            connection.execute(
+                "UPDATE notification_outbox SET created_at = ?, available_at = ?, "
+                "updated_at = ? WHERE event_id = ?",
+                (stale_time.isoformat(), stale_time.isoformat(), stale_time.isoformat(), "evt-stale"),
+            )
+        claimed_before_restart = outbox.claim_due(now=stale_time)
+        assert len(claimed_before_restart) == 1
+
+        provider = MockNotificationProvider()
+        result = NotificationDeliveryWorker(
+            outbox, provider, stale_after_seconds=300
+        ).process_due(now=instant)
+
+        assert result.recovered == 1
+        assert result.claimed == 1
+        assert result.accepted == 1
+        assert provider.published_event_ids == ["evt-stale"]
+    finally:
+        database.close()
+
+
+def test_worker_marks_exhausted_stale_claim_permanently_failed() -> None:
+    database, outbox = make_outbox()
+    try:
+        instant = utc_now()
+        stale_time = instant - timedelta(minutes=10)
+        outbox.enqueue(event("evt-stale-exhausted"), max_attempts=1)
+        with database.transaction() as connection:
+            connection.execute(
+                "UPDATE notification_outbox SET created_at = ?, available_at = ?, "
+                "updated_at = ? WHERE event_id = ?",
+                (
+                    stale_time.isoformat(),
+                    stale_time.isoformat(),
+                    stale_time.isoformat(),
+                    "evt-stale-exhausted",
+                ),
+            )
+        outbox.claim_due(now=stale_time)
+
+        result = NotificationDeliveryWorker(
+            outbox, MockNotificationProvider(), stale_after_seconds=300
+        ).process_due(now=instant)
+
+        assert result.recovered == 1
+        assert result.claimed == 0
+        record = outbox.get("evt-stale-exhausted")
+        assert record is not None
+        assert record.delivery_status is NotificationDeliveryStatus.PERMANENTLY_FAILED
+    finally:
+        database.close()
+
+
+def test_worker_rejects_non_positive_stale_timeout() -> None:
+    database, outbox = make_outbox()
+    try:
+        import pytest
+
+        with pytest.raises(ValueError, match="stale_after_seconds"):
+            NotificationDeliveryWorker(
+                outbox, MockNotificationProvider(), stale_after_seconds=0
+            )
+    finally:
+        database.close()
+
+def test_worker_rejects_invalid_batch_limit_before_recovery(memory_database) -> None:
+    import pytest
+
+    outbox = NotificationOutboxRepository(memory_database)
+    provider = MockNotificationProvider()
+    with pytest.raises(ValueError, match="limit must be positive"):
+        NotificationDeliveryWorker(outbox, provider).process_due(limit=0)
+    assert outbox.list() == []

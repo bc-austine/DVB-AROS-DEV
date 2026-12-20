@@ -13,6 +13,7 @@ from dvbaros.notifications import (
     NotificationOutboxRecord,
 )
 from dvbaros.persistence.database import Database
+from dvbaros.redaction import redact_sensitive_text
 
 
 class NotificationOutboxRepository:
@@ -251,8 +252,8 @@ class NotificationOutboxRepository:
             "available_at": lambda value: value.isoformat(),
             "provider_name": lambda value: value,
             "provider_message_id": lambda value: value,
-            "provider_response": lambda value: value,
-            "last_error": lambda value: value,
+            "provider_response": lambda value: redact_sensitive_text(value) if value else value,
+            "last_error": lambda value: redact_sensitive_text(value) if value else value,
         }
         assignments = ["delivery_status = ?", "updated_at = ?"]
         values: list[Any] = [status.value, utc_now().isoformat()]
