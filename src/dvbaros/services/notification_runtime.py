@@ -38,6 +38,11 @@ def run_notification_cycle(
     the caller. The function does not initialise, schedule or mutate any
     external service configuration.
     """
+    if bridge_limit < 1:
+        raise ValueError("bridge_limit must be positive")
+    if provider is not None and delivery_limit < 1:
+        raise ValueError("delivery_limit must be positive")
+
     outbox = NotificationOutboxRepository(database)
     bridge = AuditNotificationBridge(
         database, AuditEventRepository(database), outbox
