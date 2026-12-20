@@ -62,13 +62,11 @@ def run_notification_cycle(
         raise ValueError("delivery_limit must be positive")
 
     outbox = NotificationOutboxRepository(database)
-    snapshots_imported = snapshot_duplicates = 0
-    for snapshot in event_snapshots:
-        result = NotificationEventSnapshotService.import_event(outbox, snapshot)
-        if result.created:
-            snapshots_imported += 1
-        else:
-            snapshot_duplicates += 1
+    import_results = NotificationEventSnapshotService.import_events(
+        outbox, event_snapshots
+    )
+    snapshots_imported = sum(result.created for result in import_results)
+    snapshot_duplicates = len(import_results) - snapshots_imported
 
     bridge = AuditNotificationBridge(
         database, AuditEventRepository(database), outbox
