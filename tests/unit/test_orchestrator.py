@@ -223,7 +223,7 @@ def test_accept_rejects_older_pass_when_latest_quality_gate_failed(
             command="python -m pip check",
             exit_code=0,
             output_digest="old-passing-evidence",
-            captured_at=FIXED_NOW - timedelta(seconds=1),
+            captured_at=FIXED_NOW,
         )
     )
     mvp_harness.evidence.add(
@@ -235,7 +235,7 @@ def test_accept_rejects_older_pass_when_latest_quality_gate_failed(
             command="python -m pip check",
             exit_code=1,
             output_digest="new-failing-evidence",
-            captured_at=FIXED_NOW + timedelta(seconds=1),
+            captured_at=FIXED_NOW,
         )
     )
 
