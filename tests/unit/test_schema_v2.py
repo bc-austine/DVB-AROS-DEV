@@ -72,7 +72,7 @@ def test_v1_database_is_migrated_additively_without_data_loss(tmp_path: Path) ->
     row = connection.execute(
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
-    assert row[0] == "4"
+    assert row[0] == "5"
     assert Database._table_exists(connection, "evidence_records") is True
     task = connection.execute("SELECT title FROM tasks WHERE id = 'T-V1'").fetchone()
     assert task[0] == "v1 task"
