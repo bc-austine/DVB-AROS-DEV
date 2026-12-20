@@ -4,6 +4,10 @@
 
 Implemented an idempotent bridge from selected durable task lifecycle audit events into the AFNB notification outbox. Terminal task transitions to completed, blocked or failed now have a deterministic, replay-safe notification representation. The bridge remains provider-neutral and performs no network delivery.
 
+## Objectives and Scope
+
+Connect selected durable task lifecycle audit events to AFNB without coupling task lifecycle code to a delivery provider. The scope is limited to a replay-safe bridge and deterministic tests.
+
 ## Requirements Addressed
 
 - Reuse the existing audit log as the source of lifecycle facts.
@@ -51,6 +55,10 @@ Initial workflow run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50
 ## Outstanding Issues and Blockers
 
 The bridge is a polling service and must be scheduled by a future runner. It reads the most recent bounded audit batch; production-grade cursoring and transactional audit/outbox coupling should be addressed before high-volume operation. This increment does not prove handset delivery.
+
+## Known Limitations
+
+The bridge currently polls only a bounded recent audit batch and does not maintain a durable cursor. It must not be treated as a high-volume production event bus until cursoring and atomic audit/outbox coupling are designed. No handset delivery is performed.
 
 ## Deviations from the Approved Task
 
