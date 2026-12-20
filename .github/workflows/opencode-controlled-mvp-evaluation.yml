@@ -107,6 +107,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/aros-evaluation-output"
+          warp_status="failed"
+          warp_verified=false
+          trap 'printf '{" + '"status":"%s","warp_verified":%s}' + "\\n' \"$warp_status\" \"$warp_verified\" > \"${RUNNER_TEMP}/aros-evaluation-output/warp-diagnostics.json\"' EXIT
           echo "Installing Cloudflare's signed Linux package repository"
           curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg |
             sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
@@ -132,6 +136,8 @@ jobs:
             echo "::error::Cloudflare WARP did not reach warp=on; OpenCode will not be invoked."
             exit 1
           fi
+          warp_status="connected"
+          warp_verified=true
           echo "Cloudflare trace confirms WARP is on. No public IP address is recorded."
 
       - name: Execute OpenCode evaluation with exact shell permissions
