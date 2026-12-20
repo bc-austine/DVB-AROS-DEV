@@ -146,6 +146,20 @@ def test_dependency_blocker_is_enforced_and_recorded(
     assert dispatched.owner_specialist_id == "S-1"
 
 
+def test_shared_prerequisite_in_diamond_graph_is_not_a_cycle(
+    mvp_harness: SimpleNamespace,
+) -> None:
+    for task_id in ("T-ROOT", "T-LEFT", "T-RIGHT", "T-SHARED"):
+        _enqueue(mvp_harness, task_id)
+
+    mvp_harness.dependencies.add("T-ROOT", "T-LEFT")
+    mvp_harness.dependencies.add("T-ROOT", "T-RIGHT")
+    mvp_harness.dependencies.add("T-LEFT", "T-SHARED")
+    mvp_harness.dependencies.add("T-RIGHT", "T-SHARED")
+
+    assert mvp_harness.dependencies.has_cycle("T-ROOT") is False
+
+
 def test_full_lifecycle_requires_evidence_and_approval(
     mvp_harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
