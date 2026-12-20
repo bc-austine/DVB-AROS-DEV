@@ -43,6 +43,8 @@ class NotificationDeliveryWorker:
     def process_due(
         self, *, now: datetime | None = None, limit: int = 10
     ) -> NotificationWorkerResult:
+        if limit < 1:
+            raise ValueError("limit must be positive")
         instant = now or utc_now()
         recovered = self._outbox.recover_stale_sending(
             stale_before=instant - timedelta(seconds=self._stale_after),
