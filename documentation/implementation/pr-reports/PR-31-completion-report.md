@@ -24,6 +24,7 @@ Implemented the read-only Operations Plane discovery path for durable AFNB execu
 - The reader is hard-restricted to `bc-austine/DVB-AROS-DEV`; attempts to select PROD are rejected.
 - Missing index is treated as an empty source. HTTP 403/429 and other API failures are surfaced without automatic retry or credential rotation.
 - `run_notification_cycle_from_source` imports discovered events into the SQLite outbox before audit synchronisation and optional provider delivery.
+- Snapshot batches are fully validated before writes and imported in one SQLite transaction; malformed items or conflicting duplicate IDs roll back the entire batch.
 
 ## Implementation Details
 
@@ -31,7 +32,7 @@ Added `NotificationEventIndexService` to validate and append event snapshots. Th
 
 Added `GitHubCheckpointEventReader`, using the Python standard library and an injectable transport. It fetches the Contents API file on the fixed index branch, decodes base64 content, validates the index and returns event snapshots. It verifies repository metadata before treating a missing index as empty, accepts an optional caller-supplied token, never persists it, uses bounded timeouts and does not retry rate-limit responses.
 
-Added `run_notification_cycle_from_source` so the runtime can read snapshots from any compatible read-only source and pass them through the existing idempotent import path. No provider is instantiated implicitly.
+Added `run_notification_cycle_from_source` so the runtime can read snapshots from any compatible read-only source and pass them through the existing idempotent import path. Batch import validates every snapshot before opening one outbox transaction, preventing partial imports when a later item is invalid. No provider is instantiated implicitly.
 
 ## Files Changed
 
@@ -53,7 +54,7 @@ The index writer is the existing isolated publisher job, not OpenCode. The reade
 
 ## Tests Executed
 
-Added deterministic offline tests for index append, idempotency, conflicting payload rejection, source metadata validation, central index reading, base64-wrapped content, missing index, invalid index, DEV-only repository restriction, bounded settings, rate-limit propagation and runtime import from a snapshot source.
+Added deterministic offline tests for index append, idempotency, conflicting payload rejection, source metadata validation, central index reading, base64-wrapped content, missing index, inaccessible repository, invalid index, DEV-only repository restriction, bounded settings, rate-limit propagation, runtime import from a snapshot source and atomic batch rollback.
 
 ## Test Results
 
