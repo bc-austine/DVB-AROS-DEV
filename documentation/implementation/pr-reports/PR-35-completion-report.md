@@ -67,7 +67,7 @@ Local execution on this device (Python 3.13.5, pydantic 2.14.4, pytest 8.4.2, fr
 - `.venv/bin/python -m pytest tests/unit/test_experiment_registry.py tests/integration/test_experiment_registry.py`: 17 passed.
 - `.venv/bin/python -m pytest` after changes: 182 passed.
 
-GitHub Actions PR-triggered run `50661186884` was inspected: Python 3.12 and 3.13 test jobs passed; Python 3.11 was pending at inspection time; the completion-report check failed because this report had not yet been committed.
+GitHub Actions PR-triggered run `50661186884` was inspected: Python 3.12 and 3.13 test jobs passed; Python 3.11 was pending at inspection time; the completion-report check failed because this report had not yet been committed. The report-only follow-up commit triggered run `50661302115`, which was subsequently verified as fully successful on head `af9a7d75590140eaef19658158a1bb0f64264e49` (see CI/CD Evidence).
 
 ## Test Results
 
@@ -94,9 +94,9 @@ No credentials, tokens, passwords, private keys, environment values or sensitive
 
 ## CI/CD Evidence
 
-Initial GitHub Actions run for PR #35: [50661186884](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50661186884).
+Initial GitHub Actions run for PR #35: [50661186884](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50661186884). At inspection: Python 3.12 and 3.13 passed, Python 3.11 pending, completion-report check failed because the report was absent.
 
-At inspection time: Python 3.12 passed, Python 3.13 passed, Python 3.11 pending, PR completion report failed because the report was absent. A follow-up run is expected after this report is committed; results must be re-checked and recorded before merge consideration. No remote CI success is claimed beyond the jobs verified above.
+Verified follow-up run: [50661302115](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50661302115), status `completed`, conclusion `success`, head SHA `af9a7d75590140eaef19658158a1bb0f64264e49`. All four jobs inspected individually and reported `success`: PR completion report, Tests (Python 3.11), Tests (Python 3.12), Tests (Python 3.13). This CI evidence commit creates a new head and may trigger a further run; final status for that run is recorded in the PR description and the public execution report rather than claimed here.
 
 ## Known Limitations
 
@@ -107,7 +107,7 @@ At inspection time: Python 3.12 passed, Python 3.13 passed, Python 3.11 pending,
 
 ## Outstanding Issues and Blockers
 
-1. Confirm final GitHub Actions results after this report is pushed.
+1. Confirm the final GitHub Actions re-run triggered by this evidence-only commit (status is recorded in the PR description and public execution report).
 2. Obtain independent technical review of the additive schema approach and transaction boundaries.
 3. Decide whether a future core schema-version bump should absorb these tables.
 4. Obtain explicit Project Director approval before any merge; this PR remains draft.
