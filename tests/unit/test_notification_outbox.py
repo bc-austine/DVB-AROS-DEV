@@ -131,3 +131,13 @@ def test_outbox_rejects_invalid_state_transitions(
     outbox.enqueue(make_event())
     with pytest.raises(ValueError, match="state changed or transition is invalid"):
         outbox.mark_accepted("evt-001", provider_name="mock")
+
+
+
+def test_duplicate_event_id_with_different_payload_is_rejected(
+    outbox: NotificationOutboxRepository,
+) -> None:
+    outbox.enqueue(make_event())
+    conflicting = make_event().model_copy(update={"summary": "Different content."})
+    with pytest.raises(ValueError, match="different payload"):
+        outbox.enqueue(conflicting)
