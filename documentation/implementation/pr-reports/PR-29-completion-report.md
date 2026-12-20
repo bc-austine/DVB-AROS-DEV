@@ -24,7 +24,7 @@ Connected OpenCode runner execution outcomes to the AFNB notification architectu
 
 ## Implementation Details
 
-Added `NotificationEventSnapshotService` with schema version 1 export/import operations. The OpenCode publisher constructs a validated `NotificationEvent` from the final `ExecutionReport`, writes `notification-event.json` into the execution checkpoint directory, commits it to the same branch, and includes its path in the PR description when a PR exists.
+Added `NotificationEventSnapshotService` with schema version 1 export/import operations. The OpenCode publisher constructs a validated `NotificationEvent` from the final `ExecutionReport`, writes `notification-event.json` into the execution checkpoint directory, commits it to the same branch, and includes its path in the PR description when a PR exists. The explicit notification runtime now accepts these snapshots, imports them into the SQLite outbox before audit synchronisation, and reports created versus duplicate imports. Provider delivery remains opt-in.
 
 The event URL uses the private GitHub execution report path. Summary text is processed by the notification model's existing redaction validator. A later runtime can import the envelope into its SQLite outbox and use the existing bounded worker.
 
@@ -32,8 +32,10 @@ The event URL uses the private GitHub execution report path. Summary text is pro
 
 - `src/dvbaros/notifications.py`
 - `src/dvbaros/services/notification_event_snapshot.py`
+- `src/dvbaros/services/notification_runtime.py`
 - `scripts/runner/publish_execution.py`
 - `tests/unit/test_notification_event_snapshot.py`
+- `tests/unit/test_notification_runtime.py`
 - `documentation/architecture/AFNB_NOTIFICATION_BRIDGE.md`
 - `documentation/implementation/pr-reports/PR-29-completion-report.md`
 
@@ -43,7 +45,7 @@ The GitHub checkpoint branch is the durable handoff boundary from an ephemeral A
 
 ## Tests Executed
 
-Added deterministic tests for snapshot round-trip, idempotent import, unsupported schema rejection, invalid payload rejection and conflicting event-ID reuse.
+Added deterministic tests for snapshot round-trip, idempotent import, unsupported schema rejection, invalid payload rejection, conflicting event-ID reuse and runtime ingestion of durable runner events without enabling delivery.
 
 ## Test Results
 
