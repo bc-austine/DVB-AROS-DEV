@@ -28,7 +28,6 @@ jobs:
       contents: read
     env:
       OPENCODE_MODEL: ${{ inputs.model }}
-      OPENCODE_OUTPUT_DIR: ${{ runner.temp }}/opencode-rate-limit
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -48,6 +47,7 @@ jobs:
           mkdir -p "$HOME" "${RUNNER_TEMP}/opencode-rate-limit"
           chmod 700 "$HOME"
           echo "HOME=$HOME" >> "$GITHUB_ENV"
+          echo "OPENCODE_OUTPUT_DIR=${RUNNER_TEMP}/opencode-rate-limit" >> "$GITHUB_ENV"
           echo "Prepared a clean signed-out OpenCode environment; no account secret is required."
 
       - name: Run baseline inference without WARP
