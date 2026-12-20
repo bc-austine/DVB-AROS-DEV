@@ -40,7 +40,7 @@ Added deterministic unit tests covering duplicate enqueue, atomic claim state, p
 
 ## Test Results
 
-GitHub Actions run 395 was observed in progress when this report was authored. No passing result is claimed here. The final test outcome will be recorded from the completed remote CI run.
+The first PR CI run exposed one stale schema-version assertion in the version-1 migration test: the implementation correctly migrated to schema v4 while that assertion still expected v3. The assertion has been corrected. The failing run is recorded at https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50639014386. A subsequent run is required; no passing result is claimed yet.
 
 ## Static Analysis and Quality Checks
 
