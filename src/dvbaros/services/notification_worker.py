@@ -1,4 +1,4 @@
-"""Bounded notification delivery worker with no provider-specific dependencies."""
+"""Bounded notification delivery worker with recovery and provider isolation."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -15,10 +15,11 @@ class NotificationWorkerResult:
     accepted: int
     retry_scheduled: int
     permanently_failed: int
+    recovered: int = 0
 
 
 class NotificationDeliveryWorker:
-    """Deliver due events and persist every outcome before returning."""
+    """Recover stale claims, deliver due events and persist every outcome."""
 
     def __init__(
         self,
@@ -27,18 +28,26 @@ class NotificationDeliveryWorker:
         *,
         base_delay_seconds: int = 30,
         max_delay_seconds: int = 1800,
+        stale_after_seconds: int = 300,
     ) -> None:
         if base_delay_seconds < 1 or max_delay_seconds < base_delay_seconds:
             raise ValueError("retry delays must be positive and max >= base")
+        if stale_after_seconds < 1:
+            raise ValueError("stale_after_seconds must be positive")
         self._outbox = outbox
         self._provider = provider
         self._base_delay = base_delay_seconds
         self._max_delay = max_delay_seconds
+        self._stale_after = stale_after_seconds
 
     def process_due(
         self, *, now: datetime | None = None, limit: int = 10
     ) -> NotificationWorkerResult:
         instant = now or utc_now()
+        recovered = self._outbox.recover_stale_sending(
+            stale_before=instant - timedelta(seconds=self._stale_after),
+            retry_at=instant,
+        )
         claimed = self._outbox.claim_due(now=instant, limit=limit)
         accepted = retry_scheduled = permanently_failed = 0
         for record in claimed:
@@ -82,4 +91,5 @@ class NotificationDeliveryWorker:
             accepted=accepted,
             retry_scheduled=retry_scheduled,
             permanently_failed=permanently_failed,
+            recovered=recovered,
         )
