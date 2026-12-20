@@ -229,6 +229,14 @@ class TaskOrchestrator:
             raise InvalidTransitionError(
                 f"task {task_id!r} must be READY to dispatch, not {task.status.value}"
             )
+        # Authorise before dependency evaluation can mutate task state. An
+        # unauthorised caller must not be able to force a READY task to BLOCKED.
+        self._require_approval(
+            request_id=request_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            correlation_id=correlation_id,
+        )
         blockers = self._dependencies.check(
             task_id, actor_id=actor_id, correlation_id=correlation_id
         )
@@ -241,12 +249,6 @@ class TaskOrchestrator:
                 correlation_id=correlation_id,
             )
             raise TaskBlockedError(f"task {task_id!r} is blocked by {blockers}")
-        self._require_approval(
-            request_id=request_id,
-            task_id=task_id,
-            actor_id=actor_id,
-            correlation_id=correlation_id,
-        )
         assigned = Task.model_validate(
             {**task.model_dump(), "owner_specialist_id": specialist_id}
         )
@@ -284,12 +286,15 @@ class TaskOrchestrator:
             raise InvalidTransitionError(
                 f"task {task_id!r} must be VALIDATING to accept, not {task.status.value}"
             )
-        passing = self._evidence.latest_for_task(
-            task_id, evidence_type="quality_gate", status=EvidenceStatus.PASSED
+        latest_quality_gate = self._evidence.latest_for_task(
+            task_id, evidence_type="quality_gate"
         )
-        if passing is None:
+        if (
+            latest_quality_gate is None
+            or latest_quality_gate.status is not EvidenceStatus.PASSED
+        ):
             raise EvidenceRequiredError(
-                f"task {task_id!r} has no passing quality-gate evidence"
+                f"task {task_id!r} has no passing quality-gate evidence from its latest run"
             )
         self._require_approval(
             request_id=request_id,
