@@ -9,6 +9,7 @@ from dvbaros.persistence.continuity_repository import CheckpointRepository
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.dependency_repository import TaskDependencyRepository
 from dvbaros.persistence.evidence_repository import EvidenceRepository
+from dvbaros.persistence.notification_repository import NotificationOutboxRepository
 from dvbaros.persistence.repositories import (
     ApprovalRequestRepository,
     AuditEventRepository,
@@ -49,6 +50,7 @@ def render_status(database: Database, *, task_id: str | None = None) -> str:
     evidence = EvidenceRepository(database)
     checkpoints = CheckpointRepository(database)
     audit = AuditEventRepository(database)
+    notifications = NotificationOutboxRepository(database)
 
     lines: list[str] = ["DVB-AROS local MVP status", "=" * 25, "", "Phases:"]
     for key, label in _PHASE_LABELS.items():
@@ -99,6 +101,17 @@ def render_status(database: Database, *, task_id: str | None = None) -> str:
         lines.append(
             f"- {checkpoint.task_id}: {checkpoint.id} "
             f"-> {checkpoint.status.value} (commit={checkpoint.code_commit})"
+        )
+
+    lines.extend(["", "Notification outbox:"])
+    notification_records = notifications.list(limit=20)
+    if not notification_records:
+        lines.append("- none")
+    for notification in notification_records:
+        lines.append(
+            f"- {notification.event.event_id}: {notification.event.event_type.value} "
+            f"-> {notification.delivery_status.value} "
+            f"(attempts={notification.attempts}/{notification.max_attempts})"
         )
 
     lines.extend(["", "Recent audit events:"])
