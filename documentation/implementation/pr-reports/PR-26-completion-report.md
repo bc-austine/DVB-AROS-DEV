@@ -30,6 +30,7 @@ Added a configurable `stale_after_seconds` threshold to `NotificationDeliveryWor
 - `src/dvbaros/persistence/notification_repository.py`
 - `tests/unit/test_notification_worker.py`
 - `tests/unit/test_notification_outbox.py`
+- `.github/workflows/ci.yml`
 - `documentation/implementation/pr-reports/PR-26-completion-report.md`
 
 ## Architecture and Design Decisions
@@ -42,7 +43,7 @@ Added tests for stale-claim recovery and immediate retry, exhausted stale claims
 
 ## Test Results
 
-Pending GitHub Actions validation on Python 3.11, 3.12 and 3.13 and completion-report validation. No passing result is claimed before CI completes.
+GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on PR run 50653537591.
 
 ## Static Analysis and Quality Checks
 
@@ -56,7 +57,9 @@ The shared redaction helper is applied before provider diagnostic strings are wr
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/26
 
-GitHub Actions results are pending.
+PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50653537591
+
+All four jobs passed. The CI workflow branch filters were extended to include `fix/**` targets, ensuring stacked fix branches receive the same report validation and Python test matrix.
 
 ## Known Limitations
 
@@ -72,7 +75,7 @@ No deviation. This increment improves recovery and secret handling without enabl
 
 ## Handover and Recommended Next Steps
 
-After CI passes, add a provider-explicit runtime orchestration entry point that can synchronise the audit bridge and optionally process due notifications, with no provider invocation when configuration is absent.
+The provider-explicit runtime orchestration and durable runner-event handoff are implemented in the subsequent PRs #28 and #29. The next step is controlled checkpoint-branch discovery and event import into the Operations Plane, with no provider invocation when configuration is absent.
 
 ## Approval Required
 
