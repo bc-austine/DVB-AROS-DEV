@@ -242,8 +242,17 @@ jobs:
     needs: [agent, publish]
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
+      - name: Check out authorised DEV base for fallback preservation
+        id: checkout
+        if: always()
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          persist-credentials: true
+
       - name: Write fallback report and GitHub summary
         env:
           TASK_ID: ${{ inputs.task_id }}
@@ -283,7 +292,7 @@ jobs:
               "published_branch": published_branch or None,
               "checkpoint_path": checkpoint_path or None,
               "crce_bundle_path": crce_bundle_path or None,
-              "fallback": not bool(execution_id),
+              "fallback": publisher_result != "success",
               "note": (
                   "No agent execution ID was available. Treat this as an abnormal or interrupted run; "
                   "inspect the GitHub Actions job logs."
@@ -310,6 +319,49 @@ jobs:
                   stream.write(f"- CRCE bundle: `{crce_bundle_path}`\n")
               stream.write("\nThe execution report is informational; CI and independent review remain mandatory.\n")
           PY
+
+      - name: Persist fallback report on a DEV recovery branch
+        if: always() && needs.publish.result != 'success' && steps.checkout.outcome == 'success'
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_REF: ${{ inputs.base_ref }}
+          PUBLISH_JOB_RESULT: ${{ needs.publish.result }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || TASK_ID="invalid-task-id"
+          branch="aros/fallback/${TASK_ID}-${RUN_ID}-${RUN_ATTEMPT}"
+          report_path=".aros/recovery/${TASK_ID}/${RUN_ID}/${RUN_ATTEMPT}/fallback-report.json"
+          mkdir -p "$(dirname "$report_path")"
+          cp "${RUNNER_TEMP}/fallback-execution-report.json" "$report_path"
+          python - "$report_path" "$branch" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          report = json.loads(path.read_text(encoding="utf-8"))
+          report["recovery_branch"] = sys.argv[2]
+          report["recovery_report_path"] = path.as_posix()
+          report["fallback_publication_attempted"] = True
+          path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$branch" "origin/$BASE_REF"
+          git add -- "$report_path"
+          git commit -m "aros: preserve fallback report for run $RUN_ID attempt $RUN_ATTEMPT"
+          git push origin "$branch"
+          {
+            echo "### Durable fallback report preserved"
+            echo
+            echo "- Recovery branch: `$branch`"
+            echo "- Report path: `$report_path`"
+            echo "- Publisher job: **$PUBLISH_JOB_RESULT**"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload fallback outcome report
         if: always()
