@@ -1,9 +1,7 @@
 name: OpenCode Controlled MVP Evaluation
 
 on:
-  push:
-    branches:
-      - evaluation/opencode-mvp-controlled
+  workflow_dispatch:
 
 permissions:
   contents: read
