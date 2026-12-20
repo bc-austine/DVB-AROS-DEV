@@ -46,7 +46,7 @@ Added coverage for bounded multi-batch processing, cursor replay avoidance, same
 
 ## Test Results
 
-Pending GitHub Actions validation on Python 3.11, 3.12 and 3.13, plus completion-report validation. No test result is claimed before CI completes.
+An initial GitHub Actions run exposed two defects: cursor timestamps used a different serialisation format from the audit repository, and one v1 migration assertion still expected schema version 4. Both were corrected by using the repository's canonical JSON timestamp and updating the expected migrated version to 5. The corrected run is pending. No passing result is claimed until CI completes.
 
 ## Static Analysis and Quality Checks
 
