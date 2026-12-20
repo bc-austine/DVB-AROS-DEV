@@ -108,6 +108,11 @@ def run_notification_cycle_from_source(
     A source failure is propagated before any outbox or audit state is changed.
     The GitHub implementation is restricted to the DEV checkpoint repository.
     """
+    if bridge_limit < 1:
+        raise ValueError("bridge_limit must be positive")
+    if provider is not None and delivery_limit < 1:
+        raise ValueError("delivery_limit must be positive")
+
     snapshots = source.read_event_snapshots()
     return run_notification_cycle(
         database,
