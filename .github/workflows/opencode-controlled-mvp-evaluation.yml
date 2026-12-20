@@ -121,7 +121,7 @@ jobs:
           connected=false
           for attempt in $(seq 1 18); do
             trace="$(curl --silent --show-error --fail --max-time 10 https://www.cloudflare.com/cdn-cgi/trace || true)"
-            if printf '%s\\n' "$trace" | grep -qx 'warp=on'; then
+            if printf '%s\n' "$trace" | grep -qx 'warp=on'; then
               connected=true
               break
             fi
