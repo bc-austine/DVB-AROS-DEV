@@ -46,9 +46,10 @@ def make_index() -> dict:
 
 
 class FakeTransport:
-    def __init__(self, payload=None, *, error=None) -> None:
+    def __init__(self, payload=None, *, error=None, repository_error=None) -> None:
         self.payload = payload
         self.error = error
+        self.repository_error = repository_error
         encoded = base64.b64encode(
             json.dumps(payload if payload is not None else make_index()).encode("utf-8")
         ).decode("ascii")
@@ -57,6 +58,10 @@ class FakeTransport:
 
     def get_json(self, url, *, headers, timeout_seconds):
         self.calls.append((url, dict(headers)))
+        if url.endswith(f"/repos/{DEV_REPOSITORY}"):
+            if self.repository_error is not None:
+                raise self.repository_error
+            return {"full_name": DEV_REPOSITORY}
         if self.error is not None:
             raise self.error
         return {"encoding": "base64", "content": self.content}
@@ -70,7 +75,7 @@ def test_reader_fetches_and_validates_central_dev_event_index() -> None:
 
     assert len(events) == 1
     assert events[0]["event"]["event_id"] == "opencode-reader-test"
-    assert len(transport.calls) == 1
+    assert len(transport.calls) == 2
     url, headers = transport.calls[0]
     assert DEV_REPOSITORY in url
     assert ".aros/notifications/index.json" in url
@@ -85,6 +90,16 @@ def test_reader_treats_missing_index_as_empty_event_source() -> None:
     reader = GitHubCheckpointEventReader(transport=transport)
 
     assert reader.read_event_snapshots() == []
+
+
+def test_reader_does_not_mistake_missing_private_repo_access_for_empty_index() -> None:
+    transport = FakeTransport(
+        repository_error=GitHubCheckpointReaderError("not found", status_code=404)
+    )
+    reader = GitHubCheckpointEventReader(transport=transport)
+
+    with pytest.raises(GitHubCheckpointReaderError, match="not found"):
+        reader.read_event_snapshots()
 
 
 def test_reader_rejects_invalid_index_content() -> None:
