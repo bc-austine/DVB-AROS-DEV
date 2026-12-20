@@ -4,6 +4,10 @@
 
 Added an optional, zero-extra-dependency ntfy.sh notification provider for AFNB. The adapter reads its private topic URL from an environment variable, validates the destination, sends only the event summary, and returns sanitised provider outcomes to the existing bounded-retry worker.
 
+## Objectives and Scope
+
+Provide an optional, no-extra-dependency ntfy.sh adapter that can be injected into the existing AFNB worker without enabling network delivery by default.
+
 ## Requirements Addressed
 
 - Provide a replaceable ntfy.sh adapter without adding a third-party package.
@@ -53,6 +57,10 @@ GitHub Actions verification is pending. No live provider delivery has been attem
 ## Outstanding Issues and Blockers
 
 The operator must provision a private ntfy.sh topic and configure the environment variable outside source control before use. No automatic worker scheduler or Android handset verification is included. Provider acceptance does not prove handset delivery.
+
+## Known Limitations
+
+No private topic URL is configured, no live delivery has been attempted, and no worker scheduler or Android handset verification is included. Provider acceptance is not handset delivery confirmation.
 
 ## Deviations from the Approved Task
 
