@@ -57,7 +57,7 @@ Added deterministic offline tests for index append, idempotency, conflicting pay
 
 ## Test Results
 
-Pending GitHub Actions validation on Python 3.11, 3.12 and 3.13, Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation. No passing result is claimed before CI completes.
+GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on PR run 50654573896.
 
 ## Static Analysis and Quality Checks
 
@@ -71,7 +71,9 @@ The reader is restricted to the DEV repository and performs GET requests only. T
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/31
 
-GitHub Actions results are pending.
+PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50654573896
+
+All four jobs passed.
 
 ## Known Limitations
 
