@@ -35,7 +35,7 @@ def _make_v1_database(path: Path) -> sqlite3.Connection:
 
 def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Database) -> None:
     connection = memory_database.connect()
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     for table in (
         "tasks",
         "approval_requests",
@@ -46,12 +46,13 @@ def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Dat
         "evidence_records",
         "checkpoints",
         "handover_packages",
+        "notification_outbox",
     ):
         assert Database._table_exists(connection, table) is True
     row = connection.execute(
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
-    assert row[0] == "3"
+    assert row[0] == "4"
     columns = {item[1] for item in connection.execute("PRAGMA table_info(handover_packages)")}
     assert "checkpoint_ids" in columns
 
@@ -152,7 +153,7 @@ def test_v2_database_migrates_checkpoint_links_without_losing_handovers(
     row = active.execute(
         "SELECT summary, checkpoint_ids FROM handover_packages WHERE id = 'H-V2'"
     ).fetchone()
-    assert version == "3"
+    assert version == "4"
     assert row[0] == "Existing handover"
     assert row[1] == "[]"
     database.close()
