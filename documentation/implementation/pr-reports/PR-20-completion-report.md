@@ -2,11 +2,13 @@
 
 ## Executive Summary
 
-This pull request combines three independently developed MVP hardening corrections on one isolated branch so that their interactions can be tested against the same integration baseline. The corrections address false cycle detection in shared-prerequisite graphs, approval ordering during task dispatch, and stale quality-gate evidence during task acceptance. The combined change also makes evidence ordering deterministic when timestamps are identical.
+This pull request combines three independently developed MVP hardening corrections on one isolated branch and validates their interactions against the integration baseline. The corrections address false cycle detection in shared-prerequisite graphs, approval ordering during task dispatch, and stale quality-gate evidence during task acceptance. Evidence ordering is deterministic when timestamps are identical.
+
+The combined GitHub Actions validation completed successfully on Python 3.11, 3.12 and 3.13. The PR completion-report validator also passed.
 
 ## Objectives and Scope
 
-The objective is to verify that all three corrections coexist without regression. The change is limited to the local deterministic MVP in the DEV repository.
+The objective was to verify that all three corrections coexist without regression. The change is limited to the local deterministic MVP in the DEV repository.
 
 In scope:
 - Correct iterative dependency cycle detection for valid DAGs with shared prerequisites.
@@ -29,9 +31,9 @@ Out of scope: OpenCode live inference, model-provider requests, authentication i
 
 ## Implementation Details
 
-The dependency service now uses iterative depth-first traversal with separate active and completed node sets. Only a revisit to a node on the active traversal path is considered a cycle; revisiting a fully explored node is allowed.
+The dependency service uses iterative depth-first traversal with separate active and completed node sets. Only a revisit to a node on the active traversal path is considered a cycle; revisiting a fully explored node is allowed.
 
-The orchestrator now validates dispatch approval before checking dependencies. This prevents an unauthorised caller from triggering a BLOCKED state transition before the approval denial is recorded.
+The orchestrator validates dispatch approval before checking dependencies. This prevents an unauthorised caller from triggering a BLOCKED state transition before the approval denial is recorded.
 
 For acceptance, the orchestrator retrieves the latest quality-gate record without filtering by status, then explicitly requires PASSED. The evidence repository orders records by captured_at descending and SQLite rowid descending as a tie-breaker. This preserves insertion order for records with identical timestamps without changing the database schema.
 
@@ -58,25 +60,35 @@ The existing lifecycle and other repository tests remain in the same suite. GitH
 
 ## Test Results
 
-The first combined workflow attempt exposed a report-path validation issue, not a Python test failure. The canonical report filename was then added. The next run exposed the validator's required section-heading contract, so this report has been expanded to include all required sections.
+The successful combined workflow run was 50630938865 (run number 385), on commit 20f748db0e0a4109e75c0adaaa17341af9405e48.
 
-The current combined Python test jobs are still running. No passing combined test count is claimed until all three Python versions complete successfully. The separate PRs #17, #18 and #19 previously passed their own CI runs, but those results do not replace this combined validation.
+- Python 3.11 job 156229341202: success.
+- Python 3.12 job 156229340996: success.
+- Python 3.13 job 156229341188: success.
+- PR completion report job 156229341465: success.
+
+All four jobs completed successfully. The combined test suite, compilation, OpenCode workflow YAML validation, tracked-secret/local-database check and completion-report validation passed. The earlier report-path and report-heading validation failures were corrected before this successful run.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow performs Python source compilation, OpenCode workflow YAML validation and the deterministic pytest suite on Python 3.11, 3.12 and 3.13. The PR completion report is also checked by scripts/validate_pr_completion_report.py. The combined run must pass all of these checks before this change is considered technically verified.
+The repository CI workflow performs Python source compilation, OpenCode workflow YAML validation and the deterministic pytest suite on Python 3.11, 3.12 and 3.13. The PR completion report is checked by scripts/validate_pr_completion_report.py. All configured checks in successful run 50630938865 passed.
 
 No additional linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
-The change introduces no credentials, API keys, passwords, private keys, network calls, subprocess execution, new dependencies or external service integrations. The approval change strengthens an existing authorisation boundary. No production credentials, configurations or resources are accessed.
+The change introduces no credentials, API keys, passwords, private keys, network calls, subprocess execution, new dependencies or external service integrations. The approval change strengthens an existing authorisation boundary. No production credentials, configurations or resources are accessed. The CI tracked-secret/local-database check passed.
 
 ## CI/CD Evidence
 
-Pull request #20 is open as a draft and targets feat/phases-2-8-mvp-integration. Initial run 50630835088 failed because the canonical report filename was missing. Run 50630880507 then began with the canonical file present, but report validation identified missing required headings. This report update addresses that validation contract and should trigger a further run.
+- PR: https://github.com/bc-austine/DVB-AROS-DEV/pull/20
+- Workflow run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50630938865
+- Run ID: 50630938865
+- Head commit: 20f748db0e0a4109e75c0adaaa17341af9405e48
+- Overall conclusion: success.
+- All three Python-version jobs and the PR completion-report job concluded successfully.
 
-The combined Python jobs in run 50630880507 were still in progress at the time of this report update. Results will be recorded only from completed GitHub Actions jobs.
+The first combined workflow attempt exposed a report-path validation issue. The next run exposed missing required report headings. Both report issues were corrected, and the subsequent combined run passed all jobs.
 
 ## Known Limitations
 
@@ -84,11 +96,7 @@ This validation covers the local deterministic MVP only. It does not verify live
 
 ## Outstanding Issues and Blockers
 
-1. Confirm the completion-report validator passes.
-2. Confirm Python compilation and OpenCode workflow YAML validation pass.
-3. Confirm the combined pytest suite passes on Python 3.11, 3.12 and 3.13.
-4. Review any combined-run failures and make only evidence-backed corrections.
-5. Complete Project Director review before any merge.
+No CI blockers remain for the combined validation scope. Project Director review and an explicit decision on the future merge sequence remain outstanding. Passing CI does not itself authorise a merge.
 
 ## Deviations from the Approved Task
 
@@ -96,7 +104,7 @@ No material deviation. The work remains within the planned combined validation o
 
 ## Handover and Recommended Next Steps
 
-Inspect the next GitHub Actions run for PR #20. If all jobs pass, retain the three individual PRs and the combined validation PR as separate reviewable changes until the Project Director decides the promotion and merge sequence. If a test fails, inspect the exact failing assertion and logs before changing code.
+Retain PR #20 and the three individual PRs as separate reviewable changes pending Project Director review. The combined validation is now technically successful. Review the combined diff and determine the intended promotion/merge sequence before any merge action. Continue local MVP hardening on DEV; do not initiate live provider tests unless a genuine rate-limit or provider failure recurs.
 
 ## Approval Required
 
