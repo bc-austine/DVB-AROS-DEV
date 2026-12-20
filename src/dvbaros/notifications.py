@@ -116,3 +116,49 @@ class NotificationOutboxRecord(BaseModel):
             if not self.provider_name:
                 raise ValueError("provider acceptance requires provider_name")
         return self
+
+
+class NotificationProviderResult(BaseModel):
+    """Non-secret result returned by a notification provider adapter."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    accepted: bool
+    permanent_failure: bool = False
+    message_id: NonEmptyText | None = None
+    response_summary: Annotated[str, Field(max_length=500)] | None = None
+
+    @field_validator("response_summary")
+    @classmethod
+    def redact_response(cls, value: str | None) -> str | None:
+        return redact_sensitive_text(value)[:500] if value else None
+
+
+from typing import Protocol
+
+
+class NotificationProvider(Protocol):
+    """Replaceable delivery contract; implementations must not expose credentials."""
+
+    @property
+    def name(self) -> str: ...
+
+    def publish(self, event: NotificationEvent) -> NotificationProviderResult: ...
+
+
+class MockNotificationProvider:
+    """Deterministic offline provider used by tests and local demonstrations."""
+
+    name = "mock"
+
+    def __init__(self, result: NotificationProviderResult | None = None) -> None:
+        self.result = result or NotificationProviderResult(
+            accepted=True,
+            message_id="mock-message",
+            response_summary="Accepted by mock provider.",
+        )
+        self.published_event_ids: list[str] = []
+
+    def publish(self, event: NotificationEvent) -> NotificationProviderResult:
+        self.published_event_ids.append(event.event_id)
+        return self.result
