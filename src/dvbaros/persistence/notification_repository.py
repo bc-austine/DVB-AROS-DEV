@@ -71,8 +71,13 @@ class NotificationOutboxRepository:
                 raise RuntimeError("notification outbox insert could not be retrieved")
             created = cursor.rowcount == 1
             if not created:
-                expected = json.dumps(event.model_dump(mode="json"), sort_keys=True)
-                if row["event_json"] != expected:
+                incoming_payload = event.model_dump(mode="json")
+                existing_payload = json.loads(row["event_json"])
+                # Creation timestamps may be generated afresh by a retrying caller;
+                # the stable event ID and substantive payload define idempotency.
+                incoming_payload.pop("created_at_utc", None)
+                existing_payload.pop("created_at_utc", None)
+                if incoming_payload != existing_payload:
                     raise ValueError(
                         "notification event ID already exists with different payload"
                     )
