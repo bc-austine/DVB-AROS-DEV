@@ -76,7 +76,7 @@ def test_reader_fetches_and_validates_central_dev_event_index() -> None:
     assert len(events) == 1
     assert events[0]["event"]["event_id"] == "opencode-reader-test"
     assert len(transport.calls) == 2
-    url, headers = transport.calls[0]
+    url, headers = transport.calls[1]
     assert DEV_REPOSITORY in url
     assert ".aros/notifications/index.json" in url
     assert "aros%2Fnotification-events" in url
