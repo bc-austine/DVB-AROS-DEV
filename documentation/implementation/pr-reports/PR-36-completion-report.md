@@ -65,7 +65,7 @@ Local execution on this device (Python 3.13.5, pydantic 2.14.4, pytest 8.4.2, fr
 - `.venv/bin/python -m pytest tests/unit/test_dataset_manifest.py tests/integration/test_dataset_registry.py`: 35 passed.
 - `.venv/bin/python -m pytest` after changes: 200 passed.
 
-GitHub Actions PR-triggered CI for this PR had not been verified at the time this report was written. Results must be inspected before merge consideration.
+The initial PR-triggered run `50661636965` failed because the completion report was absent. The report-only follow-up triggered run `50661701463`, which was subsequently verified as fully successful on head `e9e812479f9b4ab579e3532bc9e61b1313a00267` (see CI/CD Evidence).
 
 ## Test Results
 
@@ -88,7 +88,9 @@ No credentials, tokens, passwords, private keys, environment values or sensitive
 
 ## CI/CD Evidence
 
-No verified GitHub Actions result is claimed in this initial report. The PR-triggered run must be inspected and its run id, head SHA and job conclusions recorded before this PR is considered for review completion.
+Initial PR-triggered run: [50661636965](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50661636965) failed because the completion report had not yet been committed.
+
+Verified follow-up run: [50661701463](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50661701463), status `completed`, conclusion `success`, head SHA `e9e812479f9b4ab579e3532bc9e61b1313a00267`. All four jobs inspected individually and reported `success`: PR completion report, Tests (Python 3.11), Tests (Python 3.12), Tests (Python 3.13). This CI evidence commit creates a new head and may trigger a further run; final status for that run is recorded in the PR description and the public execution report rather than claimed here.
 
 ## Known Limitations
 
@@ -100,7 +102,7 @@ No verified GitHub Actions result is claimed in this initial report. The PR-trig
 
 ## Outstanding Issues and Blockers
 
-1. Confirm final GitHub Actions results for this PR on the pushed head.
+1. Confirm the final GitHub Actions re-run triggered by this evidence-only commit (status is recorded in the PR description and public execution report).
 2. Obtain independent review of path-resolution safety and the secret-like value heuristic.
 3. Decide whether a future version should add persistent manifest storage or signed provenance.
 4. Obtain explicit Project Director approval before any merge; this PR remains draft.
