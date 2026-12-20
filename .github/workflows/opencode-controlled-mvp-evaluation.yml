@@ -102,6 +102,38 @@ jobs:
           tests/unit/test_provider_diagnostics.py
           tests/unit/test_opencode_evaluation_policy.py
 
+      - name: Install and connect Cloudflare WARP (official client)
+        id: warp
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Installing Cloudflare's signed Linux package repository"
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg |
+            sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(. /etc/os-release && echo "$VERSION_CODENAME") main" |
+            sudo tee /etc/apt/sources.list.d/cloudflare-client.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install --yes cloudflare-warp
+          sudo systemctl start warp-svc
+          sudo warp-cli --accept-tos registration new
+          sudo warp-cli --accept-tos connect
+
+          connected=false
+          for attempt in $(seq 1 18); do
+            trace="$(curl --silent --show-error --fail --max-time 10 https://www.cloudflare.com/cdn-cgi/trace || true)"
+            if printf '%s\\n' "$trace" | grep -qx 'warp=on'; then
+              connected=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$connected" != true ]; then
+            echo "::error::Cloudflare WARP did not reach warp=on; OpenCode will not be invoked."
+            exit 1
+          fi
+          echo "Cloudflare trace confirms WARP is on. No public IP address is recorded."
+
       - name: Execute OpenCode evaluation with exact shell permissions
         id: evaluation
         env:
@@ -123,6 +155,16 @@ jobs:
             --timeout-seconds 1800 \
             --model opencode/big-pickle \
             --output-dir "${RUNNER_TEMP}/aros-evaluation-output"
+
+      - name: Disconnect Cloudflare WARP
+        if: always()
+        shell: bash
+        run: |
+          if command -v warp-cli >/dev/null 2>&1; then
+            sudo warp-cli --accept-tos disconnect || true
+          else
+            echo "WARP was not installed; nothing to disconnect."
+          fi
 
       - name: Collect secret-safe provider diagnostics
         if: always()
