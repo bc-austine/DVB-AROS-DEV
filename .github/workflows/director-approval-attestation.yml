@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       target_commit:
-        description: "Full 40-character commit SHA to which this decision applies"
+        description: "Full lowercase 40-character commit SHA to which this decision applies"
         required: true
         type: string
       decision:
@@ -22,16 +22,12 @@ on:
         type: choice
         options: [approve, reject]
       reason:
-        description: "Decision rationale and any conditions"
+        description: "Decision rationale and any conditions (do not include secrets)"
         required: true
         type: string
 
 permissions:
   contents: read
-
-concurrency:
-  group: director-approval-attestation-${{ github.event.inputs.action_reference }}
-  cancel-in-progress: false
 
 jobs:
   attest:
@@ -45,12 +41,16 @@ jobs:
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          ACTOR_ID: ${{ github.actor_id }}
           EXPECTED_DIRECTOR: bc-austine
+          EXPECTED_DIRECTOR_ID: "123967618"
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$ACTOR" != "$EXPECTED_DIRECTOR" || "$TRIGGERING_ACTOR" != "$EXPECTED_DIRECTOR" ]]; then
-            echo "::error::Only the configured Project Director may create or re-run an approval attestation."
+          if [[ "$ACTOR" != "$EXPECTED_DIRECTOR" ||
+                "$TRIGGERING_ACTOR" != "$EXPECTED_DIRECTOR" ||
+                "$ACTOR_ID" != "$EXPECTED_DIRECTOR_ID" ]]; then
+            echo "::error::Only the configured Project Director account may create or re-run an approval attestation."
             exit 1
           fi
 
@@ -62,18 +62,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$TARGET_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]] || {
-            echo "::error::target_commit must be a full 40-character SHA."
+          [[ "$TARGET_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::target_commit must be a full lowercase 40-character SHA."
             exit 1
           }
-          [[ -n "$ACTION_REFERENCE" ]] || {
-            echo "::error::action_reference must not be empty."
-            exit 1
-          }
-          [[ -n "$REASON" ]] || {
-            echo "::error::reason must not be empty."
-            exit 1
-          }
+          python - <<'PY'
+          import os
+          import sys
+
+          reference = os.environ["ACTION_REFERENCE"]
+          reason = os.environ["REASON"]
+          if not reference or not reference.strip() or reference != reference.strip():
+              sys.exit("::error::action_reference must be non-empty and have no leading/trailing whitespace.")
+          if len(reference) > 200:
+              sys.exit("::error::action_reference must not exceed 200 characters.")
+          if not reason or not reason.strip():
+              sys.exit("::error::reason must contain non-whitespace text.")
+          if len(reason) > 2000:
+              sys.exit("::error::reason must not exceed 2000 characters.")
+          PY
 
       - name: Check out the exact reviewed commit
         uses: actions/checkout@v4
@@ -110,7 +117,7 @@ jobs:
               "decision": os.environ["DECISION"],
               "action_type": os.environ["ACTION_TYPE"],
               "action_reference": os.environ["ACTION_REFERENCE"],
-              "target_commit": os.environ["TARGET_COMMIT"].lower(),
+              "target_commit": os.environ["TARGET_COMMIT"],
               "reason": os.environ["REASON"],
               "project_director": {
                   "github_login": os.environ["ACTOR"],
@@ -139,20 +146,21 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish decision summary
+      - name: Publish non-sensitive decision summary
         env:
           ACTION_TYPE: ${{ inputs.action_type }}
-          ACTION_REFERENCE: ${{ inputs.action_reference }}
-          TARGET_COMMIT: ${{ inputs.target_commit }}
           DECISION: ${{ inputs.decision }}
+          TARGET_COMMIT: ${{ inputs.target_commit }}
+          ACTOR: ${{ github.actor }}
+        shell: bash
         run: |
           {
             echo "## Project Director approval attestation"
             echo
-            echo "- Decision: \`$DECISION\`"
-            echo "- Action: \`$ACTION_TYPE\`"
-            echo "- Reference: \`$ACTION_REFERENCE\`"
-            echo "- Exact commit: \`$TARGET_COMMIT\`"
-            echo "- Identity: \`${{ github.actor }}\`"
+            echo "- Decision: `$DECISION`"
+            echo "- Action type: `$ACTION_TYPE`"
+            echo "- Exact commit: `$TARGET_COMMIT`"
+            echo "- Identity: `$ACTOR`"
+            echo "- Full action reference and rationale: retained in the restricted workflow artefact."
             echo "- Side effects: none"
           } >> "$GITHUB_STEP_SUMMARY"
