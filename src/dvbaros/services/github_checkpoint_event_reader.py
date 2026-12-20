@@ -121,6 +121,19 @@ class GitHubCheckpointEventReader:
 
     def read_event_snapshots(self) -> list[dict[str, Any]]:
         """Read one central index; a missing index means no events are available."""
+        repository = self._transport.get_json(
+            f"{API_ROOT}/repos/{self._repository}",
+            headers=self._headers(),
+            timeout_seconds=self._timeout,
+        )
+        if (
+            not isinstance(repository, Mapping)
+            or repository.get("full_name", "").lower() != self._repository.lower()
+        ):
+            raise GitHubCheckpointReaderError(
+                "GitHub repository access could not be verified for the authorised DEV repository"
+            )
+
         encoded_branch = quote(INDEX_BRANCH, safe="")
         path = quote(INDEX_PATH, safe="/")
         url = f"{API_ROOT}/repos/{self._repository}/contents/{path}?ref={encoded_branch}"
