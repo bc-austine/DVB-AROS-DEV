@@ -146,6 +146,39 @@ def test_dependency_blocker_is_enforced_and_recorded(
     assert dispatched.owner_specialist_id == "S-1"
 
 
+def test_unapproved_dispatch_cannot_block_task_or_skip_denial_audit(
+    mvp_harness: SimpleNamespace,
+) -> None:
+    _register_specialist(mvp_harness)
+    _enqueue(mvp_harness, "T-PREREQ-UNAUTH")
+    _enqueue(mvp_harness, "T-MAIN-UNAUTH")
+    mvp_harness.dependencies.add("T-MAIN-UNAUTH", "T-PREREQ-UNAUTH")
+
+    with pytest.raises(ApprovalRequiredError):
+        mvp_harness.orchestrator.dispatch(
+            "T-MAIN-UNAUTH",
+            request_id="wrong-or-missing-approval",
+            specialist_id="S-1",
+            actor_id="unapproved-agent",
+        )
+
+    assert (
+        mvp_harness.orchestrator.get("T-MAIN-UNAUTH").status
+        is TaskStatus.READY
+    )
+    denied = mvp_harness.audit_events.list(
+        event_type=AuditEventType.GATED_ACTION_DENIED
+    )
+    assert len(denied) == 1
+    assert denied[0].entity_id == "T-MAIN-UNAUTH"
+    assert not any(
+        event.entity_id == "T-MAIN-UNAUTH"
+        for event in mvp_harness.audit_events.list(
+            event_type=AuditEventType.DEPENDENCIES_CHECKED
+        )
+    )
+
+
 def test_full_lifecycle_requires_evidence_and_approval(
     mvp_harness: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
