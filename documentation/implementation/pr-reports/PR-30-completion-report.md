@@ -41,7 +41,7 @@ No live failure injection was performed. The workflow's YAML syntax and the repo
 
 ## Test Results
 
-Pending GitHub Actions validation on Python 3.11, 3.12 and 3.13, workflow YAML validation, compilation and PR completion-report validation. No passing result is claimed before CI completes.
+GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on PR run 50654091448.
 
 ## Static Analysis and Quality Checks
 
@@ -55,7 +55,9 @@ The agent job remains read-only and does not receive the publisher token. Only t
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/30
 
-GitHub Actions results are pending.
+PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50654091448
+
+All four jobs passed.
 
 ## Known Limitations
 
