@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This validation-only change adds a branch-scoped GitHub Actions job to run the integrated local MVP demonstration on top of the combined hardening corrections from PR #20. Its purpose is to verify that the demonstration script still executes with the corrected dependency handling, dispatch approval ordering and quality-gate evidence selection. No application source is changed by this increment.
+This validation-only change adds a branch-scoped GitHub Actions job to run the integrated local MVP demonstration on top of the combined hardening corrections from PR #20. The integrated demonstration and all configured CI jobs completed successfully. The run verifies that the demonstration script executes with the corrected dependency handling, dispatch approval ordering and quality-gate evidence selection. No application source was changed by this increment.
 
 ## Objectives and Scope
 
@@ -31,27 +31,49 @@ A branch-scoped mvp-demo job was added to .github/workflows/ci.yml. It depends o
 
 ## Architecture and Design Decisions
 
-This is a validation-only workflow extension. It does not modify application code, runtime behaviour, repository permissions or production configuration. It reuses the existing local demonstration script and CI dependency installation. No new external service or paid dependency is introduced.
+This is a validation-only workflow extension. It does not modify application source or runtime behaviour. It reuses the existing local demonstration script and CI dependency installation. No new external service or paid dependency is introduced.
 
 ## Tests Executed
 
-The authoritative checks are the GitHub Actions Python 3.11, 3.12 and 3.13 test jobs, completion-report validation, and the integrated local MVP demonstration job. Results are pending until the workflow completes.
+GitHub Actions run 50638184642 executed:
+- The deterministic test suite on Python 3.11.
+- The deterministic test suite on Python 3.12.
+- The deterministic test suite on Python 3.13.
+- Python source compilation on all three test matrix jobs.
+- OpenCode workflow YAML validation on all three test matrix jobs.
+- Tracked-secret/local-database checks on all three test matrix jobs.
+- PR completion-report validation.
+- The integrated local MVP demonstration using Python 3.13 after the test matrix passed.
 
 ## Test Results
 
-Pending GitHub Actions execution. No passing result or test count is claimed in advance.
+All five jobs completed successfully:
+- Python 3.11 tests, job 156252091496: success.
+- Python 3.12 tests, job 156252091501: success.
+- Python 3.13 tests, job 156252091276: success.
+- PR completion report, job 156252091570: success.
+- Integrated local MVP demonstration, job 156252219067: success.
+
+The deterministic test suite, compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks, completion-report validation and integrated demonstration all passed.
 
 ## Static Analysis and Quality Checks
 
-The existing CI workflow compiles Python sources, validates the OpenCode workflow YAML, checks for tracked secrets or local databases, and runs the deterministic pytest suite on Python 3.11, 3.12 and 3.13. The new demonstration job runs only after the tests job succeeds. Final results will be recorded from the completed workflow.
+The existing CI workflow compiles Python sources, validates the OpenCode workflow YAML, checks for tracked secrets or local databases, and runs the deterministic pytest suite on Python 3.11, 3.12 and 3.13. The integrated demonstration ran only after the test matrix succeeded. All configured checks passed in run 50638184642. No additional linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
-The workflow retains contents: read permissions. No credentials, tokens, passwords, private keys, secret values, production configuration or external service integrations are introduced. The demonstration remains local and deterministic.
+The workflow retains contents: read permissions. No credentials, tokens, passwords, private keys, secret values, production configuration or external service integrations are introduced. The demonstration remains local and deterministic. The tracked-secret/local-database check passed on all three test matrix jobs.
 
 ## CI/CD Evidence
 
-This PR is based on the combined hardening branch from PR #20, whose combined CI run 50630938865 passed on Python 3.11, 3.12 and 3.13 and passed completion-report validation. The additional integrated demonstration run for this PR is pending and will be recorded after completion.
+- PR: https://github.com/bc-austine/DVB-AROS-DEV/pull/21
+- Workflow run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50638184642
+- Run ID: 50638184642
+- Head commit tested: 1430272d7f0b588759caf175d0a52578db8ad2d0
+- Overall conclusion: success.
+- All three Python-version test jobs, the PR completion-report validator and the integrated local MVP demonstration passed.
+
+The underlying combined hardening validation in PR #20 also passed in run 50630938865.
 
 ## Known Limitations
 
@@ -59,10 +81,7 @@ The demonstration covers the local deterministic MVP only. It does not prove liv
 
 ## Outstanding Issues and Blockers
 
-1. Confirm the Python test matrix passes on the PR merge ref.
-2. Confirm the integrated local MVP demonstration completes successfully on the combined hardening code.
-3. Confirm completion-report validation passes.
-4. Project Director review and acceptance remain outstanding.
+No CI blockers remain for this validation scope. Project Director review and acceptance remain outstanding. Broader MVP acceptance still requires review of implemented scope, security boundaries, operational limitations and evidence beyond the demo script.
 
 ## Deviations from the Approved Task
 
@@ -70,7 +89,7 @@ No material deviation. The change is limited to CI validation and its completion
 
 ## Handover and Recommended Next Steps
 
-Inspect the completed GitHub Actions run and update this report with the actual results. If all checks pass, assemble the combined MVP acceptance evidence for Project Director review. Keep the validation PR open and unmerged pending explicit approval.
+The integrated local MVP demonstration has passed on the combined hardening code. Retain this PR as draft and unmerged. Continue with a structured MVP acceptance-readiness review, identify any genuine gaps, and prepare a consolidated evidence package for Project Director review. Do not merge or promote without explicit approval.
 
 ## Approval Required
 
