@@ -9,10 +9,10 @@ from typing import Iterator
 
 from dvbaros.persistence.errors import SchemaVersionError
 
-SCHEMA_VERSION = 4
-"""Current schema version. Versions 1–3 are migrated additively to version 4."""
+SCHEMA_VERSION = 5
+"""Current schema version. Versions 1–4 are migrated additively to version 5."""
 
-SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, SCHEMA_VERSION})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, 4, SCHEMA_VERSION})
 """Versions this code can open and migrate without destructive changes."""
 
 V1_SCHEMA_SQL = """
@@ -168,6 +168,15 @@ CREATE INDEX IF NOT EXISTS idx_notification_outbox_due
 ON notification_outbox(delivery_status, available_at, created_at);
 """
 
+V5_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS notification_bridge_cursors (
+    bridge_name TEXT PRIMARY KEY,
+    last_occurred_at TEXT NOT NULL,
+    last_event_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
 
 def _statements(sql: str) -> tuple[str, ...]:
     return tuple(statement.strip() for statement in sql.split(";") if statement.strip())
@@ -177,28 +186,33 @@ SCHEMA_V1_STATEMENTS: tuple[str, ...] = _statements(V1_SCHEMA_SQL)
 SCHEMA_V2_STATEMENTS: tuple[str, ...] = _statements(V2_SCHEMA_SQL)
 SCHEMA_V3_STATEMENTS: tuple[str, ...] = _statements(V3_SCHEMA_SQL)
 SCHEMA_V4_STATEMENTS: tuple[str, ...] = _statements(V4_SCHEMA_SQL)
+SCHEMA_V5_STATEMENTS: tuple[str, ...] = _statements(V5_SCHEMA_SQL)
 
 SCHEMA_SQL = (
-    V1_SCHEMA_SQL + "\n" + V2_SCHEMA_SQL + "\n" + V3_SCHEMA_SQL + "\n" + V4_SCHEMA_SQL
+    V1_SCHEMA_SQL + "\n" + V2_SCHEMA_SQL + "\n" + V3_SCHEMA_SQL + "\n" + V4_SCHEMA_SQL + "\n" + V5_SCHEMA_SQL
 )
 SCHEMA_STATEMENTS: tuple[str, ...] = (
     SCHEMA_V1_STATEMENTS
     + SCHEMA_V2_STATEMENTS
     + SCHEMA_V3_STATEMENTS
     + SCHEMA_V4_STATEMENTS
+    + SCHEMA_V5_STATEMENTS
 )
 """All statements for a fresh schema. Kept as a module attribute for test isolation."""
 
 MIGRATION_STATEMENTS: tuple[str, ...] = (
-    SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS
+    SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS + SCHEMA_V5_STATEMENTS
 )
 """All additive statements applied when migrating a verified version 1 database."""
 
-MIGRATION_V3_STATEMENTS: tuple[str, ...] = SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS
+MIGRATION_V3_STATEMENTS: tuple[str, ...] = SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS + SCHEMA_V5_STATEMENTS
 """Additive statements applied when migrating a verified version 2 database."""
 
-MIGRATION_V4_STATEMENTS: tuple[str, ...] = SCHEMA_V4_STATEMENTS
+MIGRATION_V4_STATEMENTS: tuple[str, ...] = SCHEMA_V4_STATEMENTS + SCHEMA_V5_STATEMENTS
 """Additive statements applied when migrating a verified version 3 database."""
+
+MIGRATION_V5_STATEMENTS: tuple[str, ...] = SCHEMA_V5_STATEMENTS
+"""Additive statements applied when migrating a verified version 4 database."""
 
 
 class Database:
@@ -294,7 +308,7 @@ class Database:
     def initialize(self) -> None:
         """Initialise or additively migrate a database, never past an unsafe state.
 
-        A fresh database receives all schema statements in one transaction. Versions 1–3
+        A fresh database receives all schema statements in one transaction. Versions 1–4
         receive only their missing additive migrations. A failure leaves existing data
         and the version marker unchanged. A current or unsupported database receives no DDL.
         """
@@ -311,6 +325,8 @@ class Database:
                 statements = MIGRATION_V3_STATEMENTS
             elif current == 3:
                 statements = MIGRATION_V4_STATEMENTS
+            elif current == 4:
+                statements = MIGRATION_V5_STATEMENTS
             else:  # Defensive: unsupported versions are rejected above.
                 raise SchemaVersionError(
                     f"unsupported schema version {current}; refusing to execute DDL"

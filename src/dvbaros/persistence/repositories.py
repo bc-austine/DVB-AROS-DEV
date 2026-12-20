@@ -341,6 +341,30 @@ class AuditEventRepository(BaseRepository[AuditEvent]):
             rows = active.execute(sql, params).fetchall()
         return [self._model(row) for row in rows]
 
+    def list_after(
+        self,
+        *,
+        occurred_at: str,
+        event_id: str,
+        limit: int = 100,
+        connection: sqlite3.Connection | None = None,
+    ) -> list[AuditEvent]:
+        """Read the next chronological page after a stable (timestamp, ID) cursor."""
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        with self._transaction(connection) as active:
+            rows = active.execute(
+                """
+                SELECT * FROM audit_events
+                WHERE occurred_at > ?
+                   OR (occurred_at = ? AND id > ?)
+                ORDER BY occurred_at ASC, id ASC
+                LIMIT ?
+                """,
+                (occurred_at, occurred_at, event_id, limit),
+            ).fetchall()
+        return [self._model(row) for row in rows]
+
     def count(
         self,
         *,
