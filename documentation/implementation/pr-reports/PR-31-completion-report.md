@@ -29,7 +29,7 @@ Implemented the read-only Operations Plane discovery path for durable AFNB execu
 
 Added `NotificationEventIndexService` to validate and append event snapshots. The OpenCode publisher switches to the dedicated index branch after committing the execution event file, loads or creates the index, appends the event idempotently and pushes the index commit. The existing workflow concurrency group provides a single writer for this branch.
 
-Added `GitHubCheckpointEventReader`, using the Python standard library and an injectable transport. It fetches the Contents API file on the fixed index branch, decodes base64 content, validates the index and returns event snapshots. It accepts an optional caller-supplied token, never persists it, uses bounded timeouts and does not retry rate-limit responses.
+Added `GitHubCheckpointEventReader`, using the Python standard library and an injectable transport. It fetches the Contents API file on the fixed index branch, decodes base64 content, validates the index and returns event snapshots. It verifies repository metadata before treating a missing index as empty, accepts an optional caller-supplied token, never persists it, uses bounded timeouts and does not retry rate-limit responses.
 
 Added `run_notification_cycle_from_source` so the runtime can read snapshots from any compatible read-only source and pass them through the existing idempotent import path. No provider is instantiated implicitly.
 
