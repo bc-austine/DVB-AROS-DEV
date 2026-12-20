@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from dvbaros.notifications import NotificationProvider
 from dvbaros.persistence.database import Database
@@ -21,6 +21,15 @@ from dvbaros.services.notification_worker import (
     NotificationDeliveryWorker,
     NotificationWorkerResult,
 )
+
+
+
+
+
+class NotificationEventSnapshotSource(Protocol):
+    """Read-only source of versioned notification event snapshots."""
+
+    def read_event_snapshots(self) -> list[Mapping[str, Any]]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,4 +90,30 @@ def run_notification_cycle(
         worker=worker_result,
         snapshots_imported=snapshots_imported,
         snapshot_duplicates=snapshot_duplicates,
+    )
+
+
+
+def run_notification_cycle_from_source(
+    database: Database,
+    source: NotificationEventSnapshotSource,
+    *,
+    provider: NotificationProvider | None = None,
+    bridge_limit: int = 100,
+    delivery_limit: int = 10,
+    now: datetime | None = None,
+) -> NotificationCycleResult:
+    """Discover snapshots from a read-only source, import them and run a cycle.
+
+    A source failure is propagated before any outbox or audit state is changed.
+    The GitHub implementation is restricted to the DEV checkpoint repository.
+    """
+    snapshots = source.read_event_snapshots()
+    return run_notification_cycle(
+        database,
+        provider=provider,
+        event_snapshots=snapshots,
+        bridge_limit=bridge_limit,
+        delivery_limit=delivery_limit,
+        now=now,
     )
