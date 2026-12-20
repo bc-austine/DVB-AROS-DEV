@@ -49,7 +49,7 @@ Added deterministic tests for snapshot round-trip, idempotent import, unsupporte
 
 ## Test Results
 
-Pending GitHub Actions validation on Python 3.11, 3.12 and 3.13, Python compilation, workflow YAML validation and PR completion-report validation. No passing result is claimed before CI completes.
+GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on the latest PR run (run 50653877291).
 
 ## Static Analysis and Quality Checks
 
@@ -63,7 +63,7 @@ No provider credential or topic identifier is stored in the event. Event URLs mu
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/29
 
-GitHub Actions results are pending.
+Latest PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50653877291\n\nAll four jobs passed: Python 3.11, Python 3.12, Python 3.13 and PR completion-report validation.
 
 ## Known Limitations
 
