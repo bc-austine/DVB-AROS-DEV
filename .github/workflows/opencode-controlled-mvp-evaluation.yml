@@ -46,15 +46,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "\${RUNNER_TEMP}/opencode-home"
-          echo "HOME=\${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
+          mkdir -p "${RUNNER_TEMP}/opencode-home"
+          echo "HOME=${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
 
       - name: Prepare bounded evaluation instruction
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "\${RUNNER_TEMP}/aros-evaluation-output"
-          cat > "\${RUNNER_TEMP}/mvp-evaluation-instruction.md" <<'EOF'
+          mkdir -p "${RUNNER_TEMP}/aros-evaluation-output"
+          cat > "${RUNNER_TEMP}/mvp-evaluation-instruction.md" <<'EOF'
           Conduct a rigorous, evidence-led controlled evaluation of the complete DVB-AROS Phases 1-8 local deterministic MVP at the checked-out commit.
 
           This is an evaluation task, not an implementation task. Do not change application code, tests, configuration, workflows, dependencies or repository policy. The only new report you may create is:
@@ -110,7 +110,7 @@ jobs:
           python scripts/runner/execute_opencode.py \
             --task-id controlled-mvp-evaluation-001 \
             --execution-id "$execution_id" \
-            --instruction-file "\${RUNNER_TEMP}/mvp-evaluation-instruction.md" \
+            --instruction-file "${RUNNER_TEMP}/mvp-evaluation-instruction.md" \
             --base-commit "$(git rev-parse HEAD)" \
             --branch evaluation/opencode-mvp-controlled \
             --allowed-path ".aros-runner/**" \
@@ -118,16 +118,16 @@ jobs:
             --max-files 3 \
             --timeout-seconds 1800 \
             --model opencode/big-pickle \
-            --output-dir "\${RUNNER_TEMP}/aros-evaluation-output"
+            --output-dir "${RUNNER_TEMP}/aros-evaluation-output"
 
       - name: Upload OpenCode evaluation evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: dvbaros-opencode-controlled-evaluation-\${{ github.run_id }}
+          name: dvbaros-opencode-controlled-evaluation-${{ github.run_id }}
           path: |
-            \${{ runner.temp }}/aros-evaluation-output/
-            \${{ runner.temp }}/mvp-evaluation-instruction.md
+            ${{ runner.temp }}/aros-evaluation-output/
+            ${{ runner.temp }}/mvp-evaluation-instruction.md
           if-no-files-found: warn
           retention-days: 14
 
@@ -140,7 +140,7 @@ jobs:
             echo
             echo "- Branch: evaluation/opencode-mvp-controlled"
             echo "- Task: controlled-mvp-evaluation-001"
-            echo "- Execution ID: \${{ steps.evaluation.outputs.execution_id || 'not recorded' }}"
+            echo "- Execution ID: ${{ steps.evaluation.outputs.execution_id || 'not recorded' }}"
             echo "- Result: inspect the OpenCode execution report and evidence artefact."
             echo "- No publisher job, PR creation, merge, release, deployment or PROD access is configured."
           } >> "$GITHUB_STEP_SUMMARY"
