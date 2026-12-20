@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from dvbaros.domain.enums import AuditActorType, AuditEventType
 from dvbaros.notifications import MockNotificationProvider, NotificationDeliveryStatus
 from dvbaros.persistence.notification_repository import NotificationOutboxRepository
@@ -59,3 +61,14 @@ def test_runtime_can_resume_delivery_without_replaying_audit_events(memory_datab
     assert result.worker is not None
     assert result.worker.claimed == 1
     assert result.worker.accepted == 1
+
+
+def test_runtime_rejects_invalid_limits_before_enqueuing(memory_database) -> None:
+    record_completed_task(memory_database)
+
+    with pytest.raises(ValueError, match="delivery_limit must be positive"):
+        run_notification_cycle(
+            memory_database, provider=MockNotificationProvider(), delivery_limit=0
+        )
+
+    assert NotificationOutboxRepository(memory_database).list() == []
