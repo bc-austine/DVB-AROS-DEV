@@ -45,7 +45,7 @@ class NotificationOutboxRepository:
             raise ValueError("max_attempts must be between 1 and 20")
         now = utc_now().isoformat()
         with self._database.transaction() as connection:
-            connection.execute(
+            cursor = connection.execute(
                 """
                 INSERT INTO notification_outbox
                 (event_id, event_json, delivery_status, attempts, max_attempts,
@@ -69,7 +69,7 @@ class NotificationOutboxRepository:
             ).fetchone()
             if row is None:
                 raise RuntimeError("notification outbox insert could not be retrieved")
-            created = row["created_at"] == now and row["attempts"] == 0
+            created = cursor.rowcount == 1
             return self._record(row), created
 
     def get(self, event_id: str) -> NotificationOutboxRecord | None:
