@@ -6,8 +6,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from datetime import timedelta
-
 from tests.conftest import FIXED_NOW, approve_for_test
 from dvbaros.domain.enums import (
     AuditActorType,
