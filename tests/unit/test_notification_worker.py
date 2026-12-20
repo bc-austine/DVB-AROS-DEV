@@ -127,10 +127,13 @@ def test_worker_recovers_stale_claim_before_processing_due_events() -> None:
     try:
         instant = utc_now()
         stale_time = instant - timedelta(minutes=10)
-        stale_event = event("evt-stale").model_copy(
-            update={"created_at_utc": stale_time - timedelta(minutes=1)}
-        )
-        outbox.enqueue(stale_event)
+        outbox.enqueue(event("evt-stale"))
+        with database.transaction() as connection:
+            connection.execute(
+                "UPDATE notification_outbox SET created_at = ?, available_at = ?, "
+                "updated_at = ? WHERE event_id = ?",
+                (stale_time.isoformat(), stale_time.isoformat(), stale_time.isoformat(), "evt-stale"),
+            )
         claimed_before_restart = outbox.claim_due(now=stale_time)
         assert len(claimed_before_restart) == 1
 
@@ -152,10 +155,18 @@ def test_worker_marks_exhausted_stale_claim_permanently_failed() -> None:
     try:
         instant = utc_now()
         stale_time = instant - timedelta(minutes=10)
-        stale_event = event("evt-stale-exhausted").model_copy(
-            update={"created_at_utc": stale_time - timedelta(minutes=1)}
-        )
-        outbox.enqueue(stale_event, max_attempts=1)
+        outbox.enqueue(event("evt-stale-exhausted"), max_attempts=1)
+        with database.transaction() as connection:
+            connection.execute(
+                "UPDATE notification_outbox SET created_at = ?, available_at = ?, "
+                "updated_at = ? WHERE event_id = ?",
+                (
+                    stale_time.isoformat(),
+                    stale_time.isoformat(),
+                    stale_time.isoformat(),
+                    "evt-stale-exhausted",
+                ),
+            )
         outbox.claim_due(now=stale_time)
 
         result = NotificationDeliveryWorker(
