@@ -12,6 +12,8 @@ from dvbaros.persistence.database import (
     SCHEMA_VERSION,
     V1_SCHEMA_SQL,
     V2_SCHEMA_SQL,
+    V3_SCHEMA_SQL,
+    V4_SCHEMA_SQL,
     Database,
 )
 from dvbaros.persistence.errors import SchemaVersionError
@@ -35,7 +37,7 @@ def _make_v1_database(path: Path) -> sqlite3.Connection:
 
 def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Database) -> None:
     connection = memory_database.connect()
-    assert SCHEMA_VERSION == 4
+    assert SCHEMA_VERSION == 5
     for table in (
         "tasks",
         "approval_requests",
@@ -47,12 +49,13 @@ def test_fresh_database_uses_current_schema_with_all_tables(memory_database: Dat
         "checkpoints",
         "handover_packages",
         "notification_outbox",
+        "notification_bridge_cursors",
     ):
         assert Database._table_exists(connection, table) is True
     row = connection.execute(
         "SELECT value FROM schema_meta WHERE key = 'schema_version'"
     ).fetchone()
-    assert row[0] == "4"
+    assert row[0] == "5"
     columns = {item[1] for item in connection.execute("PRAGMA table_info(handover_packages)")}
     assert "checkpoint_ids" in columns
 
@@ -73,6 +76,38 @@ def test_v1_database_is_migrated_additively_without_data_loss(tmp_path: Path) ->
     assert Database._table_exists(connection, "evidence_records") is True
     task = connection.execute("SELECT title FROM tasks WHERE id = 'T-V1'").fetchone()
     assert task[0] == "v1 task"
+    database.close()
+
+
+
+def test_v4_database_migrates_durable_notification_cursor_additively(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "v4.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(V1_SCHEMA_SQL + V2_SCHEMA_SQL + V3_SCHEMA_SQL + V4_SCHEMA_SQL)
+    connection.execute(
+        "INSERT INTO schema_meta(key, value) VALUES ('schema_version', '4')"
+    )
+    connection.commit()
+    connection.close()
+
+    database = Database(path)
+    database.initialize()
+    active = database.connect()
+    version = active.execute(
+        "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+    ).fetchone()[0]
+    assert version == "5"
+    assert Database._table_exists(active, "notification_bridge_cursors") is True
+    columns = {
+        row[1] for row in active.execute(
+            "PRAGMA table_info(notification_bridge_cursors)"
+        )
+    }
+    assert columns == {
+        "bridge_name", "last_occurred_at", "last_event_id", "updated_at"
+    }
     database.close()
 
 
@@ -153,7 +188,7 @@ def test_v2_database_migrates_checkpoint_links_without_losing_handovers(
     row = active.execute(
         "SELECT summary, checkpoint_ids FROM handover_packages WHERE id = 'H-V2'"
     ).fetchone()
-    assert version == "4"
+    assert version == "5"
     assert row[0] == "Existing handover"
     assert row[1] == "[]"
     database.close()
