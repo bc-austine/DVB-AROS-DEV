@@ -39,9 +39,12 @@ Added `run_notification_cycle_from_source` so the runtime can read snapshots fro
 - `src/dvbaros/services/notification_event_index.py`
 - `src/dvbaros/services/github_checkpoint_event_reader.py`
 - `src/dvbaros/services/notification_runtime.py`
+- `src/dvbaros/services/notification_event_snapshot.py`
+- `src/dvbaros/persistence/notification_repository.py`
 - `scripts/runner/publish_execution.py`
 - `tests/unit/test_notification_event_index.py`
 - `tests/unit/test_github_checkpoint_event_reader.py`
+- `tests/unit/test_notification_event_snapshot.py`
 - `tests/unit/test_notification_runtime.py`
 - `documentation/architecture/AFNB_NOTIFICATION_BRIDGE.md`
 - `documentation/implementation/pr-reports/PR-31-completion-report.md`
@@ -58,7 +61,7 @@ Added deterministic offline tests for index append, idempotency, conflicting pay
 
 ## Test Results
 
-GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on PR run 50654573896.
+GitHub Actions validation passed on Python 3.11, 3.12 and 3.13. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database checks and PR completion-report validation all passed on the latest PR run 50655032023, including the atomic snapshot batch import and repository-access preflight changes.
 
 ## Static Analysis and Quality Checks
 
@@ -72,7 +75,7 @@ The reader is restricted to the DEV repository and performs GET requests only. T
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/31
 
-PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50654573896
+Latest PR validation run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50655032023
 
 All four jobs passed.
 
