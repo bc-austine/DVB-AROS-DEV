@@ -13,9 +13,15 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.domain.models import ExecutionReport
+from dvbaros.notifications import (
+    NotificationEvent,
+    NotificationEventType,
+    NotificationPriority,
+)
 from dvbaros.persistence.database import Database
 from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
 from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
@@ -495,6 +501,54 @@ def main() -> int:
         run(["git", "add", "--", report_rel.as_posix(), checkpoint_rel.as_posix(), pr_report_path.as_posix()])
         run(["git", "commit", "-m", "aros: attach PR completion report and run evidence"])
         run(["git", "push", "origin", branch])
+        run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
+
+    # Persist a provider-neutral AFNB event only after the report and CRCE
+    # checkpoint have been committed to the execution branch.
+    event_types = {
+        ExecutionStatus.COMPLETED: NotificationEventType.TASK_COMPLETED,
+        ExecutionStatus.PARTIAL: NotificationEventType.TASK_PARTIAL,
+        ExecutionStatus.BLOCKED: NotificationEventType.TASK_BLOCKED,
+        ExecutionStatus.FAILED: NotificationEventType.TASK_FAILED,
+        ExecutionStatus.INTERRUPTED: NotificationEventType.EXECUTOR_INTERRUPTED,
+        ExecutionStatus.CANCELLED: NotificationEventType.EXECUTOR_INTERRUPTED,
+    }
+    event_type = event_types.get(report.status, NotificationEventType.TASK_FAILED)
+    event_priority = (
+        NotificationPriority.DEFAULT
+        if report.status is ExecutionStatus.COMPLETED
+        else NotificationPriority.HIGH
+    )
+    report_url = (
+        f"https://github.com/{repository}/blob/{quote(branch, safe='')}/"
+        f"{report_rel.as_posix()}"
+    )
+    notification_event = NotificationEvent(
+        event_id=f"opencode-{args.execution_id}",
+        event_type=event_type,
+        task_id=args.task_id,
+        status=report.status.value,
+        priority=event_priority,
+        summary=(report.summary or "OpenCode execution outcome recorded.")[:500],
+        report_url=report_url,
+        pull_request_url=pr_url or None,
+        checkpoint_id=crce_checkpoint_id,
+        correlation_id=args.execution_id,
+    )
+    notification_event_rel = checkpoint_dir / "notification-event.json"
+    write_json(
+        notification_event_rel,
+        {
+            "schema_version": 1,
+            "event": notification_event.model_dump(mode="json"),
+        },
+    )
+    run(["git", "add", "--", notification_event_rel.as_posix()])
+    run(["git", "commit", "-m", "aros: persist AFNB execution notification event"])
+    run(["git", "push", "origin", branch])
+    if pr_url:
+        body += chr(10) + chr(10) + f"AFNB event: `{notification_event_rel.as_posix()}`"
+        body_path.write_text(body, encoding="utf-8")
         run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
 
     write_publisher_outputs(

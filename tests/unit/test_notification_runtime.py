@@ -3,7 +3,13 @@ from __future__ import annotations
 import pytest
 
 from dvbaros.domain.enums import AuditActorType, AuditEventType
-from dvbaros.notifications import MockNotificationProvider, NotificationDeliveryStatus
+from dvbaros.notifications import (
+    MockNotificationProvider,
+    NotificationDeliveryStatus,
+    NotificationEvent,
+    NotificationEventType,
+)
+from dvbaros.services.notification_event_snapshot import NotificationEventSnapshotService
 from dvbaros.persistence.notification_repository import NotificationOutboxRepository
 from dvbaros.services.audit_service import AuditService
 from dvbaros.services.notification_runtime import run_notification_cycle
@@ -72,3 +78,32 @@ def test_runtime_rejects_invalid_limits_before_enqueuing(memory_database) -> Non
         )
 
     assert NotificationOutboxRepository(memory_database).list() == []
+
+
+
+def test_runtime_imports_durable_runner_events_idempotently(memory_database) -> None:
+    event = NotificationEvent(
+        event_id="opencode-execution-runtime",
+        event_type=NotificationEventType.TASK_PARTIAL,
+        task_id="TASK-RUNTIME-PARTIAL",
+        status="partial",
+        summary="Partial execution is ready for review.",
+        report_url="https://github.com/example/repo/blob/branch/report.json",
+        checkpoint_id="checkpoint-runtime",
+        correlation_id="execution-runtime",
+    )
+    snapshot = NotificationEventSnapshotService.export_event(event)
+
+    first = run_notification_cycle(memory_database, event_snapshots=[snapshot])
+    second = run_notification_cycle(memory_database, event_snapshots=[snapshot])
+
+    assert first.snapshots_imported == 1
+    assert first.snapshot_duplicates == 0
+    assert second.snapshots_imported == 0
+    assert second.snapshot_duplicates == 1
+    assert first.worker is None
+    assert second.worker is None
+    record = NotificationOutboxRepository(memory_database).get(event.event_id)
+    assert record is not None
+    assert record.event.event_type is NotificationEventType.TASK_PARTIAL
+    assert record.delivery_status is NotificationDeliveryStatus.PENDING

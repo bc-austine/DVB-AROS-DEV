@@ -135,3 +135,16 @@ AFNB is not part of the current Phase 1 foundation scope. Implement it after tas
 7. Add dashboard visibility and optional email fallback only in a later approved increment.
 
 No paid provider, paid API, hosted runtime, automated API-based reviewer or automatic account rotation is required for the MVP.
+
+
+## 11. OpenCode runner event handoff (20 December 2026)
+
+The DEV runner publisher now creates a versioned, provider-neutral AFNB event envelope at:
+
+`.aros/checkpoints/<task>/<execution>/notification-event.json`
+
+The envelope is written only after the execution report and CRCE checkpoint bundle have been committed to the same execution branch. It includes a stable event ID derived from the execution ID, the task and execution status, a private GitHub report URL, the PR URL when one exists, the CRCE checkpoint ID and the execution correlation ID. Completed, partial, blocked, failed and interrupted/cancelled outcomes have distinct event classifications. A partial execution is not mislabelled as completed.
+
+`NotificationEventSnapshotService.import_event` validates the versioned envelope and imports it into the SQLite AFNB outbox using the stable event ID. Repeated imports are idempotent; reusing an event ID with a different substantive payload is rejected. The explicit `run_notification_cycle(event_snapshots=...)` entry point can import a batch of these envelopes before audit synchronisation and optional delivery. It reports new versus duplicate imports. This is the handoff from the ephemeral GitHub runner to a later Operations Plane runtime. It does not itself deliver a push notification.
+
+**Activation boundary:** no ntfy topic, credential, provider call or unattended schedule is configured by this change. The event is durably preserved in the DEV checkpoint branch. A runtime must explicitly import and deliver it when an authorised provider is configured. Provider acceptance must not be represented as confirmed handset delivery.
