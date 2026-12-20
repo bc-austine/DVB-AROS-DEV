@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlparse
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -73,7 +73,21 @@ class NotificationEvent(BaseModel):
         if value is None:
             return None
         parsed = urlparse(value)
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        sensitive_query_names = {
+            "token", "access_token", "api_key", "apikey", "key",
+            "secret", "password", "auth", "signature", "code",
+        }
+        has_sensitive_query = any(
+            name.lower() in sensitive_query_names
+            for name, _ in parse_qsl(parsed.query, keep_blank_values=True)
+        )
+        if (
+            parsed.scheme != "https"
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+            or has_sensitive_query
+        ):
             raise ValueError("notification links must be absolute HTTPS URLs without credentials")
         return value
 
