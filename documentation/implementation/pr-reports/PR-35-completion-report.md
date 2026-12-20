@@ -8,6 +8,8 @@ The registry supports create, retrieve, list/filter, safe update and delete, lif
 
 An independent review found that the public `update()` path allowed callers to replace `status` and lifecycle timestamps without calling `validate_transition()`, bypassing the forward-only state machine. This correction restricts `update()` to descriptive fields only and adds defence-in-depth validation at the repository boundary. The defect is closed by design: no public update path can write a lifecycle column, and `transition()` remains the only status-changing operation.
 
+**Final correction commit SHA:** `c2f40a6a20e3848c6074865bd720b6dd6f6a74f2`. Any later documentation-only commit SHA is recorded in the PR description and the public execution report.
+
 ## Objectives and Scope
 
 Objective: provide persistent experiment traceability with validated lifecycle transitions for the first research mission.
