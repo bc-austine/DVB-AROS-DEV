@@ -25,6 +25,8 @@ Added provider-neutral Pydantic contracts in `src/dvbaros/notifications.py`, a t
 
 - `src/dvbaros/notifications.py`
 - `src/dvbaros/persistence/notification_repository.py`
+- `src/dvbaros/services/notification_service.py`
+- `src/dvbaros/services/notification_worker.py`
 - `src/dvbaros/persistence/database.py`
 - `tests/unit/test_notification_outbox.py`
 - `tests/unit/test_schema_v2.py`
@@ -36,15 +38,15 @@ The outbox is provider-neutral and does not import ntfy or any network client. I
 
 ## Tests Executed
 
-Added deterministic unit tests covering duplicate enqueue, atomic claim state, provider acceptance versus confirmed delivery, bounded retries, stale-claim recovery, invalid transitions, required task/phase identity and HTTPS-only links. Existing schema migration tests were updated to expect schema v4 and to verify the new table.
+Added deterministic unit tests covering duplicate enqueue, atomic claim state, provider acceptance versus confirmed delivery, bounded retries, stale-claim recovery, invalid transitions, required task/phase identity, HTTPS-only links, mock delivery, provider exceptions and retry scheduling. Existing schema migration tests were updated to expect schema v4 and to verify the new table.
 
 ## Test Results
 
-The first PR CI run exposed one stale schema-version assertion in the version-1 migration test: the implementation correctly migrated to schema v4 while that assertion still expected v3. The assertion has been corrected. The failing run is recorded at https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50639014386. A subsequent run is required; no passing result is claimed yet.
+An initial PR CI run exposed a stale schema-version assertion in the version-1 migration test; that assertion was corrected. The latest PR run, https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50639132143, passed on Python 3.11, 3.12 and 3.13. Each matrix job reported 171 passed. The PR completion-report validation job also passed.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow is expected to run the Python test matrix and compilation checks. No separate linter or type checker has been added or claimed.
+Verified in the latest PR CI run: the Python test matrix passed on 3.11, 3.12 and 3.13 (171 tests per version); Python compilation and OpenCode workflow YAML validation passed; PR completion report validation passed. No separate linter or type checker has been added or claimed.
 
 ## Security and Secrets Checks
 
@@ -54,11 +56,11 @@ The new notification contract excludes credentials and approval tokens. URLs mus
 
 Pull request: https://github.com/bc-austine/DVB-AROS-DEV/pull/22
 
-Initial GitHub Actions run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50639003403
+Latest verified GitHub Actions run: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50639132143 (all four jobs passed). Earlier stale-assertion failure and its correction are preserved in the workflow history.
 
 ## Known Limitations
 
-The ntfy provider adapter, worker loop, exponential-backoff policy, delivery audit integration and dashboard visibility are not included yet. This increment does not prove Android handset delivery. It uses no paid service and introduces no external dependency.
+The ntfy provider adapter, delivery audit integration, task/phase event wiring and dashboard visibility are not included yet. This increment does not prove Android handset delivery. It uses no paid service and introduces no external dependency. The worker uses an injectable provider protocol and deterministic mock.
 
 ## Outstanding Issues and Blockers
 
