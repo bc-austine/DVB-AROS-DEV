@@ -161,6 +161,6 @@ jobs:
             echo "- Action type: `$ACTION_TYPE`"
             echo "- Exact commit: `$TARGET_COMMIT`"
             echo "- Identity: `$ACTOR`"
-            echo "- Full action reference and rationale: retained in the restricted workflow artefact."
+            echo "- Full action reference and rationale: retained in the workflow artefact; do not enter secrets or sensitive information."
             echo "- Side effects: none"
           } >> "$GITHUB_STEP_SUMMARY"
