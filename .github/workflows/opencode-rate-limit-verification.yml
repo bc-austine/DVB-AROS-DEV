@@ -28,7 +28,6 @@ jobs:
       contents: read
     env:
       OPENCODE_MODEL: ${{ inputs.model }}
-      OPENCODE_AUTH_JSON: ${{ secrets.OPENCODE_AUTH_JSON }}
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -38,23 +37,18 @@ jobs:
       - name: Install pinned OpenCode CLI
         run: npm install --global @opencode/cli@2.6.4
 
-      - name: Prepare isolated authenticated OpenCode home
+      - name: Prepare isolated signed-out OpenCode home
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${OPENCODE_AUTH_JSON:-}" ]; then
-            echo "::error::Repository secret OPENCODE_AUTH_JSON is missing. Add the OpenCode auth.json contents as this secret before running the test."
-            exit 1
-          fi
+          # OpenCode's hosted free tier supports signed-out use. Start with a
+          # clean HOME so no runner credentials or local auth store can leak in.
           export HOME="${RUNNER_TEMP}/opencode-home"
-          mkdir -p "$HOME/.local/share/opencode" "${RUNNER_TEMP}/opencode-rate-limit"
-          chmod 700 "$HOME" "$HOME/.local" "$HOME/.local/share" "$HOME/.local/share/opencode"
-          printf '%s' "$OPENCODE_AUTH_JSON" > "$HOME/.local/share/opencode/auth.json"
-          chmod 600 "$HOME/.local/share/opencode/auth.json"
+          mkdir -p "$HOME" "${RUNNER_TEMP}/opencode-rate-limit"
+          chmod 700 "$HOME"
           echo "HOME=$HOME" >> "$GITHUB_ENV"
           echo "OPENCODE_OUTPUT_DIR=${RUNNER_TEMP}/opencode-rate-limit" >> "$GITHUB_ENV"
-          unset OPENCODE_AUTH_JSON
-          echo "Isolated OpenCode authentication file prepared; secret contents withheld."
+          echo "Prepared a clean signed-out OpenCode environment; no account secret is required."
 
       - name: Run baseline inference without WARP
         id: baseline
@@ -117,14 +111,6 @@ jobs:
           from pathlib import Path
 
           root = Path(os.environ["OPENCODE_OUTPUT_DIR"])
-          secrets = [os.environ.get("OPENCODE_AUTH_JSON", "")]
-          def clean(s):
-              s = re.sub(r'(?i)(authorization|api[_-]?key|access[_-]?token|password|secret)(["\s:=]+)[^\s,"}]+', r'\1\2[REDACTED]', s)
-              for secret in secrets:
-                  if secret:
-                      s = s.replace(secret, "[REDACTED]")
-              return s[:20000]
-
           def inspect(name, marker):
               out = (root / f"{name}.stdout").read_text(errors="replace") if (root / f"{name}.stdout").exists() else ""
               err = (root / f"{name}.stderr").read_text(errors="replace") if (root / f"{name}.stderr").exists() else ""
