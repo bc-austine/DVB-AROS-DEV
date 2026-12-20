@@ -12,10 +12,14 @@ from datetime import datetime
 from typing import Any
 
 from dvbaros.domain.enums import ExperimentStatus
-from dvbaros.domain.experiment import ExperimentRecord
+from dvbaros.domain.experiment import ExperimentRecord, validate_transition
 from dvbaros.domain.models import ExperimentResult, ExperimentSpecification, _to_utc
 from dvbaros.persistence.database import Database
-from dvbaros.persistence.errors import DuplicateRecordError, RecordNotFoundError
+from dvbaros.persistence.errors import (
+    DuplicateRecordError,
+    ImmutableExperimentFieldError,
+    RecordNotFoundError,
+)
 from dvbaros.persistence.repositories import (
     BaseRepository,
     _json,
@@ -107,6 +111,24 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         "evidence_metadata",
     )
     _COLUMNS = _SPEC_COLUMNS + _LIFECYCLE_COLUMNS
+
+    # Only descriptive fields may be replaced by the general update path.
+    # Identity, creation metadata and every lifecycle column are reserved for
+    # the validated transition path in ExperimentRegistryService.
+    _DETAIL_COLUMNS = tuple(
+        column
+        for column in _SPEC_COLUMNS
+        if column not in {"id", "created_at", "status"}
+    )
+    _PROTECTED_COLUMNS = (
+        "id",
+        "created_at",
+        "status",
+        "updated_at",
+        "started_at",
+        "ended_at",
+        "evidence_metadata",
+    )
 
     _RESULT_COLUMNS = (
         "id",
@@ -223,15 +245,38 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
     def update(
         self, record: ExperimentRecord, *, connection: sqlite3.Connection | None = None
     ) -> ExperimentRecord:
-        assignments = ", ".join(f"{column} = :{column}" for column in self._COLUMNS[1:])
-        sql = f"UPDATE experiment_records SET {assignments} WHERE id = :id"
+        """Replace only descriptive fields of an existing experiment.
+
+        Identity, creation metadata and all lifecycle state (status, run-window
+        timestamps and evidence metadata) are immutable on this path. Protected
+        values are compared with the persisted record inside one transaction,
+        and the generated SQL never lists them in its SET clause. Lifecycle
+        changes must go through :meth:`update_status`, which validates them, or
+        the service's ``transition()`` method.
+        """
+        experiment_id = record.specification.id
         with self._transaction(connection) as active:
-            cursor = active.execute(sql, self._params(record))
-            if cursor.rowcount == 0:
-                raise RecordNotFoundError(
-                    f"experiment {record.specification.id!r} not found"
+            row = active.execute(
+                "SELECT * FROM experiment_records WHERE id = ?", (experiment_id,)
+            ).fetchone()
+            if row is None:
+                raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
+            persisted = self._params(self._model(row))
+            proposed = self._params(record)
+            if any(
+                persisted[column] != proposed[column]
+                for column in self._PROTECTED_COLUMNS
+            ):
+                raise ImmutableExperimentFieldError(
+                    "update() cannot change experiment identity, creation metadata "
+                    "or lifecycle fields"
                 )
-        return record
+            assignments = ", ".join(
+                f"{column} = :{column}" for column in self._DETAIL_COLUMNS
+            )
+            sql = f"UPDATE experiment_records SET {assignments} WHERE id = :id"
+            active.execute(sql, proposed)
+        return self.get(experiment_id, connection=connection)  # type: ignore[return-value]
 
     def update_status(
         self,
@@ -243,8 +288,27 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         ended_at: datetime | None = None,
         connection: sqlite3.Connection | None = None,
     ) -> None:
-        """Update lifecycle columns atomically with explicit, bound parameters."""
+        """Update lifecycle columns atomically with explicit, bound parameters.
+
+        Both the forward transition rule and the resulting status/window
+        consistency are validated against the persisted record before any write,
+        so direct repository use cannot bypass the service's guarantees.
+        """
         with self._transaction(connection) as active:
+            row = active.execute(
+                "SELECT * FROM experiment_records WHERE id = ?", (experiment_id,)
+            ).fetchone()
+            if row is None:
+                raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
+            current = self._model(row)
+            validate_transition(current.specification.status, status)
+            ExperimentRecord(
+                specification=current.specification.model_copy(update={"status": status}),
+                updated_at=_utc_text(updated_at),  # type: ignore[arg-type]
+                started_at=_utc_text(started_at),
+                ended_at=_utc_text(ended_at),
+                evidence_metadata=current.evidence_metadata,
+            )
             cursor = active.execute(
                 "UPDATE experiment_records SET status = ?, updated_at = ?, "
                 "started_at = ?, ended_at = ? WHERE id = ?",

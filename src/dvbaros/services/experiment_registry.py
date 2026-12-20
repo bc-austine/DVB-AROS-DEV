@@ -91,7 +91,15 @@ class ExperimentRegistryService:
         )
 
     def update(self, record: ExperimentRecord) -> ExperimentRecord:
-        """Replace a stored record atomically after domain validation."""
+        """Replace only descriptive fields of a stored experiment.
+
+        This is deliberately *not* a lifecycle API. Identity, creation metadata,
+        status, run-window timestamps and evidence metadata are immutable here;
+        attempting to change any of them raises ``ImmutableExperimentFieldError``
+        and leaves the database unchanged. Use :meth:`transition` for every
+        status change so the forward-only rules, timestamps and result record
+        are written together in one validated transaction.
+        """
         return self._repository.update(record)
 
     def delete(self, experiment_id: str) -> None:

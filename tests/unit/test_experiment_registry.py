@@ -67,6 +67,40 @@ def test_experiment_record_validates_timestamp_ordering() -> None:
         )
 
 
+def test_experiment_record_requires_a_status_consistent_run_window() -> None:
+    with pytest.raises(
+        ValidationError, match="planned experiments must not have run timestamps"
+    ):
+        ExperimentRecord(
+            specification=make_spec(),
+            updated_at=FIXED_NOW,
+            started_at=FIXED_NOW,
+        )
+    with pytest.raises(
+        ValidationError, match="running experiments require started_at"
+    ):
+        ExperimentRecord(
+            specification=make_spec(status=ExperimentStatus.RUNNING),
+            updated_at=FIXED_NOW,
+        )
+    with pytest.raises(
+        ValidationError, match="terminal experiments require a complete run window"
+    ):
+        ExperimentRecord(
+            specification=make_spec(status=ExperimentStatus.COMPLETED),
+            updated_at=FIXED_NOW + timedelta(minutes=2),
+            started_at=FIXED_NOW + timedelta(minutes=1),
+        )
+
+    consistent = ExperimentRecord(
+        specification=make_spec(status=ExperimentStatus.COMPLETED),
+        updated_at=FIXED_NOW + timedelta(minutes=2),
+        started_at=FIXED_NOW + timedelta(minutes=1),
+        ended_at=FIXED_NOW + timedelta(minutes=2),
+    )
+    assert consistent.specification.status is ExperimentStatus.COMPLETED
+
+
 def test_secret_like_keys_are_rejected_without_disclosure() -> None:
     secret_value = "unit-test-only-value"
     with pytest.raises(ValidationError) as exc:

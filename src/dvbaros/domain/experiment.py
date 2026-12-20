@@ -99,4 +99,14 @@ class ExperimentRecord(FoundationModel):
                 raise ValueError("ended_at requires started_at")
             if self.ended_at < self.started_at:
                 raise ValueError("ended_at must not precede started_at")
+
+        status = self.specification.status
+        if status is ExperimentStatus.PLANNED:
+            if self.started_at is not None or self.ended_at is not None:
+                raise ValueError("planned experiments must not have run timestamps")
+        elif status is ExperimentStatus.RUNNING:
+            if self.started_at is None:
+                raise ValueError("running experiments require started_at")
+        elif self.started_at is None or self.ended_at is None:
+            raise ValueError("terminal experiments require a complete run window")
         return self
