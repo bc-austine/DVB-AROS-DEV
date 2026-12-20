@@ -4,7 +4,7 @@
 
 This increment closes a stale-evidence acceptance defect. Task acceptance previously queried only records whose status was PASSED and then selected the latest among those records. A newer failed quality-gate run was therefore ignored when an older passing record existed.
 
-Acceptance now selects the latest quality-gate record regardless of status and requires that latest record to be PASSED. A regression test covers an older passing result followed by a newer failed result.
+Acceptance now selects the latest quality-gate record regardless of status and requires that latest record to be PASSED. EvidenceRepository also orders equal captured_at timestamps by SQLite rowid descending, preserving insertion order for records created within the same timestamp resolution. A regression test covers an older passing result followed by a newer failed result with identical timestamps.
 
 ## Objectives and Scope
 
@@ -33,12 +33,13 @@ The regression test adds an older PASSED record and a newer FAILED record for a 
 ## Files Changed
 
 - src/dvbaros/services/orchestrator.py
+- src/dvbaros/persistence/evidence_repository.py
 - tests/unit/test_orchestrator.py
 - documentation/implementation/pr-reports/PR-19-completion-report.md
 
 ## Architecture and Design Decisions
 
-Evidence remains append-only. The acceptance service, rather than the persistence query, enforces the rule that the newest quality-gate result is authoritative. No database migration or evidence-record field is required.
+Evidence remains append-only. The acceptance service enforces that the newest quality-gate result is authoritative. The repository orders records by captured_at descending and rowid descending as a tie-breaker. No schema migration or evidence-record field is required.
 
 The comparison uses the repository's existing captured_at ordering. This increment addresses the identified case where a later failed result was hidden by a status-filtered query; it does not introduce code-commit provenance or remote artefact attestation.
 
@@ -50,9 +51,7 @@ No local test execution is claimed. GitHub Actions is the verification environme
 
 ## Test Results
 
-The new test is expected to fail against the previous implementation because the status-filtered query would return the older passing record. It is expected to pass after the change because the newer failed record is selected and rejected.
-
-The full existing test suite and Python compilation checks must pass in GitHub Actions before this PR is considered technically verified. Results will be recorded from actual workflow evidence.
+The first CI run exposed an additional equal-timestamp ordering issue: the existing lifecycle test creates failed and passing records under a fixed clock, and ID-based tie-breaking could select the earlier failure. The repository ordering was corrected to use insertion order for equal timestamps. The updated full test suite and Python compilation checks must pass in GitHub Actions before this PR is considered technically verified. Results will be recorded from actual workflow evidence.
 
 ## Static Analysis and Quality Checks
 
@@ -60,15 +59,15 @@ The repository CI workflow compiles src, tests and scripts, validates the OpenCo
 
 ## Security and Secrets Checks
 
-No credentials, tokens, passwords, private keys, network calls, subprocess execution or new dependencies were introduced. The change strengthens acceptance evidence handling without modifying approval authority or external access.
+No credentials, tokens, passwords, private keys, network calls, subprocess execution or new dependencies were introduced. The change strengthens acceptance evidence handling without modifying approval authority or external access. The tie-breaker uses SQLite's built-in rowid and introduces no new dependency or schema change.
 
 ## CI/CD Evidence
 
-Pull request #19 targets feat/phases-2-8-mvp-integration. Source and regression-test commits are present on fix/reject-stale-quality-gate-evidence. CI evidence is pending and will be recorded after the workflow run completes.
+Pull request #19 targets feat/phases-2-8-mvp-integration. The first run (50626133340) passed report validation and Python 3.13 but exposed the equal-timestamp evidence ordering defect in the Python 3.11 and 3.12 test jobs. The insertion-order tie-breaker correction is now committed; updated CI evidence is pending.
 
 ## Known Limitations
 
-This change checks the latest quality-gate record using the existing captured_at ordering. It does not bind evidence cryptographically to a source commit, verify remote artefact contents or establish real Project Director identity. Those capabilities remain outside this local deterministic MVP increment.
+This change checks the latest quality-gate record using captured_at and insertion order for ties. It does not bind evidence cryptographically to a source commit, verify remote artefact contents or establish real Project Director identity. Those capabilities remain outside this local deterministic MVP increment.
 
 ## Outstanding Issues and Blockers
 
