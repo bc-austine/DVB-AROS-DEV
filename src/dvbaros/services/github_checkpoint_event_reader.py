@@ -185,7 +185,7 @@ class GitHubCheckpointEventReader:
                 if not isinstance(encoded, str):
                     raise GitHubCheckpointReaderError("notification event blob content is missing")
                 try:
-                    raw = base64.b64decode(encoded, validate=True)
+                    raw = base64.b64decode("".join(encoded.split()), validate=True)
                     snapshot = json.loads(raw.decode("utf-8"))
                     if not isinstance(snapshot, Mapping) or snapshot.get("schema_version") != 1:
                         raise ValueError("unsupported snapshot schema")
