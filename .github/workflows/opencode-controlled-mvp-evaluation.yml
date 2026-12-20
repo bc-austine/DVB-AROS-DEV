@@ -96,6 +96,12 @@ jobs:
           Use completed only if the requested evaluation was actually completed and the required checks were run. Otherwise use partial or blocked.
           EOF
 
+      - name: Validate provider diagnostics and evaluation policy
+        run: >-
+          python -m pytest
+          tests/unit/test_provider_diagnostics.py
+          tests/unit/test_opencode_evaluation_policy.py
+
       - name: Execute OpenCode evaluation with exact shell permissions
         id: evaluation
         env:
