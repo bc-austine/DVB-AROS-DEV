@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from dvbaros.notifications import NotificationProvider
 from dvbaros.persistence.database import Database
@@ -21,6 +21,15 @@ from dvbaros.services.notification_worker import (
     NotificationDeliveryWorker,
     NotificationWorkerResult,
 )
+
+
+
+
+
+class NotificationEventSnapshotSource(Protocol):
+    """Read-only source of versioned notification event snapshots."""
+
+    def read_event_snapshots(self) -> list[Mapping[str, Any]]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,13 +62,11 @@ def run_notification_cycle(
         raise ValueError("delivery_limit must be positive")
 
     outbox = NotificationOutboxRepository(database)
-    snapshots_imported = snapshot_duplicates = 0
-    for snapshot in event_snapshots:
-        result = NotificationEventSnapshotService.import_event(outbox, snapshot)
-        if result.created:
-            snapshots_imported += 1
-        else:
-            snapshot_duplicates += 1
+    import_results = NotificationEventSnapshotService.import_events(
+        outbox, event_snapshots
+    )
+    snapshots_imported = sum(result.created for result in import_results)
+    snapshot_duplicates = len(import_results) - snapshots_imported
 
     bridge = AuditNotificationBridge(
         database, AuditEventRepository(database), outbox
@@ -81,4 +88,34 @@ def run_notification_cycle(
         worker=worker_result,
         snapshots_imported=snapshots_imported,
         snapshot_duplicates=snapshot_duplicates,
+    )
+
+
+def run_notification_cycle_from_source(
+    database: Database,
+    source: NotificationEventSnapshotSource,
+    *,
+    provider: NotificationProvider | None = None,
+    bridge_limit: int = 100,
+    delivery_limit: int = 10,
+    now: datetime | None = None,
+) -> NotificationCycleResult:
+    """Discover snapshots from a read-only source, import them and run a cycle.
+
+    A source failure is propagated before any outbox or audit state is changed.
+    The GitHub implementation is restricted to the DEV checkpoint repository.
+    """
+    if bridge_limit < 1:
+        raise ValueError("bridge_limit must be positive")
+    if provider is not None and delivery_limit < 1:
+        raise ValueError("delivery_limit must be positive")
+
+    snapshots = source.read_event_snapshots()
+    return run_notification_cycle(
+        database,
+        provider=provider,
+        event_snapshots=snapshots,
+        bridge_limit=bridge_limit,
+        delivery_limit=delivery_limit,
+        now=now,
     )

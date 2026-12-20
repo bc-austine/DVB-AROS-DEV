@@ -42,47 +42,62 @@ class NotificationOutboxRepository:
         self, event: NotificationEvent, *, max_attempts: int = 5
     ) -> tuple[NotificationOutboxRecord, bool]:
         """Insert once by stable event ID; return the existing record on duplicates."""
+        return self.enqueue_many([event], max_attempts=max_attempts)[0]
+
+    def enqueue_many(
+        self,
+        events: list[NotificationEvent] | tuple[NotificationEvent, ...],
+        *,
+        max_attempts: int = 5,
+    ) -> list[tuple[NotificationOutboxRecord, bool]]:
+        """Atomically enqueue a validated batch and reject conflicting duplicate IDs."""
         if not 1 <= max_attempts <= 20:
             raise ValueError("max_attempts must be between 1 and 20")
+        if not events:
+            return []
+
         now = utc_now().isoformat()
+        results: list[tuple[NotificationOutboxRecord, bool]] = []
         with self._database.transaction() as connection:
-            cursor = connection.execute(
-                """
-                INSERT INTO notification_outbox
-                (event_id, event_json, delivery_status, attempts, max_attempts,
-                 available_at, created_at, updated_at)
-                VALUES (?, ?, ?, 0, ?, ?, ?, ?)
-                ON CONFLICT(event_id) DO NOTHING
-                """,
-                (
-                    event.event_id,
-                    json.dumps(event.model_dump(mode="json"), sort_keys=True),
-                    NotificationDeliveryStatus.PENDING.value,
-                    max_attempts,
-                    event.created_at_utc.isoformat(),
-                    now,
-                    now,
-                ),
-            )
-            row = connection.execute(
-                "SELECT * FROM notification_outbox WHERE event_id = ?",
-                (event.event_id,),
-            ).fetchone()
-            if row is None:
-                raise RuntimeError("notification outbox insert could not be retrieved")
-            created = cursor.rowcount == 1
-            if not created:
-                incoming_payload = event.model_dump(mode="json")
-                existing_payload = json.loads(row["event_json"])
-                # Creation timestamps may be generated afresh by a retrying caller;
-                # the stable event ID and substantive payload define idempotency.
-                incoming_payload.pop("created_at_utc", None)
-                existing_payload.pop("created_at_utc", None)
-                if incoming_payload != existing_payload:
-                    raise ValueError(
-                        "notification event ID already exists with different payload"
-                    )
-            return self._record(row), created
+            for event in events:
+                cursor = connection.execute(
+                    """
+                    INSERT INTO notification_outbox
+                    (event_id, event_json, delivery_status, attempts, max_attempts,
+                     available_at, created_at, updated_at)
+                    VALUES (?, ?, ?, 0, ?, ?, ?, ?)
+                    ON CONFLICT(event_id) DO NOTHING
+                    """,
+                    (
+                        event.event_id,
+                        json.dumps(event.model_dump(mode="json"), sort_keys=True),
+                        NotificationDeliveryStatus.PENDING.value,
+                        max_attempts,
+                        event.created_at_utc.isoformat(),
+                        now,
+                        now,
+                    ),
+                )
+                row = connection.execute(
+                    "SELECT * FROM notification_outbox WHERE event_id = ?",
+                    (event.event_id,),
+                ).fetchone()
+                if row is None:
+                    raise RuntimeError("notification outbox insert could not be retrieved")
+                created = cursor.rowcount == 1
+                if not created:
+                    incoming_payload = event.model_dump(mode="json")
+                    existing_payload = json.loads(row["event_json"])
+                    # Creation timestamps may be generated afresh by a retrying caller;
+                    # the stable event ID and substantive payload define idempotency.
+                    incoming_payload.pop("created_at_utc", None)
+                    existing_payload.pop("created_at_utc", None)
+                    if incoming_payload != existing_payload:
+                        raise ValueError(
+                            "notification event ID already exists with different payload"
+                        )
+                results.append((self._record(row), created))
+        return results
 
     def get(self, event_id: str) -> NotificationOutboxRecord | None:
         with self._database.transaction() as connection:

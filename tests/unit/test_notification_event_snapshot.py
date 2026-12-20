@@ -87,3 +87,38 @@ def test_event_snapshot_rejects_conflicting_reuse_of_event_id() -> None:
             )
     finally:
         database.close()
+
+
+
+def test_snapshot_batch_validates_all_items_before_any_outbox_write() -> None:
+    database, outbox = make_outbox()
+    try:
+        valid = NotificationEventSnapshotService.export_event(make_event("evt-atomic-valid"))
+        invalid = {"schema_version": 1, "event": {"event_id": "missing-required-fields"}}
+
+        with pytest.raises(NotificationEventSnapshotError, match="invalid"):
+            NotificationEventSnapshotService.import_events(outbox, [valid, invalid])
+
+        assert outbox.list() == []
+    finally:
+        database.close()
+
+
+def test_snapshot_batch_rolls_back_conflicting_duplicate_event_ids() -> None:
+    database, outbox = make_outbox()
+    try:
+        original = make_event("evt-atomic-conflict")
+        conflicting = original.model_copy(
+            update={"summary": "Conflicting event content must roll back the batch."}
+        )
+        snapshots = [
+            NotificationEventSnapshotService.export_event(original),
+            NotificationEventSnapshotService.export_event(conflicting),
+        ]
+
+        with pytest.raises(ValueError, match="different payload"):
+            NotificationEventSnapshotService.import_events(outbox, snapshots)
+
+        assert outbox.list() == []
+    finally:
+        database.close()

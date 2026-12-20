@@ -24,6 +24,7 @@ from dvbaros.notifications import (
 )
 from dvbaros.persistence.database import Database
 from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
+from dvbaros.services.notification_event_index import NotificationEventIndexService
 from dvbaros.services.execution_reporting import ExecutionReportingError, validate_changed_paths
 
 
@@ -546,8 +547,51 @@ def main() -> int:
     run(["git", "add", "--", notification_event_rel.as_posix()])
     run(["git", "commit", "-m", "aros: persist AFNB execution notification event"])
     run(["git", "push", "origin", branch])
+
+    # Maintain one bounded read-only index so Operations Plane discovery needs
+    # one GitHub API read rather than walking every execution branch.
+    event_commit = run(["git", "rev-parse", "HEAD"])
+    index_branch = "aros/notification-events"
+    try:
+        run([
+            "git",
+            "fetch",
+            "origin",
+            f"refs/heads/{index_branch}:refs/remotes/origin/{index_branch}",
+        ])
+        index_base = f"origin/{index_branch}"
+    except subprocess.CalledProcessError:
+        index_base = f"origin/{args.base_ref}"
+    run(["git", "switch", "--create", index_branch, index_base])
+    index_path = Path(".aros/notifications/index.json")
+    if index_path.is_file():
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+    else:
+        index_data = NotificationEventIndexService.empty_index()
+    event_snapshot = {
+        "schema_version": 1,
+        "event": notification_event.model_dump(mode="json"),
+    }
+    updated_index, index_added = NotificationEventIndexService.append(
+        index_data,
+        snapshot=event_snapshot,
+        source_branch=branch,
+        source_commit=event_commit,
+        source_path=notification_event_rel.as_posix(),
+    )
+    if index_added:
+        write_json(index_path, updated_index)
+        run(["git", "add", "--", index_path.as_posix()])
+        run(["git", "commit", "-m", f"aros: index AFNB event {notification_event.event_id}"])
+        run(["git", "push", "origin", index_branch])
+
     if pr_url:
-        body += chr(10) + chr(10) + f"AFNB event: `{notification_event_rel.as_posix()}`"
+        body += (
+            chr(10) + chr(10)
+            + f"AFNB event: `{notification_event_rel.as_posix()}`"
+            + chr(10)
+            + f"AFNB central index: `{index_path.as_posix()}` on branch `{index_branch}`"
+        )
         body_path.write_text(body, encoding="utf-8")
         run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
 

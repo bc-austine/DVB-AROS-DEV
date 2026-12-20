@@ -12,7 +12,10 @@ from dvbaros.notifications import (
 from dvbaros.services.notification_event_snapshot import NotificationEventSnapshotService
 from dvbaros.persistence.notification_repository import NotificationOutboxRepository
 from dvbaros.services.audit_service import AuditService
-from dvbaros.services.notification_runtime import run_notification_cycle
+from dvbaros.services.notification_runtime import (
+    run_notification_cycle,
+    run_notification_cycle_from_source,
+)
 
 
 def record_completed_task(database) -> None:
@@ -107,3 +110,42 @@ def test_runtime_imports_durable_runner_events_idempotently(memory_database) -> 
     assert record is not None
     assert record.event.event_type is NotificationEventType.TASK_PARTIAL
     assert record.delivery_status is NotificationDeliveryStatus.PENDING
+
+
+
+def test_runtime_discovers_and_imports_events_from_read_only_source(memory_database) -> None:
+    event = NotificationEvent(
+        event_id="opencode-source-runtime",
+        event_type=NotificationEventType.TASK_COMPLETED,
+        task_id="TASK-SOURCE",
+        status="completed",
+        summary="Source-discovered event is ready for review.",
+    )
+    snapshot = NotificationEventSnapshotService.export_event(event)
+
+    class Source:
+        def read_event_snapshots(self):
+            return [snapshot]
+
+    result = run_notification_cycle_from_source(memory_database, Source())
+
+    assert result.snapshots_imported == 1
+    assert result.snapshot_duplicates == 0
+    assert result.worker is None
+    record = NotificationOutboxRepository(memory_database).get(event.event_id)
+    assert record is not None
+    assert record.delivery_status is NotificationDeliveryStatus.PENDING
+
+
+
+def test_source_runtime_rejects_invalid_limits_before_remote_read(memory_database) -> None:
+    class UnavailableSource:
+        def read_event_snapshots(self):
+            raise AssertionError("source must not be read for invalid arguments")
+
+    with pytest.raises(ValueError, match="bridge_limit must be positive"):
+        run_notification_cycle_from_source(
+            memory_database, UnavailableSource(), bridge_limit=0
+        )
+
+    assert NotificationOutboxRepository(memory_database).list() == []
