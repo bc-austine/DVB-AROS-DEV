@@ -24,7 +24,7 @@ class NotificationEventIndexService:
     """Validate and append snapshots without dropping older notification events."""
 
     SCHEMA_VERSION = 1
-    MAX_EVENTS = 5000
+    MAX_EVENTS = 500
 
     @classmethod
     def empty_index(cls) -> dict[str, Any]:
