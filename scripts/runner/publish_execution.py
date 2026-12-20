@@ -547,7 +547,7 @@ def main() -> int:
     run(["git", "commit", "-m", "aros: persist AFNB execution notification event"])
     run(["git", "push", "origin", branch])
     if pr_url:
-        body += f"\\n\\nAFNB event: `{notification_event_rel.as_posix()}`"
+        body += chr(10) + chr(10) + f"AFNB event: `{notification_event_rel.as_posix()}`"
         body_path.write_text(body, encoding="utf-8")
         run(["gh", "pr", "edit", pr_url, "--body-file", str(body_path)])
 
