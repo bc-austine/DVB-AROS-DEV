@@ -53,7 +53,7 @@ class NotificationBridgeCursorRepository:
             with self._database.transaction() as active:
                 self.advance(bridge_name, event, connection=active)
             return
-        occurred_at = event.occurred_at.isoformat()
+        occurred_at = event.model_dump(mode="json")["occurred_at"]
         current = self.get(bridge_name, connection=connection)
         if (occurred_at, event.id) <= (
             current.last_occurred_at,
