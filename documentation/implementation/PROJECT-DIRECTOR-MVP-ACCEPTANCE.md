@@ -1,6 +1,6 @@
 # DVB-AROS Local MVP — Project Director Acceptance Package
 
-**Review status:** Submitted for Project Director decision  
+**Review status:** Formally accepted for controlled evaluation only  
 **Candidate:** Phases 1–8 local deterministic MVP  
 **Target branch under review:** `feat/phases-2-8-mvp-integration`  
 **Production status:** No release or deployment authorised  
@@ -139,7 +139,11 @@ Keep OpenCode commissioning as a parallel, secondary workstream. Resolve the she
 
 ## 10. Decision record
 
-**Project Director decision:** Pending  
-**Decision date:** Pending  
-**Conditions / remediation required:** Pending  
-**Authorisation for release or deployment:** Not granted by this package
+**Project Director decision:** ACCEPTED — local deterministic MVP for controlled evaluation only.  
+**Decision date:** 20 December 2026.  
+**Conditions / remediation required:** Evaluation must remain local and controlled; use synthetic/test data; retain the documented dry-run boundaries; do not dispatch OpenCode against the integration branch while the shell-policy divergence remains unresolved. Record evaluation evidence and defects before proposing follow-on changes.  
+**Authorisation for merge to `main`:** Not granted.  
+**Authorisation for release or deployment:** Not granted.  
+**Authorisation for cross-account promotion or PROD changes:** Not granted; PROD must remain untouched.  
+
+The Project Director's formal decision was recorded in the PR #13 conversation on 20 December 2026. This acceptance does not approve or merge PR #13 or any other pull request.
