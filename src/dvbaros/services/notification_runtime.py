@@ -93,7 +93,6 @@ def run_notification_cycle(
     )
 
 
-
 def run_notification_cycle_from_source(
     database: Database,
     source: NotificationEventSnapshotSource,
