@@ -45,17 +45,15 @@ Approval is the authorisation boundary for operational task execution. Dependenc
 
 A regression test was added for an unauthorised dispatch request where the target task has an unmet hard dependency. It checks the exception, persisted task state, denial audit event and absence of a dependency-check event.
 
-No local test execution is claimed. GitHub Actions is the verification environment for this repository change.
+No local test execution is claimed. GitHub Actions run 50626043242 executed the full deterministic suite on Python 3.11, 3.12 and 3.13; each version reported 166 passed.
 
 ## Test Results
 
-The regression test is expected to fail against the previous ordering because the task would be moved to BLOCKED and TaskBlockedError would be raised before approval validation. It is expected to pass with the corrected ordering.
-
-The full existing test suite and Python compilation checks must pass in GitHub Actions before this PR is considered technically verified. Results will be recorded from actual workflow evidence.
+The regression test passed with the corrected ordering. The full suite reported 166 passed on Python 3.11, 3.12 and 3.13. All three jobs also passed Python compilation and OpenCode workflow YAML validation. Results will be recorded from actual workflow evidence.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow compiles src, tests and scripts, validates the OpenCode workflow YAML, and runs pytest on Python 3.11, 3.12 and 3.13. These checks are expected to run against the pull-request merge ref. No separate linter or type checker is configured for this increment.
+The repository CI workflow compiled src, tests and scripts, validated the OpenCode workflow YAML, and ran pytest on Python 3.11, 3.12 and 3.13. All checks passed in run 50626043242. No separate linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
@@ -63,7 +61,7 @@ No credentials, tokens, passwords, private keys, network calls, subprocess execu
 
 ## CI/CD Evidence
 
-Pull request #18 targets feat/phases-2-8-mvp-integration. Source and regression-test commits are present on fix/authorise-dispatch-before-blocking. CI evidence is pending and will be recorded after the workflow run completes.
+Pull request #18 targets feat/phases-2-8-mvp-integration. GitHub Actions run 50626043242 completed successfully: PR completion report validation passed; Python 3.11, 3.12 and 3.13 each reported 166 passed; compilation and workflow YAML validation passed. Run URL: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50626043242.
 
 ## Known Limitations
 
@@ -71,9 +69,7 @@ This correction protects the dispatch path. It does not introduce real identity 
 
 ## Outstanding Issues and Blockers
 
-1. Confirm the new regression test and full suite pass in GitHub Actions.
-2. Confirm Python 3.11, 3.12 and 3.13 jobs pass.
-3. Complete independent review of approval and audit ordering.
+1. Complete independent review of approval and audit ordering.
 4. Obtain explicit Project Director approval before any merge.
 
 ## Deviations from the Approved Task
