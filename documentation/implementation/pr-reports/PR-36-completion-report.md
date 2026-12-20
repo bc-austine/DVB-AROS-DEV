@@ -8,6 +8,8 @@ Typed Pydantic validation rejects malformed schemas, unsupported schema versions
 
 An independent review found that `schema_version: PositiveInt = 1` accepted any positive integer, including unsupported future versions. This correction makes version 1 the only accepted value using `Literal[1]` plus an explicit generic validator. All other values fail closed with a clear message that never echoes the rejected input. Valid version-1 manifests, including ones that omit the field, remain fully backward compatible.
 
+**Final correction commit SHA:** `72d7230bc40a9d219d67bbe0bc3e9d8758014773`. Any later documentation-only commit SHA is recorded in the PR description and the public execution report.
+
 ## Objectives and Scope
 
 Objective: provide a small, safe way to describe public datasets and verify local copies without network access or new dependencies.
