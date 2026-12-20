@@ -6,14 +6,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from tests.conftest import approve_for_test
+from datetime import timedelta
+
+from tests.conftest import FIXED_NOW, approve_for_test
 from dvbaros.domain.enums import (
     AuditActorType,
     AuditEventType,
     GatedActionType,
+    EvidenceStatus,
     TaskStatus,
 )
-from dvbaros.domain.models import Specialist, SpecialistRole, SpecialistStatus
+from dvbaros.domain.models import EvidenceRecord, Specialist, SpecialistRole, SpecialistStatus
 from dvbaros.services.approval_service import ApprovalAuthorityError, ApprovalDecision
 from dvbaros.services.quality_gate import QualityCommandProfile
 from dvbaros.services.orchestrator import (
@@ -194,6 +197,61 @@ def test_full_lifecycle_requires_evidence_and_approval(
         "approved",
         "completed",
     }
+
+
+def test_accept_rejects_older_pass_when_latest_quality_gate_failed(
+    mvp_harness: SimpleNamespace,
+) -> None:
+    _register_specialist(mvp_harness)
+    request_id = _enqueue(mvp_harness, "T-STALE-EVIDENCE")
+    mvp_harness.orchestrator.dispatch(
+        "T-STALE-EVIDENCE",
+        request_id=request_id,
+        specialist_id="S-1",
+        actor_id="test-agent",
+    )
+    mvp_harness.orchestrator.submit_result(
+        "T-STALE-EVIDENCE", actor_id="test-agent"
+    )
+
+    mvp_harness.evidence.add(
+        EvidenceRecord(
+            id="E-OLD-PASS",
+            task_id="T-STALE-EVIDENCE",
+            evidence_type="quality_gate",
+            status=EvidenceStatus.PASSED,
+            command="python -m pip check",
+            exit_code=0,
+            output_digest="old-passing-evidence",
+            captured_at=FIXED_NOW - timedelta(seconds=1),
+        )
+    )
+    mvp_harness.evidence.add(
+        EvidenceRecord(
+            id="E-NEW-FAIL",
+            task_id="T-STALE-EVIDENCE",
+            evidence_type="quality_gate",
+            status=EvidenceStatus.FAILED,
+            command="python -m pip check",
+            exit_code=1,
+            output_digest="new-failing-evidence",
+            captured_at=FIXED_NOW + timedelta(seconds=1),
+        )
+    )
+
+    with pytest.raises(
+        OrchestratorError, match="no passing quality-gate evidence from its latest run"
+    ):
+        mvp_harness.orchestrator.accept(
+            "T-STALE-EVIDENCE",
+            request_id=request_id,
+            actor_id="test-agent",
+        )
+
+    assert (
+        mvp_harness.orchestrator.get("T-STALE-EVIDENCE").status
+        is TaskStatus.VALIDATING
+    )
 
 
 def test_invalid_transition_is_rejected(mvp_harness: SimpleNamespace) -> None:
