@@ -70,6 +70,12 @@ class NotificationOutboxRepository:
             if row is None:
                 raise RuntimeError("notification outbox insert could not be retrieved")
             created = cursor.rowcount == 1
+            if not created:
+                expected = json.dumps(event.model_dump(mode="json"), sort_keys=True)
+                if row["event_json"] != expected:
+                    raise ValueError(
+                        "notification event ID already exists with different payload"
+                    )
             return self._record(row), created
 
     def get(self, event_id: str) -> NotificationOutboxRecord | None:
