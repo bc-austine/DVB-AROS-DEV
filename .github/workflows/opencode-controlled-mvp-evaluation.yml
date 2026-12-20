@@ -1,0 +1,146 @@
+name: OpenCode Controlled MVP Evaluation
+
+on:
+  push:
+    branches:
+      - evaluation/opencode-mvp-controlled
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencode-mvp-controlled-evaluation
+  cancel-in-progress: false
+
+jobs:
+  opencode-evaluation:
+    name: OpenCode full local MVP evaluation (read-only GitHub access)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out controlled evaluation baseline
+        uses: actions/checkout@v4
+        with:
+          ref: evaluation/opencode-mvp-controlled
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.6.4
+
+      - name: Prepare isolated OpenCode home
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "\${RUNNER_TEMP}/opencode-home"
+          echo "HOME=\${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
+
+      - name: Prepare bounded evaluation instruction
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "\${RUNNER_TEMP}/aros-evaluation-output"
+          cat > "\${RUNNER_TEMP}/mvp-evaluation-instruction.md" <<'EOF'
+          Conduct a rigorous, evidence-led controlled evaluation of the complete DVB-AROS Phases 1-8 local deterministic MVP at the checked-out commit.
+
+          This is an evaluation task, not an implementation task. Do not change application code, tests, configuration, workflows, dependencies or repository policy. The only new report you may create is:
+          documentation/implementation/evaluation-results/OPENCODE-CONTROLLED-MVP-EVALUATION.md
+
+          Inspect the architecture, service implementations, persistence/repositories, approval and audit paths, quality gate, checkpoint/recovery, specialist workforce, task orchestration/dependencies, dry-run coding/compute adapters, dashboard, runner security boundaries and their tests.
+
+          Execute every permitted full validation command that is relevant:
+          1. python -m pytest
+          2. python -m compileall -q src tests
+          3. python -m pip check
+          4. python scripts/run_mvp_demo.py
+
+          Do not claim a command passed unless you actually executed it and observed its exit code and output. The workflow has already installed dependencies; do not install anything else. No network calls, external services, paid models, credentials, production data, live provider calls, remote compute, deployment or production operations.
+
+          Evaluate at minimum:
+          - domain and persistence integrity;
+          - task lifecycle, dependency ordering and specialist assignment;
+          - approval enforcement, expiry/invalid decision behaviour and audit records;
+          - quality-gate allowlisting, trusted-root restrictions and evidence digests;
+          - checkpoint/handover persistence, database reopen and restore;
+          - dry-run coding-agent and compute boundaries;
+          - read-only dashboard visibility;
+          - runner credential isolation, path restrictions, report/checkpoint behaviour and exact-command OpenCode policy;
+          - test coverage gaps, failure modes and documented limitations.
+
+          Separate observed evidence from code-review inference. For each area, report PASS, FAIL, PARTIAL or NOT VERIFIED, with file/test references and actual command results. Record defects with severity (blocker, critical, major, minor, observation), reproduction details where possible, and recommended next steps. Do not invent runtime evidence.
+
+          The demo uses a test-only approval verifier; explicitly state that it is not real Project Director authentication. The MVP is not production-ready and has no live AI/provider or remote compute execution.
+
+          Create the evaluation report only after completing the checks. If the free model is unavailable or rate-limited, report BLOCKED honestly. Do not retry through a paid provider or bypass quota limits.
+
+          Before finishing, create .aros-runner/agent-result.json with exactly these fields:
+          {
+            "status": "completed, partial, or blocked",
+            "summary": "concise factual summary",
+            "blockers": [],
+            "tests_executed": [],
+            "limitations": []
+          }
+          Use completed only if the requested evaluation was actually completed and the required checks were run. Otherwise use partial or blocked.
+          EOF
+
+      - name: Execute OpenCode evaluation with exact shell permissions
+        id: evaluation
+        env:
+          AROS_TASK_ID: controlled-mvp-evaluation-001
+        shell: bash
+        run: |
+          set -euo pipefail
+          execution_id="$(python -c "import uuid; print(uuid.uuid4())")"
+          echo "execution_id=$execution_id" >> "$GITHUB_OUTPUT"
+          python scripts/runner/execute_opencode.py \
+            --task-id controlled-mvp-evaluation-001 \
+            --execution-id "$execution_id" \
+            --instruction-file "\${RUNNER_TEMP}/mvp-evaluation-instruction.md" \
+            --base-commit "$(git rev-parse HEAD)" \
+            --branch evaluation/opencode-mvp-controlled \
+            --allowed-path ".aros-runner/**" \
+            --allowed-path "documentation/implementation/evaluation-results/**" \
+            --max-files 3 \
+            --timeout-seconds 1800 \
+            --model opencode/big-pickle \
+            --output-dir "\${RUNNER_TEMP}/aros-evaluation-output"
+
+      - name: Upload OpenCode evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dvbaros-opencode-controlled-evaluation-\${{ github.run_id }}
+          path: |
+            \${{ runner.temp }}/aros-evaluation-output/
+            \${{ runner.temp }}/mvp-evaluation-instruction.md
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish evaluation summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## DVB-AROS OpenCode controlled evaluation"
+            echo
+            echo "- Branch: evaluation/opencode-mvp-controlled"
+            echo "- Task: controlled-mvp-evaluation-001"
+            echo "- Execution ID: \${{ steps.evaluation.outputs.execution_id || 'not recorded' }}"
+            echo "- Result: inspect the OpenCode execution report and evidence artefact."
+            echo "- No publisher job, PR creation, merge, release, deployment or PROD access is configured."
+          } >> "$GITHUB_STEP_SUMMARY"
