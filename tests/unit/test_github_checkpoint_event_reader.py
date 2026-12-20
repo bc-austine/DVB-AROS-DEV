@@ -13,8 +13,6 @@ from dvbaros.services.github_checkpoint_event_reader import (
 )
 
 
-COMMIT_SHA = "a" * 40
-BLOB_SHA = "b" * 40
 EXECUTION_ID = "123e4567-e89b-12d3-a456-426614174000"
 EVENT_PATH = (
     ".aros/checkpoints/TASK-123/"
@@ -22,7 +20,7 @@ EVENT_PATH = (
 )
 
 
-def snapshot() -> dict:
+def make_index() -> dict:
     event = NotificationEvent(
         event_id="opencode-reader-test",
         event_type=NotificationEventType.TASK_COMPLETED,
@@ -33,39 +31,38 @@ def snapshot() -> dict:
         checkpoint_id="checkpoint-reader",
         correlation_id="execution-reader",
     )
-    return {"schema_version": 1, "event": event.model_dump(mode="json")}
+    snapshot = {"schema_version": 1, "event": event.model_dump(mode="json")}
+    return {
+        "schema_version": 1,
+        "events": [
+            {
+                "source_branch": "agent/TASK-123-run",
+                "source_commit": "a" * 40,
+                "source_path": EVENT_PATH,
+                "snapshot": snapshot,
+            }
+        ],
+    }
 
 
 class FakeTransport:
-    def __init__(self, *, truncated: bool = False) -> None:
-        self.truncated = truncated
+    def __init__(self, payload=None, *, error=None) -> None:
+        self.payload = payload
+        self.error = error
         encoded = base64.b64encode(
-            json.dumps(snapshot()).encode("utf-8")
+            json.dumps(payload if payload is not None else make_index()).encode("utf-8")
         ).decode("ascii")
-        self.encoded = encoded[:40] + "\n" + encoded[40:]
+        self.content = encoded[:40] + "\n" + encoded[40:]
         self.calls: list[tuple[str, dict[str, str]]] = []
 
     def get_json(self, url, *, headers, timeout_seconds):
         self.calls.append((url, dict(headers)))
-        if "/branches?" in url:
-            return [
-                {"name": "agent/TASK-123-run", "commit": {"sha": COMMIT_SHA}},
-                {"name": "main", "commit": {"sha": "c" * 40}},
-            ]
-        if f"/git/trees/{COMMIT_SHA}" in url:
-            return {
-                "truncated": self.truncated,
-                "tree": [
-                    {"path": EVENT_PATH, "sha": BLOB_SHA, "type": "blob"},
-                    {"path": "../outside/notification-event.json", "sha": BLOB_SHA, "type": "blob"},
-                ],
-            }
-        if f"/git/blobs/{BLOB_SHA}" in url:
-            return {"encoding": "base64", "content": self.encoded}
-        raise AssertionError(f"Unexpected GitHub API request: {url}")
+        if self.error is not None:
+            raise self.error
+        return {"encoding": "base64", "content": self.content}
 
 
-def test_reader_discovers_and_validates_event_from_allowed_dev_branch() -> None:
+def test_reader_fetches_and_validates_central_dev_event_index() -> None:
     transport = FakeTransport()
     reader = GitHubCheckpointEventReader(token="read-only-token", transport=transport)
 
@@ -73,17 +70,28 @@ def test_reader_discovers_and_validates_event_from_allowed_dev_branch() -> None:
 
     assert len(events) == 1
     assert events[0]["event"]["event_id"] == "opencode-reader-test"
-    assert all(
-        headers["Authorization"] == "Bearer read-only-token"
-        for _, headers in transport.calls
+    assert len(transport.calls) == 1
+    url, headers = transport.calls[0]
+    assert DEV_REPOSITORY in url
+    assert ".aros/notifications/index.json" in url
+    assert "aros%2Fnotification-events" in url
+    assert headers["Authorization"] == "Bearer read-only-token"
+
+
+def test_reader_treats_missing_index_as_empty_event_source() -> None:
+    transport = FakeTransport(
+        error=GitHubCheckpointReaderError("not found", status_code=404)
     )
-    assert all(DEV_REPOSITORY in url for url, _ in transport.calls)
+    reader = GitHubCheckpointEventReader(transport=transport)
+
+    assert reader.read_event_snapshots() == []
 
 
-def test_reader_rejects_truncated_tree_instead_of_returning_partial_results() -> None:
-    reader = GitHubCheckpointEventReader(transport=FakeTransport(truncated=True))
+def test_reader_rejects_invalid_index_content() -> None:
+    transport = FakeTransport(payload={"schema_version": 77, "events": []})
+    reader = GitHubCheckpointEventReader(transport=transport)
 
-    with pytest.raises(GitHubCheckpointReaderError, match="truncated"):
+    with pytest.raises(GitHubCheckpointReaderError, match="invalid or conflicting"):
         reader.read_event_snapshots()
 
 
@@ -95,21 +103,20 @@ def test_reader_is_restricted_to_the_dev_repository() -> None:
 
 
 def test_reader_rejects_invalid_bounds() -> None:
-    with pytest.raises(ValueError, match="max_branches"):
-        GitHubCheckpointEventReader(max_branches=0)
+    with pytest.raises(ValueError, match="max_events"):
+        GitHubCheckpointEventReader(max_events=0)
 
 
 def test_reader_propagates_rate_limit_without_retry_or_token_disclosure() -> None:
-    class RateLimitedTransport:
-        def get_json(self, url, *, headers, timeout_seconds):
-            raise GitHubCheckpointReaderError(
-                "GitHub API returned HTTP 429.",
-                status_code=429,
-                retry_after_seconds=120,
-            )
-
+    transport = FakeTransport(
+        error=GitHubCheckpointReaderError(
+            "GitHub API returned HTTP 429.",
+            status_code=429,
+            retry_after_seconds=120,
+        )
+    )
     reader = GitHubCheckpointEventReader(
-        token="never-print-this-token", transport=RateLimitedTransport()
+        token="never-print-this-token", transport=transport
     )
     with pytest.raises(GitHubCheckpointReaderError) as error:
         reader.read_event_snapshots()
