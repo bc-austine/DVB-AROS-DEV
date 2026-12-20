@@ -47,15 +47,15 @@ The comparison uses the repository's existing captured_at ordering. This increme
 
 A regression test was added to create an older passing quality-gate record and a newer failing record, then attempt task acceptance. The expected behaviour is rejection with the task remaining VALIDATING.
 
-No local test execution is claimed. GitHub Actions is the verification environment for this repository change.
+No local test execution is claimed. GitHub Actions run 50626224863 executed the full deterministic suite on Python 3.11, 3.12 and 3.13; each version reported 166 passed.
 
 ## Test Results
 
-The first CI run exposed an additional equal-timestamp ordering issue: the existing lifecycle test creates failed and passing records under a fixed clock, and ID-based tie-breaking could select the earlier failure. The repository ordering was corrected to use insertion order for equal timestamps. The updated full test suite and Python compilation checks must pass in GitHub Actions before this PR is considered technically verified. Results will be recorded from actual workflow evidence.
+The first CI run exposed an additional equal-timestamp ordering issue: the existing lifecycle test creates failed and passing records under a fixed clock, and ID-based tie-breaking could select the earlier failure. The repository ordering was corrected to use insertion order for equal timestamps. The corrected run 50626224863 passed the full suite with 166 passed on Python 3.11, 3.12 and 3.13. Results will be recorded from actual workflow evidence.
 
 ## Static Analysis and Quality Checks
 
-The repository CI workflow compiles src, tests and scripts, validates the OpenCode workflow YAML, and runs pytest on Python 3.11, 3.12 and 3.13. These checks are expected to run against the pull-request merge ref. No separate linter or type checker is configured for this increment.
+The repository CI workflow compiled src, tests and scripts, validated the OpenCode workflow YAML, and ran pytest on Python 3.11, 3.12 and 3.13. All checks passed in run 50626224863. No separate linter or type checker is configured for this increment.
 
 ## Security and Secrets Checks
 
@@ -63,7 +63,7 @@ No credentials, tokens, passwords, private keys, network calls, subprocess execu
 
 ## CI/CD Evidence
 
-Pull request #19 targets feat/phases-2-8-mvp-integration. The first run (50626133340) passed report validation and Python 3.13 but exposed the equal-timestamp evidence ordering defect in the Python 3.11 and 3.12 test jobs. The insertion-order tie-breaker correction is now committed; updated CI evidence is pending.
+Pull request #19 targets feat/phases-2-8-mvp-integration. Initial run 50626133340 exposed the equal-timestamp ordering defect. Corrected run 50626224863 completed successfully: PR completion report validation passed; Python 3.11, 3.12 and 3.13 each reported 166 passed; compilation and workflow YAML validation passed. Run URL: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/50626224863.
 
 ## Known Limitations
 
@@ -71,9 +71,7 @@ This change checks the latest quality-gate record using captured_at and insertio
 
 ## Outstanding Issues and Blockers
 
-1. Confirm the stale-evidence regression test and full suite pass in GitHub Actions.
-2. Confirm Python 3.11, 3.12 and 3.13 jobs pass.
-3. Complete independent review of evidence ordering and acceptance semantics.
+1. Complete independent review of evidence ordering and acceptance semantics.
 4. Obtain explicit Project Director approval before any merge.
 
 ## Deviations from the Approved Task
