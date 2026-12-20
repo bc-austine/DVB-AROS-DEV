@@ -28,6 +28,7 @@ jobs:
       contents: read
     env:
       OPENCODE_MODEL: ${{ inputs.model }}
+      OPENCODE_OUTPUT_DIR: ${{ runner.temp }}/opencode-rate-limit
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -47,7 +48,6 @@ jobs:
           mkdir -p "$HOME" "${RUNNER_TEMP}/opencode-rate-limit"
           chmod 700 "$HOME"
           echo "HOME=$HOME" >> "$GITHUB_ENV"
-          echo "OPENCODE_OUTPUT_DIR=${RUNNER_TEMP}/opencode-rate-limit" >> "$GITHUB_ENV"
           echo "Prepared a clean signed-out OpenCode environment; no account secret is required."
 
       - name: Run baseline inference without WARP
@@ -111,6 +111,7 @@ jobs:
           from pathlib import Path
 
           root = Path(os.environ["OPENCODE_OUTPUT_DIR"])
+          root.mkdir(parents=True, exist_ok=True)
           def inspect(name, marker):
               out = (root / f"{name}.stdout").read_text(errors="replace") if (root / f"{name}.stdout").exists() else ""
               err = (root / f"{name}.stderr").read_text(errors="replace") if (root / f"{name}.stderr").exists() else ""
