@@ -33,7 +33,7 @@ JSON is used because it is already available through the Python standard library
 }
 ```
 
-Required fields: `dataset_id`, `title`, `source_provider`, `mission`, `version`, `licence`, `retrieval_timestamp`, at least one `files` entry and `provenance`. `schema_version` defaults to 1.
+Required fields: `dataset_id`, `title`, `source_provider`, `mission`, `version`, `licence`, `retrieval_timestamp`, at least one `files` entry and `provenance`. `schema_version` is optional and defaults to **1**, the only supported value.
 
 - `dataset_id`: 3–64 characters, starting alphanumeric, then letters, digits, `.`, `_` or `-`.
 - `version`: numeric dotted form, optionally prefixed with `v` (for example `1.0.0`).
@@ -44,6 +44,33 @@ Required fields: `dataset_id`, `title`, `source_provider`, `mission`, `version`,
 - `metadata`: non-secret JSON object.
 
 Typed validation rejects extra fields, wrong types, invalid identifiers, empty file lists and duplicate file paths within one manifest.
+
+## Supported schema versions and future migrations
+
+`schema_version` is typed as `Literal[1]` with a validating constraint, so only
+version **1** is accepted. Version `0`, version `2`, any other positive integer,
+negative values, booleans, floats, strings and `null` are all rejected with the
+generic message `unsupported manifest schema version; only version 1 is
+supported`. The rejected value is never echoed. Assignment after construction is
+rejected as well, because the model validates on assignment. Omitting the field
+retains the documented default of 1, so all existing valid version-1 manifests
+remain compatible.
+
+A future schema version must be introduced deliberately, not by merely changing
+the number in a manifest:
+
+1. Add a new typed model (or a validated migration function) for the new version
+   in `src/dvbaros/domain/dataset_manifest.py`.
+2. Extend the supported-version type and validator explicitly, with a mapping
+   that converts version-1 fields to the new shape.
+3. Add tests proving both old and new manifests validate, that ambiguous fields
+   are resolved deterministically, and that all other versions are still
+   rejected.
+4. Update this document and the PR completion report, and obtain independent
+   review before accepting any version above 1.
+
+The registry never guesses or auto-upgrades a manifest version. An unsupported
+version fails closed at load time through `DatasetManifestError`.
 
 ## Modules
 
@@ -95,6 +122,8 @@ Multiple issues can be reported in one deterministic `IntegrityReport`. Verifica
 ## Tests
 
 Deterministic, offline tests live in `tests/unit/test_dataset_manifest.py` and `tests/integration/test_dataset_registry.py`. They cover valid manifests, schema errors, absolute/traversal paths, duplicate ids (within a manifest and across files), missing files, size and checksum mismatches, symlink escape, secret-like metadata/values, malformed JSON, read-only verification and generic error messages.
+
+Schema-version regression coverage includes: version 1 accepted; versions 0, 2, 3, 99 and -1 rejected; boolean/float/string/null values rejected; a missing version defaulting to 1; assignment of an unsupported value rejected; the rejected value absent from the error; JSON loading rejecting unsupported versions without registering the manifest; and a valid version-1 manifest still loading and verifying with correct local integrity.
 
 ## Limitations
 

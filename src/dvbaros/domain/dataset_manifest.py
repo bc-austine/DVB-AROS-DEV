@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import re
 from pathlib import PurePosixPath
-from typing import Annotated, Any, Iterator
+from typing import Annotated, Any, Final, Iterator, Literal
 
 from pydantic import (
     Field,
-    PositiveInt,
     StrictBool,
     StringConstraints,
     field_validator,
@@ -29,6 +28,9 @@ DatasetVersion = Annotated[
     str, StringConstraints(pattern=r"^v?\d+(?:\.\d+){0,3}$")
 ]
 Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-fA-F]{64}$")]
+
+SUPPORTED_SCHEMA_VERSION: Final[int] = 1
+"""Only version 1 is supported; later versions require a deliberate migration."""
 
 _SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----"),
@@ -127,7 +129,7 @@ class IntegrityReport(FoundationModel):
 class DatasetManifest(FoundationModel):
     """Versioned description of a public dataset, recorded by reference."""
 
-    schema_version: PositiveInt = 1
+    schema_version: Literal[1] = 1
     dataset_id: DatasetId
     title: NonEmptyText
     source_provider: NonEmptyText
@@ -138,6 +140,24 @@ class DatasetManifest(FoundationModel):
     files: list[DatasetFile] = Field(min_length=1)
     provenance: NonEmptyText
     metadata: JsonObject = Field(default_factory=dict)
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def reject_unsupported_schema_version(cls, value: Any) -> Any:
+        """Fail closed on anything other than the explicitly supported version.
+
+        The message is generic and does not echo the rejected value. ``bool``
+        is excluded explicitly because it is a subclass of ``int`` in Python.
+        """
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int)
+            or value != SUPPORTED_SCHEMA_VERSION
+        ):
+            raise ValueError(
+                "unsupported manifest schema version; only version 1 is supported"
+            )
+        return value
 
     @field_validator("metadata")
     @classmethod

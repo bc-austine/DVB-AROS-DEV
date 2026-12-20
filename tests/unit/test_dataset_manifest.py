@@ -106,6 +106,40 @@ def test_secret_like_values_are_rejected(field: str, secret: object) -> None:
         assert secret not in str(exc.value)
 
 
+def test_schema_version_one_is_accepted() -> None:
+    manifest = DatasetManifest.model_validate(make_payload(schema_version=1))
+    assert manifest.schema_version == 1
+
+
+@pytest.mark.parametrize(
+    "unsupported",
+    [0, 2, 3, 99, -1, True, 1.0, "1", None],
+)
+def test_unsupported_schema_versions_are_rejected(unsupported: object) -> None:
+    with pytest.raises(ValidationError, match="unsupported manifest schema version"):
+        DatasetManifest.model_validate(make_payload(schema_version=unsupported))
+
+
+def test_missing_schema_version_defaults_to_one() -> None:
+    payload = make_payload()
+    payload.pop("schema_version")
+    manifest = DatasetManifest.model_validate(payload)
+    assert manifest.schema_version == 1
+
+
+def test_schema_version_error_does_not_echo_the_rejected_value() -> None:
+    with pytest.raises(ValidationError) as exc:
+        DatasetManifest.model_validate(make_payload(schema_version=424242))
+    assert "424242" not in str(exc.value)
+
+
+def test_schema_version_cannot_be_assigned_an_unsupported_value() -> None:
+    manifest = DatasetManifest.model_validate(make_payload())
+    with pytest.raises(ValidationError, match="unsupported manifest schema version"):
+        manifest.schema_version = 2  # type: ignore[assignment]
+    assert manifest.schema_version == 1
+
+
 def test_integrity_report_is_typed() -> None:
     report = IntegrityReport(
         dataset_id="DS-PUBLIC-001",

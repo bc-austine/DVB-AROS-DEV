@@ -181,3 +181,36 @@ def test_unknown_dataset_ids_fail_explicitly(tmp_path: Path) -> None:
         registry.get_or_raise("DS-UNKNOWN")
     with pytest.raises(DatasetManifestError):
         registry.verify("DS-UNKNOWN", root=tmp_path)
+
+
+@pytest.mark.parametrize("unsupported", [0, 2, 42])
+def test_json_loading_rejects_unsupported_schema_versions(
+    tmp_path: Path, unsupported: int
+) -> None:
+    path = write_manifest(
+        tmp_path / f"version-{unsupported}.json",
+        make_payload(schema_version=unsupported),
+    )
+    registry = DatasetManifestRegistry()
+
+    with pytest.raises(DatasetManifestError) as exc:
+        registry.load_file(path)
+    assert str(unsupported) not in str(exc.value)
+    assert registry.list() == []
+
+
+def test_version_one_manifest_still_loads_and_verifies(tmp_path: Path) -> None:
+    data = b"a,b\n1,2\n"
+    write_data(tmp_path / "data", "sample.csv", data)
+    manifest_path = write_manifest(
+        tmp_path / "manifest.json",
+        make_payload(schema_version=1, files=[file_entry("data/sample.csv", data)]),
+    )
+    registry = DatasetManifestRegistry()
+
+    manifest = registry.load_file(manifest_path)
+    report = registry.verify("DS-PUBLIC-001", root=tmp_path)
+
+    assert manifest.schema_version == 1
+    assert report.ok is True
+    assert report.checked_files == 1
