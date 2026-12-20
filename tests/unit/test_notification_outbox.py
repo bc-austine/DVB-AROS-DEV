@@ -124,6 +124,16 @@ def test_notification_event_requires_task_or_phase_and_https_links() -> None:
             report_url="http://example.com/report",
         )
 
+    with pytest.raises(ValueError, match="credentials"):
+        NotificationEvent(
+            event_id="evt-token-link",
+            event_type=NotificationEventType.TASK_COMPLETED,
+            task_id="TASK-001",
+            status="ready_for_review",
+            summary="Review available.",
+            report_url="https://github.com/example/repo?token=unsafe",
+        )
+
 
 def test_outbox_rejects_invalid_state_transitions(
     outbox: NotificationOutboxRepository,
