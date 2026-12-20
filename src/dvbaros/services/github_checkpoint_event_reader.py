@@ -1,4 +1,4 @@
-"""Read durable AFNB event snapshots from authorised DEV checkpoint branches.
+"""Read the central AFNB event index from the authorised DEV repository.
 
 This module is read-only. It never creates branches, commits, pull requests or
 changes repository state. Authentication is supplied by the caller and is
@@ -9,26 +9,26 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-import re
 from collections.abc import Mapping
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote
 
-from dvbaros.notifications import NotificationEvent
+from dvbaros.services.notification_event_index import (
+    NotificationEventIndexError,
+    NotificationEventIndexService,
+)
 
 
 DEV_REPOSITORY = "bc-austine/DVB-AROS-DEV"
 API_ROOT = "https://api.github.com"
-_ALLOWED_BRANCH_PREFIXES = ("agent/", "aros/checkpoint/")
-_EVENT_PATH = re.compile(
-    r"^\.aros/checkpoints/[A-Za-z0-9._-]{1,64}/"
-    r"[0-9a-fA-F-]{36}/notification-event\.json$"
-)
+INDEX_BRANCH = "aros/notification-events"
+INDEX_PATH = ".aros/notifications/index.json"
 
 
 class GitHubCheckpointReaderError(RuntimeError):
-    """Raised when the DEV checkpoint source cannot be read safely."""
+    """Raised when the DEV checkpoint index cannot be read safely."""
 
     def __init__(
         self,
@@ -81,12 +81,12 @@ class UrllibGitHubJsonTransport:
             ) from None
         except (URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError):
             raise GitHubCheckpointReaderError(
-                "GitHub checkpoint data could not be read. No automatic retry was attempted."
+                "GitHub checkpoint index could not be read. No automatic retry was attempted."
             ) from None
 
 
 class GitHubCheckpointEventReader:
-    """Discover versioned AFNB event envelopes on DEV runner checkpoint branches."""
+    """Fetch validated AFNB event snapshots from one read-only DEV index file."""
 
     def __init__(
         self,
@@ -95,26 +95,18 @@ class GitHubCheckpointEventReader:
         token: str | None = None,
         transport: GitHubJsonTransport | None = None,
         timeout_seconds: float = 15.0,
-        max_pages: int = 5,
-        max_branches: int = 250,
         max_events: int = 500,
     ) -> None:
         if repository_full_name != DEV_REPOSITORY:
             raise ValueError("checkpoint reader is restricted to the authorised DEV repository")
         if timeout_seconds <= 0:
             raise ValueError("timeout_seconds must be positive")
-        if not 1 <= max_pages <= 20:
-            raise ValueError("max_pages must be between 1 and 20")
-        if not 1 <= max_branches <= 1000:
-            raise ValueError("max_branches must be between 1 and 1000")
-        if not 1 <= max_events <= 5000:
-            raise ValueError("max_events must be between 1 and 5000")
+        if not 1 <= max_events <= NotificationEventIndexService.MAX_EVENTS:
+            raise ValueError("max_events is outside the supported bound")
         self._repository = repository_full_name
         self._token = token.strip() if token and token.strip() else None
         self._transport = transport or UrllibGitHubJsonTransport()
         self._timeout = timeout_seconds
-        self._max_pages = max_pages
-        self._max_branches = max_branches
         self._max_events = max_events
 
     def _headers(self) -> dict[str, str]:
@@ -127,79 +119,40 @@ class GitHubCheckpointEventReader:
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
 
-    def _get(self, path: str) -> Any:
-        url = f"{API_ROOT}/repos/{self._repository}{path}"
-        return self._transport.get_json(
-            url, headers=self._headers(), timeout_seconds=self._timeout
-        )
-
-    def _list_checkpoint_branches(self) -> list[tuple[str, str]]:
-        branches: list[tuple[str, str]] = []
-        for page in range(1, self._max_pages + 1):
-            payload = self._get(f"/branches?per_page=100&page={page}")
-            if not isinstance(payload, list):
-                raise GitHubCheckpointReaderError("GitHub branch listing returned an invalid response")
-            for item in payload:
-                if not isinstance(item, Mapping):
-                    continue
-                name = item.get("name")
-                commit = item.get("commit")
-                sha = commit.get("sha") if isinstance(commit, Mapping) else None
-                if (
-                    isinstance(name, str)
-                    and name.startswith(_ALLOWED_BRANCH_PREFIXES)
-                    and isinstance(sha, str)
-                    and re.fullmatch(r"[0-9a-fA-F]{40}", sha)
-                ):
-                    branches.append((name, sha))
-                    if len(branches) > self._max_branches:
-                        raise GitHubCheckpointReaderError("checkpoint branch limit exceeded")
-            if len(payload) < 100:
-                return branches
-        raise GitHubCheckpointReaderError("branch pagination limit reached; refusing partial discovery")
-
     def read_event_snapshots(self) -> list[dict[str, Any]]:
-        """Return validated snapshots; callers import them idempotently into AFNB."""
-        snapshots: list[dict[str, Any]] = []
-        for branch, commit_sha in self._list_checkpoint_branches():
-            tree = self._get(f"/git/trees/{commit_sha}?recursive=1")
-            if not isinstance(tree, Mapping) or not isinstance(tree.get("tree"), list):
-                raise GitHubCheckpointReaderError("GitHub checkpoint tree response is invalid")
-            if tree.get("truncated") is True:
-                raise GitHubCheckpointReaderError(
-                    f"checkpoint tree is truncated for branch {branch}; refusing partial discovery"
-                )
-            for item in tree["tree"]:
-                if not isinstance(item, Mapping):
-                    continue
-                path = item.get("path")
-                blob_sha = item.get("sha")
-                if not isinstance(path, str) or not _EVENT_PATH.fullmatch(path):
-                    continue
-                if not isinstance(blob_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40}", blob_sha):
-                    raise GitHubCheckpointReaderError("notification event blob reference is invalid")
-                blob = self._get(f"/git/blobs/{blob_sha}")
-                if not isinstance(blob, Mapping) or blob.get("encoding") != "base64":
-                    raise GitHubCheckpointReaderError("notification event blob encoding is unsupported")
-                encoded = blob.get("content")
-                if not isinstance(encoded, str):
-                    raise GitHubCheckpointReaderError("notification event blob content is missing")
-                try:
-                    raw = base64.b64decode("".join(encoded.split()), validate=True)
-                    snapshot = json.loads(raw.decode("utf-8"))
-                    if not isinstance(snapshot, Mapping) or snapshot.get("schema_version") != 1:
-                        raise ValueError("unsupported snapshot schema")
-                    event = NotificationEvent.model_validate(snapshot["event"])
-                except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
-                    raise GitHubCheckpointReaderError(
-                        f"invalid AFNB event snapshot at {branch}:{path}"
-                    ) from None
-                snapshots.append(
-                    {
-                        "schema_version": 1,
-                        "event": event.model_dump(mode="json"),
-                    }
-                )
-                if len(snapshots) > self._max_events:
-                    raise GitHubCheckpointReaderError("notification event limit exceeded")
+        """Read one central index; a missing index means no events are available."""
+        encoded_branch = quote(INDEX_BRANCH, safe="")
+        path = quote(INDEX_PATH, safe="/")
+        url = f"{API_ROOT}/repos/{self._repository}/contents/{path}?ref={encoded_branch}"
+        try:
+            payload = self._transport.get_json(
+                url, headers=self._headers(), timeout_seconds=self._timeout
+            )
+        except GitHubCheckpointReaderError as exc:
+            if exc.status_code == 404:
+                return []
+            raise
+
+        if not isinstance(payload, Mapping) or payload.get("encoding") != "base64":
+            raise GitHubCheckpointReaderError("GitHub AFNB index response is invalid")
+        content = payload.get("content")
+        if not isinstance(content, str):
+            raise GitHubCheckpointReaderError("GitHub AFNB index content is missing")
+        try:
+            raw = base64.b64decode("".join(content.split()), validate=True)
+            index = json.loads(raw.decode("utf-8"))
+            snapshots = NotificationEventIndexService.snapshots(index)
+        except (
+            binascii.Error,
+            UnicodeDecodeError,
+            json.JSONDecodeError,
+            NotificationEventIndexError,
+            TypeError,
+            ValueError,
+        ):
+            raise GitHubCheckpointReaderError(
+                "GitHub AFNB index contains invalid or conflicting event data"
+            ) from None
+        if len(snapshots) > self._max_events:
+            raise GitHubCheckpointReaderError("AFNB event index exceeds the configured read limit")
         return snapshots
