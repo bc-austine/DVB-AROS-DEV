@@ -148,3 +148,10 @@ The envelope is written only after the execution report and CRCE checkpoint bund
 `NotificationEventSnapshotService.import_event` validates the versioned envelope and imports it into the SQLite AFNB outbox using the stable event ID. Repeated imports are idempotent; reusing an event ID with a different substantive payload is rejected. The explicit `run_notification_cycle(event_snapshots=...)` entry point can import a batch of these envelopes before audit synchronisation and optional delivery. It reports new versus duplicate imports. This is the handoff from the ephemeral GitHub runner to a later Operations Plane runtime. It does not itself deliver a push notification.
 
 **Activation boundary:** no ntfy topic, credential, provider call or unattended schedule is configured by this change. The event is durably preserved in the DEV checkpoint branch. A runtime must explicitly import and deliver it when an authorised provider is configured. Provider acceptance must not be represented as confirmed handset delivery.
+
+
+### Central DEV event index
+
+To avoid consuming GitHub API quota by walking every checkpoint branch, the publisher also appends the validated event envelope to `.aros/notifications/index.json` on the dedicated `aros/notification-events` branch. The source branch, exact source commit and event-file path are retained with each envelope. The OpenCode workflow's repository-wide concurrency group serialises publisher runs so the append-only index has one writer at a time.
+
+The index is bounded to 500 events for the current MVP and fails closed at capacity; it never silently discards older events. A later archival/partitioning change must be implemented before the limit is reached. The read-only `GitHubCheckpointEventReader` fetches this single index file, validates all entries and returns snapshots to `run_notification_cycle_from_source`. A missing index means no events are available. GitHub API rate limits and permission errors are surfaced without automatic retries or credential rotation. The reader is hard-restricted to `bc-austine/DVB-AROS-DEV`; it cannot be pointed at PROD.
