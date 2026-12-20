@@ -70,7 +70,9 @@ class EvidenceRepository(BaseRepository[EvidenceRecord]):
         if status is not None:
             sql += " AND status = ?"
             params.append(status.value)
-        sql += " ORDER BY captured_at DESC, id ASC"
+        # Use rowid as a stable insertion-order tie-breaker when two
+        # records share the same captured_at timestamp (e.g. fixed test clocks).
+        sql += " ORDER BY captured_at DESC, rowid DESC"
         with self._transaction(connection) as active:
             rows = active.execute(sql, params).fetchall()
         return [self._model(row) for row in rows]

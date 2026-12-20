@@ -90,15 +90,34 @@ class TaskDependencyService:
         return False
 
     def has_cycle(self, task_id: str) -> bool:
-        seen: set[str] = set()
-        pending = [task_id]
+        """Return whether the reachable dependency graph contains a cycle.
+
+        A global visited set is insufficient here: a valid DAG can reach the
+        same prerequisite through multiple branches (for example, a diamond).
+        Track the active DFS path separately from fully explored nodes so only
+        a back-edge to an active ancestor is classified as a cycle.
+        """
+        active: set[str] = set()
+        complete: set[str] = set()
+        pending: list[tuple[str, bool]] = [(task_id, False)]
+
         while pending:
-            current = pending.pop()
-            if current in seen:
+            current, exiting = pending.pop()
+            if exiting:
+                active.remove(current)
+                complete.add(current)
+                continue
+
+            if current in active:
                 return True
-            seen.add(current)
+            if current in complete:
+                continue
+
+            active.add(current)
+            pending.append((current, True))
             for edge in self._dependencies.list_for_task(current):
-                pending.append(edge.depends_on_task_id)
+                pending.append((edge.depends_on_task_id, False))
+
         return False
 
     def blockers(self, task_id: str) -> list[str]:
