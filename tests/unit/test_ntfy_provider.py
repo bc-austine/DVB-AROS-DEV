@@ -5,7 +5,11 @@ from urllib.error import HTTPError
 
 import pytest
 
-from dvbaros.notifications import NotificationEvent, NotificationEventType
+from dvbaros.notifications import (
+    NotificationEvent,
+    NotificationEventType,
+    NotificationPriority,
+)
 from dvbaros.services.ntfy_provider import NtfyNotificationProvider, TOPIC_ENV_VAR
 
 
@@ -54,6 +58,26 @@ def test_provider_posts_summary_and_returns_provider_acceptance(monkeypatch) -> 
     assert captured["request"].data == b"Task completed; review evidence."
     assert captured["timeout"] == 3
     assert captured["request"].get_header("Content-type") == "text/plain; charset=utf-8"
+    assert captured["request"].get_header("Priority") == "3"
+
+
+
+def test_provider_maps_high_priority_to_ntfy_numeric_priority(monkeypatch) -> None:
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["request"] = request
+        return FakeResponse()
+
+    monkeypatch.setattr("dvbaros.services.ntfy_provider.urlopen", fake_urlopen)
+    high_priority_event = make_event().model_copy(
+        update={"priority": NotificationPriority.HIGH}
+    )
+    NtfyNotificationProvider("https://ntfy.sh/private-topic").publish(
+        high_priority_event
+    )
+
+    assert captured["request"].get_header("Priority") == "4"
 
 
 def test_provider_classifies_permanent_http_rejection(monkeypatch) -> None:
