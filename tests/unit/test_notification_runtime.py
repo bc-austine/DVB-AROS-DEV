@@ -135,3 +135,17 @@ def test_runtime_discovers_and_imports_events_from_read_only_source(memory_datab
     record = NotificationOutboxRepository(memory_database).get(event.event_id)
     assert record is not None
     assert record.delivery_status is NotificationDeliveryStatus.PENDING
+
+
+
+def test_source_runtime_rejects_invalid_limits_before_remote_read(memory_database) -> None:
+    class UnavailableSource:
+        def read_event_snapshots(self):
+            raise AssertionError("source must not be read for invalid arguments")
+
+    with pytest.raises(ValueError, match="bridge_limit must be positive"):
+        run_notification_cycle_from_source(
+            memory_database, UnavailableSource(), bridge_limit=0
+        )
+
+    assert NotificationOutboxRepository(memory_database).list() == []
