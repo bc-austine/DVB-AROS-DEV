@@ -49,7 +49,8 @@ class NtfyNotificationProvider:
         return cls(topic_url)
 
     def publish(self, event: NotificationEvent) -> NotificationProviderResult:
-        priority = "high" if event.priority.value == "high" else "default"
+        # ntfy uses numeric priorities: 3 is the normal default and 4 is high.
+        priority = "4" if event.priority.value == "high" else "3"
         request = Request(
             self._topic_url,
             data=event.summary.encode("utf-8"),
