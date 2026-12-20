@@ -17,6 +17,7 @@ from dvbaros.redaction import redact_sensitive_text
 
 class NotificationEventType(StrEnum):
     TASK_COMPLETED = "task.completed"
+    TASK_PARTIAL = "task.partial"
     PHASE_COMPLETED = "phase.completed"
     TASK_BLOCKED = "task.blocked"
     TASK_FAILED = "task.failed"
