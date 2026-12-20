@@ -120,6 +120,15 @@ jobs:
             --model opencode/big-pickle \
             --output-dir "${RUNNER_TEMP}/aros-evaluation-output"
 
+      - name: Collect secret-safe provider diagnostics
+        if: always()
+        shell: bash
+        run: |
+          python scripts/runner/provider_diagnostics.py \
+            --model opencode/big-pickle \
+            --log "${RUNNER_TEMP}/aros-evaluation-output/opencode.log" \
+            --output "${RUNNER_TEMP}/aros-evaluation-output/provider-diagnostics.json"
+
       - name: Upload OpenCode evaluation evidence
         if: always()
         uses: actions/upload-artifact@v4
