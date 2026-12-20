@@ -13,6 +13,8 @@ from dvbaros.dashboard.status import render_status
 from dvbaros.domain.enums import GatedActionType, TaskPriority, TaskStatus
 from dvbaros.domain.models import ApprovalRequest, Task
 from dvbaros.persistence.database import Database
+from dvbaros.persistence.notification_repository import NotificationOutboxRepository
+from dvbaros.notifications import NotificationEvent, NotificationEventType
 from dvbaros.persistence.repositories import ApprovalRequestRepository, TaskRepository
 from dvbaros.services.quality_gate import QualityCommandProfile
 
@@ -84,3 +86,26 @@ def test_cli_reads_existing_database_without_creating_one(
     assert "T-CLI: ready" in output
     assert "R-CLI" in output
     assert main(["status", "--database", str(tmp_path / "missing.sqlite3")]) == 2
+
+
+
+def test_dashboard_displays_notification_outbox_without_sensitive_payload(
+    memory_database: Database,
+) -> None:
+    outbox = NotificationOutboxRepository(memory_database)
+    outbox.enqueue(
+        NotificationEvent(
+            event_id="evt-dashboard",
+            event_type=NotificationEventType.TASK_BLOCKED,
+            task_id="T-DASH",
+            status="blocked",
+            summary="A decision is required.",
+        )
+    )
+
+    output = render_status(memory_database)
+
+    assert "Notification outbox:" in output
+    assert "evt-dashboard: task.blocked -> pending" in output
+    assert "attempts=0/5" in output
+    assert "A decision is required." not in output
