@@ -193,3 +193,12 @@ def test_worker_rejects_non_positive_stale_timeout() -> None:
             )
     finally:
         database.close()
+\n
+def test_worker_rejects_invalid_batch_limit_before_recovery(memory_database) -> None:
+    import pytest
+
+    outbox = NotificationOutboxRepository(memory_database)
+    provider = MockNotificationProvider()
+    with pytest.raises(ValueError, match="limit must be positive"):
+        NotificationDeliveryWorker(outbox, provider).process_due(limit=0)
+    assert outbox.list() == []
