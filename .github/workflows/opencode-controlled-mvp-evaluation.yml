@@ -110,7 +110,7 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/aros-evaluation-output"
           warp_status="failed"
           warp_verified=false
-          trap 'printf '{" + '"status":"%s","warp_verified":%s}' + "\\n' \"$warp_status\" \"$warp_verified\" > \"${RUNNER_TEMP}/aros-evaluation-output/warp-diagnostics.json\"' EXIT
+          trap 'printf "{\"status\":\"%s\",\"warp_verified\":%s}\n" "$warp_status" "$warp_verified" > "${RUNNER_TEMP}/aros-evaluation-output/warp-diagnostics.json"' EXIT
           echo "Installing Cloudflare's signed Linux package repository"
           curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg |
             sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
