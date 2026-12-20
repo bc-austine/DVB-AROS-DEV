@@ -72,7 +72,7 @@ from dvbaros.services.compute_manager import (
     WorkloadRequest,
 )
 from dvbaros.services.orchestrator import ApprovalRequiredError, TaskOrchestrator
-from dvbaros.services.quality_gate import LocalCommandQualityGate
+from dvbaros.services.quality_gate import LocalCommandQualityGate, QualityCommandProfile
 from dvbaros.services.task_dependencies import TaskDependencyService
 from dvbaros.services.task_queue import TaskQueue
 from dvbaros.services.workforce import SpecialistRegistry
@@ -149,7 +149,7 @@ def _build_services(database: Database) -> SimpleNamespace:
         continuity=continuity,
         environments=environments,
         compute=ComputeManager(environments, audit, clock=clock),
-        gate=LocalCommandQualityGate(evidence, audit, timeout_seconds=120, clock=clock),
+        gate=LocalCommandQualityGate(evidence, audit, tasks, timeout_seconds=120, clock=clock),
     )
 
 
@@ -307,7 +307,7 @@ def run() -> int:
         print("Artefacts:", list(prereq_result.artefacts))
         services.orchestrator.submit_result("T-PREREQ", actor_id="demo-agent")
         services.gate.run(
-            "T-PREREQ", command=(sys.executable, "-c", "print('prereq ok')")
+            "T-PREREQ", profile=QualityCommandProfile.PIP_CHECK
         )
         services.orchestrator.accept(
             "T-PREREQ", request_id=prereq_request, actor_id="demo-agent"
@@ -372,9 +372,7 @@ def run() -> int:
 
         _step(5, "Quality gate runs local tests and records evidence")
         evidence = services.gate.run(
-            "T-MAIN",
-            command=(sys.executable, "-m", "pytest", "-q", "tests/unit/test_models.py"),
-            cwd=repo_root,
+            "T-MAIN", profile=QualityCommandProfile.PYTEST, cwd=repo_root
         )
         print("Quality gate:", evidence.status.value, "exit_code=", evidence.exit_code)
 

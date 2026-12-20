@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 
 import pytest
 
@@ -14,7 +13,7 @@ from dvbaros.domain.enums import (
     EnvironmentStatus,
     EvidenceStatus,
 )
-from dvbaros.domain.models import CapabilityProfile, OperationalEnvironment
+from dvbaros.domain.models import CapabilityProfile, OperationalEnvironment, Task
 from dvbaros.services.coding_agent import (
     CodingAgentError,
     CodingWorkAssignment,
@@ -25,7 +24,8 @@ from dvbaros.services.compute_manager import (
     ComputeManagerError,
     WorkloadRequest,
 )
-from dvbaros.services.quality_gate import LocalCommandQualityGate
+from dvbaros.persistence.repositories import TaskRepository
+from dvbaros.services.quality_gate import LocalCommandQualityGate, QualityCommandProfile
 
 
 def test_coding_adapter_is_read_only_and_bounded() -> None:
@@ -96,36 +96,35 @@ def test_compute_manager_selects_local_dry_run_without_provisioning(mvp_harness)
         )
 
 
-def test_quality_gate_persists_digest_not_raw_output(
-    mvp_harness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    secret = "shortSecret!"
-    monkeypatch.setenv("DVB_AROS_TEST_TOKEN", secret)
-    record = mvp_harness.gate.run(
-        "T-1",
-        command=(
-            sys.executable,
-            "-c",
-            "import os; print(os.environ['DVB_AROS_TEST_TOKEN'])",
-        ),
+def test_quality_gate_persists_digest_not_raw_output(mvp_harness) -> None:
+    TaskRepository(mvp_harness.database).add(
+        Task(id="T-1", title="Quality gate", description="bounded test")
     )
+    record = mvp_harness.gate.run("T-1", profile=QualityCommandProfile.PIP_CHECK)
     assert record.status is EvidenceStatus.PASSED
     assert record.exit_code == 0
     assert len(record.output_digest) == 64
-    assert secret not in record.command
-    assert secret not in str(record.metadata)
-    assert secret not in record.output_digest
+    assert "pip" in record.command
+    assert "No broken requirements found" not in record.model_dump_json()
 
 
-def test_quality_gate_records_timeout_as_error(mvp_harness) -> None:
+def test_quality_gate_records_timeout_as_error(mvp_harness, monkeypatch) -> None:
+    TaskRepository(mvp_harness.database).add(
+        Task(id="T-2", title="Quality gate timeout", description="bounded test")
+    )
     gate = LocalCommandQualityGate(
         mvp_harness.evidence,
         mvp_harness.audit,
+        mvp_harness.tasks,
         timeout_seconds=1,
         clock=lambda: datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc),
     )
-    record = gate.run(
-        "T-2", command=(sys.executable, "-c", "import time; time.sleep(2)")
-    )
+
+    def timed_out(command, cwd):
+        import subprocess
+        raise subprocess.TimeoutExpired(command, 1, output=b"timeout")
+
+    monkeypatch.setattr(gate, "_execute", timed_out)
+    record = gate.run("T-2", profile=QualityCommandProfile.PIP_CHECK)
     assert record.status is EvidenceStatus.ERROR
     assert record.exit_code == -2

@@ -41,6 +41,7 @@ from dvbaros.services.coding_agent import (
 )
 from dvbaros.services.compute_manager import WorkloadRequest
 from dvbaros.services.orchestrator import ApprovalRequiredError, TaskOrchestrator
+from dvbaros.services.quality_gate import QualityCommandProfile
 from dvbaros.services.workers import DeterministicSpecialistWorker
 
 NOW = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
@@ -149,9 +150,7 @@ def test_integrated_local_mvp(mvp_harness: SimpleNamespace) -> None:
     result = DeterministicSpecialistWorker().execute(assignment)
     assert result.artefacts == ("handover://T-PREREQ",)
     mvp_harness.orchestrator.submit_result("T-PREREQ", actor_id="test-agent")
-    mvp_harness.gate.run(
-        "T-PREREQ", command=(sys.executable, "-c", "print('prereq ok')")
-    )
+    mvp_harness.gate.run("T-PREREQ", profile=QualityCommandProfile.PIP_CHECK)
     mvp_harness.orchestrator.accept(
         "T-PREREQ", request_id=prereq_request, actor_id="test-agent"
     )
@@ -211,9 +210,7 @@ def test_integrated_local_mvp(mvp_harness: SimpleNamespace) -> None:
         )
 
     # Step 5: quality gate evidence.
-    evidence = mvp_harness.gate.run(
-        "T-MAIN", command=(sys.executable, "-c", "print('gate ok')")
-    )
+    evidence = mvp_harness.gate.run("T-MAIN", profile=QualityCommandProfile.PIP_CHECK)
     assert evidence.status is EvidenceStatus.PASSED
 
     # Step 6: checkpoint persists and a fresh service resumes from it.
