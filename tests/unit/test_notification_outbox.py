@@ -151,3 +151,47 @@ def test_duplicate_event_id_with_different_payload_is_rejected(
     conflicting = make_event().model_copy(update={"summary": "Different content."})
     with pytest.raises(ValueError, match="different payload"):
         outbox.enqueue(conflicting)
+
+
+def test_provider_diagnostics_are_redacted_before_database_persistence(
+    outbox: NotificationOutboxRepository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "very-secret-provider-value"
+    monkeypatch.setenv("DVB_AROS_API_KEY", secret)
+    outbox.enqueue(make_event())
+    outbox.claim_due()
+    outbox.mark_permanently_failed(
+        "evt-001", error=f"Provider rejected request with key {secret}"
+    )
+
+    raw = outbox._database.connect().execute(
+        "SELECT last_error FROM notification_outbox WHERE event_id = ?",
+        ("evt-001",),
+    ).fetchone()[0]
+
+    assert secret not in raw
+    assert "[REDACTED]" in raw
+
+
+def test_provider_response_is_redacted_before_database_persistence(
+    outbox: NotificationOutboxRepository,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "provider-response-secret"
+    monkeypatch.setenv("DVB_AROS_API_KEY", secret)
+    outbox.enqueue(make_event())
+    outbox.claim_due()
+    outbox.mark_accepted(
+        "evt-001",
+        provider_name="mock",
+        provider_response=f"accepted with key {secret}",
+    )
+
+    raw = outbox._database.connect().execute(
+        "SELECT provider_response FROM notification_outbox WHERE event_id = ?",
+        ("evt-001",),
+    ).fetchone()[0]
+
+    assert secret not in raw
+    assert "[REDACTED]" in raw
