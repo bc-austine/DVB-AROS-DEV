@@ -1,0 +1,202 @@
+name: OpenCode 439-429 Rate Limit Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "OpenCode free model to verify"
+        required: true
+        type: choice
+        options:
+          - opencode/big-pickle
+          - opencode/nemotron-3.5-lightning-free
+        default: opencode/big-pickle
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opencode-rate-limit-verification
+  cancel-in-progress: false
+
+jobs:
+  rate-limit-verification:
+    name: Genuine OpenCode inference A/B test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      OPENCODE_MODEL: ${{ inputs.model }}
+      OPENCODE_OUTPUT_DIR: ${{ runner.temp }}/opencode-rate-limit
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.6.4
+
+      - name: Prepare isolated signed-out OpenCode home
+        shell: bash
+        run: |
+          set -euo pipefail
+          # OpenCode's hosted free tier supports signed-out use. Start with a
+          # clean HOME so no runner credentials or local auth store can leak in.
+          export HOME="${RUNNER_TEMP}/opencode-home"
+          mkdir -p "$HOME" "${RUNNER_TEMP}/opencode-rate-limit"
+          chmod 700 "$HOME"
+          echo "HOME=$HOME" >> "$GITHUB_ENV"
+          echo "Prepared a clean signed-out OpenCode environment; no account secret is required."
+
+      - name: Run baseline inference without WARP
+        id: baseline
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          opencode run --model "$OPENCODE_MODEL" --format json "Reply with exactly: AROS-RATE-LIMIT-BASELINE-OK"             > "$OPENCODE_OUTPUT_DIR/baseline.stdout" 2> "$OPENCODE_OUTPUT_DIR/baseline.stderr"
+          code=$?
+          echo "$code" > "$OPENCODE_OUTPUT_DIR/baseline.exit-code"
+          exit 0
+
+      - name: Install and connect Cloudflare WARP
+        id: warp
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes curl gnupg
+          curl -fsSL https://pkg.cloudflareclient.com/pubkey.gpg |
+            sudo gpg --yes --dearmor --output /usr/share/keyrings/cloudflare-warp-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp-archive-keyring.gpg] https://pkg.cloudflareclient.com/ $(. /etc/os-release && echo "$VERSION_CODENAME") main" |
+            sudo tee /etc/apt/sources.list.d/cloudflare-client.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install --yes cloudflare-warp
+          sudo systemctl start warp-svc
+          sudo warp-cli --accept-tos registration new
+          sudo warp-cli --accept-tos connect
+          connected=false
+          for attempt in $(seq 1 18); do
+            trace="$(curl --silent --show-error --fail --max-time 10 https://www.cloudflare.com/cdn-cgi/trace || true)"
+            if printf '%s\n' "$trace" | grep -qx 'warp=on'; then connected=true; break; fi
+            sleep 5
+          done
+          if [ "$connected" != true ]; then
+            echo "::error::WARP connection could not be verified."
+            exit 1
+          fi
+          echo "WARP connection verified; public IP address not recorded."
+
+      - name: Run inference through WARP
+        id: warp_probe
+        if: steps.warp.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          opencode run --model "$OPENCODE_MODEL" --format json "Reply with exactly: AROS-RATE-LIMIT-WARP-OK"             > "$OPENCODE_OUTPUT_DIR/warp.stdout" 2> "$OPENCODE_OUTPUT_DIR/warp.stderr"
+          code=$?
+          echo "$code" > "$OPENCODE_OUTPUT_DIR/warp.exit-code"
+          exit 0
+
+      - name: Classify provider responses and enforce verification gate
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          root = Path(os.environ["OPENCODE_OUTPUT_DIR"])
+          root.mkdir(parents=True, exist_ok=True)
+          def inspect(name, marker):
+              out = (root / f"{name}.stdout").read_text(errors="replace") if (root / f"{name}.stdout").exists() else ""
+              err = (root / f"{name}.stderr").read_text(errors="replace") if (root / f"{name}.stderr").exists() else ""
+              code_file = root / f"{name}.exit-code"
+              exit_code = int(code_file.read_text().strip()) if code_file.exists() else None
+              text_parts, session_ids = [], []
+              for line in out.splitlines():
+                  try:
+                      event = json.loads(line)
+                  except Exception:
+                      continue
+                  if isinstance(event, dict):
+                      sid = event.get("sessionID") or event.get("sessionId")
+                      if sid: session_ids.append(str(sid))
+                      part = event.get("part") or {}
+                      if isinstance(part, dict) and isinstance(part.get("text"), str):
+                          text_parts.append(part["text"])
+              combined = (out + "\n" + err).lower()
+              if re.search(r'\b439\b|http\s*439', combined):
+                  classification = "HTTP_439"
+              elif re.search(r'\b429\b|http\s*429|too many requests|rate.?limit', combined):
+                  classification = "HTTP_429_OR_RATE_LIMIT"
+              elif "unauthorized" in combined or "authentication" in combined or "invalid api key" in combined:
+                  classification = "AUTHENTICATION_FAILURE"
+              elif "quota" in combined or "free-limit" in combined or "usage limit" in combined:
+                  classification = "QUOTA_OR_FREE_LIMIT"
+              elif exit_code == 0 and marker in "".join(text_parts):
+                  classification = "SUCCESS_GENUINE_MODEL_RESPONSE"
+              else:
+                  classification = "NO_VERIFIABLE_MODEL_RESPONSE"
+              safe = {
+                  "route": name,
+                  "model": os.environ["OPENCODE_MODEL"],
+                  "exit_code": exit_code,
+                  "classification": classification,
+                  "session_id_present": bool(session_ids),
+                  "response_marker_observed": marker in "".join(text_parts),
+              }
+              (root / f"{name}-result.json").write_text(json.dumps(safe, indent=2) + "\n")
+              return safe
+
+          results = [inspect("baseline", "AROS-RATE-LIMIT-BASELINE-OK")]
+          if (root / "warp.stdout").exists() or (root / "warp.stderr").exists():
+              results.append(inspect("warp", "AROS-RATE-LIMIT-WARP-OK"))
+          # Do not upload raw CLI output; it may contain sensitive provider diagnostics.
+          for raw_file in list(root.glob("*.stdout")) + list(root.glob("*.stderr")):
+              raw_file.unlink(missing_ok=True)
+          report = {
+              "model": os.environ["OPENCODE_MODEL"],
+              "results": results,
+              "verified": len(results) == 2 and all(x["classification"] == "SUCCESS_GENUINE_MODEL_RESPONSE" for x in results),
+              "interpretation": "Both routes must return the exact model-generated marker to pass. A successful workflow without a genuine model response is not a pass."
+          }
+          (root / "verification-summary.json").write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, indent=2))
+          if not report["verified"]:
+              raise SystemExit("OpenCode rate-limit verification did not pass.")
+          PY
+
+      - name: Disconnect WARP
+        if: always()
+        shell: bash
+        run: |
+          if command -v warp-cli >/dev/null 2>&1; then
+            sudo warp-cli --accept-tos disconnect || true
+          fi
+
+      - name: Upload secret-safe verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-439-429-verification-${{ github.run_id }}
+          path: ${{ runner.temp }}/opencode-rate-limit/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish verification result
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## OpenCode 439/429 rate-limit verification"
+            echo
+            echo "- Model: `$OPENCODE_MODEL`"
+            echo "- Evidence: inspect the verification-summary.json artifact."
+            echo "- PASS requires genuine model-generated response markers on both network routes."
+            echo "- No paid fallback, repository write, PR creation, merge, release, deployment or PROD access."
+          } >> "$GITHUB_STEP_SUMMARY"
