@@ -84,7 +84,7 @@ class DatasetRecordRepository(_JsonEntityRepository[DatasetRecord]):
     table="dataset_records";columns=("id","title","description","domain","source_reference","licence","created_at","created_by","metadata")
     json_fields=("metadata",);model_type=DatasetRecord;parent_field="domain"
 class DatasetVersionRepository(_JsonEntityRepository[DatasetVersion]):
-    table="dataset_versions";columns=("id","dataset_id","version","manifest_schema_version","manifest_digest","manifest_json","source_reference","licence","retrieved_at","integrity_status","created_at","created_by","metadata")
+    table="dataset_versions";columns=("id","dataset_id","version","manifest_schema_version","manifest_digest","manifest_canonicalization","manifest_json","source_reference","licence","retrieved_at","integrity_status","created_at","created_by","metadata")
     json_fields=("metadata",);model_type=DatasetVersion;parent_field="dataset_id"
     def update(self,record:DatasetVersion,*,connection:sqlite3.Connection|None=None)->DatasetVersion:
         raise ValueError("dataset versions are immutable; register a new version")
