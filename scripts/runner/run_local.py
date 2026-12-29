@@ -271,6 +271,15 @@ def terminate_process_tree(child: subprocess.Popen[Any]) -> None:
         child.wait()
 
 
+def ensure_lock_owned(lease: GlobalLease, phase: str) -> None:
+    try:
+        lease.verify()
+    except SharedLockError as exc:
+        raise LocalRunnerError(
+            f"Shared lock ownership could not be verified before {phase}."
+        ) from exc
+
+
 def monitor_process(
     child: subprocess.Popen[Any],
     lease: GlobalLease,
@@ -537,6 +546,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             }
             agent_error: BaseException | None = None
+            ensure_lock_owned(lease, "OpenCode launch")
             try:
                 agent = subprocess.Popen(
                     agent_command,
@@ -571,6 +581,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     },
                 )
 
+            ensure_lock_owned(lease, "trusted publication")
             token = _get_publisher_token()
             publisher_home = output_dir / "publisher-home"
             publisher_env = build_publisher_environment(
@@ -601,6 +612,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             for path in allowed_paths:
                 publisher_command.extend(["--allowed-path", path])
 
+            ensure_lock_owned(lease, "trusted publisher launch")
             publisher_log = output_dir / "publisher.log"
             with publisher_log.open("w", encoding="utf-8") as log_stream:
                 try:
@@ -619,6 +631,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     lease,
                     timeout_seconds=PUBLISHER_TIMEOUT_SECONDS,
                 )
+            ensure_lock_owned(lease, "publisher completion")
             if publisher_exit != 0:
                 preserve_worktrees = True
                 write_local_fallback(
