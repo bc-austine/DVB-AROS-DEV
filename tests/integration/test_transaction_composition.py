@@ -118,3 +118,35 @@ def test_transaction_bound_views_share_one_atomic_boundary(tmp_path) -> None:
             assert tx.audit_events.count() == 1
     finally:
         database.close()
+
+
+def test_read_transaction_allows_concurrent_writer_to_begin(tmp_path) -> None:
+    import threading
+
+    database = Database(tmp_path / "read-concurrency.db")
+    writer_started = threading.Event()
+    release_writer = threading.Event()
+    try:
+        database.initialize()
+
+        def write_record() -> None:
+            with database.transaction() as connection:
+                connection.execute(
+                    "INSERT INTO tasks "
+                    "(id,title,description,status,priority,acceptance_criteria,created_at,updated_at,metadata) "
+                    "VALUES ('writer-task','Writer','Test','ready','normal','[]',?,?, '{}')",
+                    (NOW.isoformat(), NOW.isoformat()),
+                )
+                writer_started.set()
+                release_writer.wait(timeout=3)
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with database.read_transaction() as reader:
+                reader.execute("SELECT COUNT(*) FROM tasks").fetchone()
+                future = pool.submit(write_record)
+                assert writer_started.wait(timeout=1), "reader reserved the SQLite writer slot"
+                release_writer.set()
+            future.result(timeout=3)
+    finally:
+        release_writer.set()
+        database.close()
