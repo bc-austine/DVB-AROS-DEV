@@ -106,12 +106,26 @@ class SQLiteDatasetDomainUnitOfWork:
         try:
             with self._database.transaction() as connection:
                 views = {
-                    name: _BoundDatasetRepository(repository, connection, active)
-                    for name, repository in self._repositories.items()
-                    if repository is not None
+                    name: _BoundDatasetRepository(self._repositories[name], connection, active)
+                    for name in (
+                        "dataset_records",
+                        "dataset_versions",
+                        "project_dataset_links",
+                        "question_dataset_links",
+                    )
                 }
                 yield DatasetDomainTransaction(
                     **views,
+                    projects=(
+                        _BoundDatasetRepository(self._repositories["projects"], connection, active)
+                        if self._repositories["projects"] is not None
+                        else None
+                    ),
+                    questions=(
+                        _BoundDatasetRepository(self._repositories["questions"], connection, active)
+                        if self._repositories["questions"] is not None
+                        else None
+                    ),
                     audit_events=_BoundAuditEvents(
                         self._audit_events, connection, active
                     ),
