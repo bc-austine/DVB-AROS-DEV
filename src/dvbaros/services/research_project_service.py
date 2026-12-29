@@ -10,6 +10,10 @@ from dvbaros.persistence.database import Database
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 from dvbaros.services.approval_service import ApprovalService, ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
+from dvbaros.redaction import redact_sensitive_text
+
+def _safe_reason(value: str) -> str:
+    return redact_sensitive_text(value).strip()[:200] or "not provided"
 
 class ResearchProjectService:
     def __init__(self,database:Database,projects:ResearchProjectRepository,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None)->None:
@@ -19,7 +23,7 @@ class ResearchProjectService:
         project=ResearchProject(id=project_id or self._id_factory(),title=title,summary=summary,domain=domain,owner_id=owner_id,scope=scope,created_at=self._clock(),updated_at=self._clock(),metadata=metadata or {})
         with self._database.transaction() as connection:
             self._projects.add(project,connection=connection)
-            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_CREATED,actor_id=actor_id,actor_type=AuditActorType.PROJECT_DIRECTOR,entity_type="research_project",entity_id=project.id,metadata={"status":project.status.value},correlation_id=correlation_id,connection=connection)
+            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project.id,metadata={"status":project.status.value},correlation_id=correlation_id,connection=connection)
         return project
     def get(self,project_id:str)->ResearchProject:return self._projects.get_or_raise(project_id)
     def list(self,*,status:ResearchProjectStatus|None=None,owner_id:str|None=None,domain:str|None=None,limit:int=100,offset:int=0)->list[ResearchProject]:
@@ -37,7 +41,7 @@ class ResearchProjectService:
         updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
         with self._database.transaction() as connection:
             self._projects.update(updated,connection=connection)
-            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.PROJECT_DIRECTOR,entity_type="research_project",entity_id=project_id,metadata={"from_status":project.status.value,"to_status":target.value,"reason":reason[:200]},correlation_id=correlation_id,connection=connection)
+            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.PROJECT_DIRECTOR,entity_type="research_project",entity_id=project_id,metadata={"from_status":project.status.value,"to_status":target.value,"reason":_safe_reason(reason)},correlation_id=correlation_id,connection=connection)
         return updated
     def change_scope(self,project_id:str,new_scope:str,*,actor_id:str,reason:str,request_id:str,correlation_id:str|None=None)->ResearchProject:
         if not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_PROJECT_SCOPE_CHANGE,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id):
