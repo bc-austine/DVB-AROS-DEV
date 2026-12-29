@@ -125,6 +125,9 @@ def build_pr_completion_report(
         or "- No test commands were reported by the agent; independent PR CI is required."
     )
     blockers = "\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
+    execution_environment = (
+        "ephemeral GitHub Actions runner" if report.github_run_id else "authorised local workstation"
+    )
     return f"""# PR Completion Report
 
 ## Executive Summary
