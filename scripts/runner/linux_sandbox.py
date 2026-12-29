@@ -110,18 +110,6 @@ def build_sandbox_command(
         "/opt/opencode/opencode",
     ]
 
-    python_path = "/usr/local/bin:/usr/bin:/bin:/opt/opencode"
-    if python_env_root is not None:
-        resolved_python_env = python_env_root.expanduser().resolve()
-        if not resolved_python_env.is_dir():
-            raise LinuxSandboxError("Python environment root is not an existing directory.")
-        args.extend([
-            "--ro-bind",
-            str(resolved_python_env),
-            "/opt/python-env",
-        ])
-        python_path = "/opt/python-env/bin:" + python_path
-
     # Replace host /home with an empty tmpfs, then bind the isolated
     # directory from its original host path into the new /home/runner target.
     args.extend([
