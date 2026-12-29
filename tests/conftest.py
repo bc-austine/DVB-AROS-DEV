@@ -148,3 +148,9 @@ def mvp_harness(memory_database: Database) -> SimpleNamespace:
         approval_decisions=ApprovalDecisionRepository(memory_database),
         audit_events=AuditEventRepository(memory_database),
     )
+
+
+@pytest.fixture
+def test_director_principal() -> TestOnlyPrincipal:
+    """Provide the test-only principal accepted by the test-only approval verifier."""
+    return TestOnlyPrincipal()
