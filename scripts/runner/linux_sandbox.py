@@ -92,6 +92,8 @@ def build_sandbox_command(
         bwrap_path=bwrap_path,
     )
 
+    # Bind host sources before hiding /home: both the workspace and isolated
+    # home may live below the operator's host home directory.
     args = [
         str(resolved_bwrap),
         "--die-with-parent",
@@ -100,13 +102,50 @@ def build_sandbox_command(
         "--ro-bind",
         "/",
         "/",
+        "--dir",
+        "/workspace",
+        "--bind",
+        str(workspace.resolve()),
+        "/workspace",
+        "--dir",
+        "/opt/opencode",
+        "--ro-bind",
+        str(resolved_opencode),
+        "/opt/opencode/opencode",
+    ]
+
+    python_path = "/usr/local/bin:/usr/bin:/bin:/opt/opencode"
+    if python_env_root is not None:
+        resolved_python_env = python_env_root.expanduser().resolve()
+        if not resolved_python_env.is_dir():
+            raise LinuxSandboxError("Python environment root is not an existing directory.")
+        args.extend([
+            "--dir",
+            "/opt/python-env",
+            "--ro-bind",
+            str(resolved_python_env),
+            "/opt/python-env",
+        ])
+        python_path = "/opt/python-env/bin:" + python_path
+
+    # Stage the isolated home outside /home before replacing /home with tmpfs.
+    # This prevents the host source path from disappearing before bubblewrap
+    # can bind it into the sandbox.
+    args.extend([
+        "--dir",
+        "/.aros-isolated-home-source",
+        "--bind",
+        str(isolated_home.resolve()),
+        "/.aros-isolated-home-source",
         "--tmpfs",
         "/home",
         "--dir",
         "/home/runner",
         "--bind",
-        str(isolated_home.resolve()),
+        "/.aros-isolated-home-source",
         "/home/runner",
+        "--tmpfs",
+        "/.aros-isolated-home-source",
         "--tmpfs",
         "/root",
         "--tmpfs",
@@ -119,17 +158,7 @@ def build_sandbox_command(
         "/proc",
         "--dev",
         "/dev",
-        "--dir",
-        "/workspace",
-        "--bind",
-        str(workspace.resolve()),
-        "/workspace",
-        "--dir",
-        "/opt/opencode",
-        "--ro-bind",
-        str(resolved_opencode),
-        "/opt/opencode/opencode",
-    ]
+    ])
 
     for host_path in (Path("/run/user"), Path("/run/dbus"), Path("/run/credentials")):
         if host_path.exists():
