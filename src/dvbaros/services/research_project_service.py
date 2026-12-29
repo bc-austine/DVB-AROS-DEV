@@ -3,12 +3,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from typing import Callable
-from dvbaros.domain.enums import AuditActorType, AuditEventType, GatedActionType, ResearchProjectStatus
+from dvbaros.domain.enums import AuditEventType, GatedActionType, ResearchProjectStatus
 from dvbaros.domain.research_project import PROJECT_TRANSITIONS, ResearchProject, transition_allowed
-from dvbaros.domain.models import AuditEvent, utc_now
+from dvbaros.domain.models import utc_now
 from dvbaros.persistence.contracts import UnitOfWork
 from dvbaros.persistence.ports import ResearchProjectRepositoryPort
-from dvbaros.persistence.repositories import AuditEventRepository
 from dvbaros.persistence.transaction_composition import SQLiteProjectAuditUnitOfWork
 from dvbaros.services.approval_service import ApprovalService, ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
@@ -22,18 +21,19 @@ class ResearchProjectService:
         self._database=database;self._projects=projects;self._approvals=approvals;self._audit=audit
         self._id_factory=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
         self._transactions = SQLiteProjectAuditUnitOfWork(
-            database, projects, AuditEventRepository(database)
+            database, projects, audit.repository
         )
     def create(self,*,title:str,summary:str,domain:str,owner_id:str,scope:str,actor_id:str,project_id:str|None=None,metadata:dict|None=None,correlation_id:str|None=None)->ResearchProject:
         project=ResearchProject(id=project_id or self._id_factory(),title=title,summary=summary,domain=domain,owner_id=owner_id,scope=scope,created_at=self._clock(),updated_at=self._clock(),metadata=metadata or {})
         with self._transactions.transaction() as tx:
             tx.projects.add(project)
-            tx.audit_events.append(AuditEvent(
-                id=str(uuid.uuid4()), occurred_at=self._clock(),
+            tx.audit_events.append(self._audit.create_event(
                 event_type=AuditEventType.RESEARCH_PROJECT_CREATED,
-                actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
-                entity_type="research_project", entity_id=project.id,
-                metadata={"status": project.status.value}, correlation_id=correlation_id,
+                actor_id=actor_id,
+                entity_type="research_project",
+                entity_id=project.id,
+                metadata={"status": project.status.value},
+                correlation_id=correlation_id,
             ))
         return project
     def get(self,project_id:str)->ResearchProject:return self._projects.get_or_raise(project_id)
@@ -55,11 +55,11 @@ class ResearchProjectService:
                 raise ValueError(f"invalid research project transition: {project.status.value} -> {target.value}")
             updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
             tx.projects.update_lifecycle(updated)
-            tx.audit_events.append(AuditEvent(
-                id=str(uuid.uuid4()), occurred_at=self._clock(),
+            tx.audit_events.append(self._audit.create_event(
                 event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,
-                actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
-                entity_type="research_project", entity_id=project_id,
+                actor_id=actor_id,
+                entity_type="research_project",
+                entity_id=project_id,
                 metadata={"from_status":project.status.value,"to_status":target.value,"reason":_safe_reason(reason)},
                 correlation_id=correlation_id,
             ))
@@ -71,11 +71,11 @@ class ResearchProjectService:
             project=tx.projects.get_or_raise(project_id)
             updated=ResearchProject.model_validate({**project.model_dump(),"scope":new_scope,"updated_at":self._clock()})
             tx.projects.update_governed(updated)
-            tx.audit_events.append(AuditEvent(
-                id=str(uuid.uuid4()), occurred_at=self._clock(),
+            tx.audit_events.append(self._audit.create_event(
                 event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,
-                actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
-                entity_type="research_project", entity_id=project_id,
+                actor_id=actor_id,
+                entity_type="research_project",
+                entity_id=project_id,
                 metadata={"reason":_safe_reason(reason),"previous_scope":redact_sensitive_text(project.scope)[:200],"new_scope":redact_sensitive_text(updated.scope)[:200]},
                 correlation_id=correlation_id,
             ))
