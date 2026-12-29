@@ -65,7 +65,7 @@ No live provider-backed research execution, external data acquisition, productio
   - all eleven research-child event-writer call sites now pass the configured audit service;
   - the dataset regression test now uses distinct deterministic IDs for the record-created and version-registered events.
 - Python source compilation, secret/local-database guard, workflow YAML validation and PR report validation passed in the failed run; the test matrix correctly failed on the eight regressions.
-- A new full PR CI run against corrected code/test head `ccd026994b85ea27935867769df2d4555876a` is required. This documentation update is intentionally being used to request a fresh PR synchronisation validation; its final result will be recorded in this report and the PR conversation.
+- Final corrected-head CI passed in GitHub Actions run `52635344837` on commit `d00bc32f13a9da6993a8a85f1ed19e5a36989cf8`. Python 3.11, 3.12 and 3.13 each passed **332 tests**; PR completion-report validation passed; compilation, secret/local-database guard and workflow YAML validation passed. Each Python job emitted one non-failing Starlette/httpx TestClient deprecation warning. This run includes the corrected code and regression tests; the subsequent report update is documentation-only.
 
 ## Git Change Summary
 Review remediations touch:
