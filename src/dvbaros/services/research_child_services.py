@@ -161,3 +161,25 @@ class ResearchMilestoneService:
             self._milestones.update(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None},connection=c)
         return updated
+
+class ResearchTaskLinkService:
+    """Create explicit, auditable links between research questions/projects and tasks."""
+    def __init__(self,database:Database,projects:ResearchProjectRepository,questions:ResearchQuestionRepository,tasks:TaskRepository,project_links,question_links,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+        self._database=database;self._projects=projects;self._questions=questions;self._tasks=tasks;self._project_links=project_links;self._question_links=question_links;self._audit=audit
+        self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+    def link_task_to_project(self,*,project_id:str,task_id:str,actor_id:str,relationship_type:str="supports",provenance:dict|None=None):
+        from dvbaros.domain.research_project import ProjectTaskLink
+        link=ProjectTaskLink(id=self._id(),project_id=project_id,task_id=task_id,relationship_type=relationship_type,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
+        with self._database.transaction() as c:
+            self._projects.get_or_raise(project_id,connection=c);self._tasks.get_or_raise(task_id,connection=c)
+            self._project_links.add(link,connection=c)
+            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_TASK_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"task_id":task_id,"relationship_type":relationship_type},connection=c)
+        return link
+    def link_task_to_question(self,*,question_id:str,task_id:str,actor_id:str,relationship_type:str="investigates",provenance:dict|None=None):
+        from dvbaros.domain.research_project import QuestionTaskLink
+        link=QuestionTaskLink(id=self._id(),question_id=question_id,task_id=task_id,relationship_type=relationship_type,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
+        with self._database.transaction() as c:
+            self._questions.get_or_raise(question_id,connection=c);self._tasks.get_or_raise(task_id,connection=c)
+            self._question_links.add(link,connection=c)
+            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TASK_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"task_id":task_id,"relationship_type":relationship_type},connection=c)
+        return link
