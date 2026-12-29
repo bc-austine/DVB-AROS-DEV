@@ -112,7 +112,7 @@ def test_runtime_bundle_rejects_missing_runner_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = checkout(tmp_path)
-    (root / RUNNER_FILES[6]).unlink()
+    (root / RUNNER_FILES[7]).unlink()
     fake_git(monkeypatch, root)
     with pytest.raises(RuntimeBundleError, match="missing or is a symlink"):
         verify_runtime_bundle(root, PIN)
@@ -133,7 +133,7 @@ def test_runtime_bundle_rejects_symlinked_runtime_script(
     root = checkout(tmp_path)
     target = tmp_path / "external.py"
     target.write_text("# outside\n")
-    executor = root / RUNNER_FILES[5]
+    executor = root / RUNNER_FILES[6]
     executor.unlink()
     executor.symlink_to(target)
     fake_git(monkeypatch, root)
@@ -174,5 +174,14 @@ def test_runtime_bundle_rejects_modified_crce_restore_source(
     root = checkout(tmp_path)
     fake_git(monkeypatch, root)
     (root / RUNNER_FILES[4]).write_text("# tampered CRCE restore implementation\n")
+    with pytest.raises(RuntimeBundleError, match="contents differ"):
+        verify_runtime_bundle(root, PIN)
+
+def test_runtime_bundle_rejects_modified_linux_sandbox_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = checkout(tmp_path)
+    fake_git(monkeypatch, root)
+    (root / RUNNER_FILES[5]).write_text("# tampered sandbox implementation\\n")
     with pytest.raises(RuntimeBundleError, match="contents differ"):
         verify_runtime_bundle(root, PIN)
