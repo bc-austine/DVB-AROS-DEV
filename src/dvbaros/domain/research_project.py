@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -239,7 +239,7 @@ class DatasetVersion(FoundationModel):
     version: NonEmptyText
     manifest_schema_version: int = Field(gt=0)
     manifest_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
-    manifest_canonicalization: NonEmptyText = "RFC8785"
+    manifest_canonicalization: Literal["RFC8785"] = "RFC8785"
     manifest_json: NonEmptyText
     source_reference: NonEmptyText | None = None
     licence: NonEmptyText | None = None
