@@ -304,10 +304,7 @@ def build_publisher_environment(
     config = _private_directory(home / "config")
     data = _private_directory(home / "data")
     git_config = home / "gitconfig"
-    git_config.write_text(
-        "[credential]\n    helper = !gh auth git-credential\n",
-        encoding="utf-8",
-    )
+    git_config.write_text("", encoding="utf-8")
     if os.name != "nt":
         git_config.chmod(0o600)
     inherited_keys = {
@@ -339,6 +336,11 @@ def build_publisher_environment(
             "PYTHONPATH": str(runtime_src),
             "GIT_CONFIG_GLOBAL": str(git_config),
             "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "credential.helper",
+            "GIT_CONFIG_VALUE_0": "",
+            "GIT_CONFIG_KEY_1": "credential.helper",
+            "GIT_CONFIG_VALUE_1": "!gh auth git-credential",
             "GIT_ALLOW_PROTOCOL": "https",
             "GIT_TERMINAL_PROMPT": "0",
         }
