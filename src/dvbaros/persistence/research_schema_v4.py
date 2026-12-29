@@ -95,4 +95,27 @@ CREATE INDEX IF NOT EXISTS idx_milestone_dependencies_predecessor ON milestone_d
 CREATE INDEX IF NOT EXISTS idx_dataset_versions_dataset ON dataset_versions(dataset_id);
 CREATE INDEX IF NOT EXISTS idx_project_dataset_links_version ON project_dataset_links(dataset_version_id);
 CREATE INDEX IF NOT EXISTS idx_question_dataset_links_version ON question_dataset_links(dataset_version_id);
+
+CREATE TABLE IF NOT EXISTS experiment_records (
+ id TEXT PRIMARY KEY, objective TEXT NOT NULL, code_commit TEXT NOT NULL,
+ dataset_reference TEXT NOT NULL,
+ dataset_version_id TEXT NOT NULL REFERENCES dataset_versions(id) ON DELETE RESTRICT,
+ dataset_version TEXT NOT NULL, dataset_hash TEXT,
+ dependency_specification_reference TEXT NOT NULL, environment_id TEXT NOT NULL,
+ seed INTEGER, configuration TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
+ metadata TEXT NOT NULL, updated_at TEXT NOT NULL, started_at TEXT, ended_at TEXT,
+ evidence_metadata TEXT NOT NULL, archived_at TEXT, archived_by TEXT, archive_reason TEXT,
+ CHECK ((archived_at IS NULL AND archived_by IS NULL AND archive_reason IS NULL)
+     OR (archived_at IS NOT NULL AND archived_by IS NOT NULL AND archive_reason IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS experiment_results (
+ id TEXT PRIMARY KEY, experiment_id TEXT NOT NULL UNIQUE
+ REFERENCES experiment_records(id) ON DELETE RESTRICT,
+ status TEXT NOT NULL, metrics TEXT NOT NULL, evidence_locations TEXT NOT NULL,
+ started_at TEXT NOT NULL, ended_at TEXT, verification_status TEXT NOT NULL,
+ verified_by TEXT, created_at TEXT NOT NULL, metadata TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_experiment_records_status ON experiment_records(status);
+CREATE INDEX IF NOT EXISTS idx_experiment_records_dataset_version ON experiment_records(dataset_version_id);
+CREATE INDEX IF NOT EXISTS idx_experiment_results_experiment ON experiment_results(experiment_id);
 """
