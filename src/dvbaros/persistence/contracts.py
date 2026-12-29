@@ -6,7 +6,8 @@ on UnitOfWork rather than on a vendor-specific database connection manager.
 
 from __future__ import annotations
 
-from collections.abc import ContextManager, Sequence
+from collections.abc import Sequence
+from typing import ContextManager
 from typing import Any, Protocol, runtime_checkable
 
 
