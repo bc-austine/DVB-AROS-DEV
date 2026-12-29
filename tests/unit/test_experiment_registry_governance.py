@@ -72,7 +72,10 @@ def test_experiment_audit_uses_injected_audit_service_providers(mvp_harness):
     from dvbaros.persistence.repositories import AuditEventRepository
     from dvbaros.services.audit_service import AuditService
 
-    service_data = _service(mvp_harness)
+    _service(mvp_harness)  # seed the registered dataset/version fixtures
+    from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+
+    versions = DatasetVersionRepository(mvp_harness.database)
     audit_repository = AuditEventRepository(mvp_harness.database)
     audit = AuditService(
         mvp_harness.database,
@@ -82,7 +85,7 @@ def test_experiment_audit_uses_injected_audit_service_providers(mvp_harness):
     )
     service = ExperimentRegistryService(
         mvp_harness.database,
-        dataset_versions=service_data._dataset_versions,
+        dataset_versions=versions,
         approvals=mvp_harness.approvals,
         audit=audit,
         clock=lambda: NOW,
