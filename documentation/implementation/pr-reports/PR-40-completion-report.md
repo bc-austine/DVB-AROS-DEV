@@ -155,7 +155,7 @@ No local Python test command or workstation smoke test was performed. All test e
 
 ## Test Results
 
-The full repository suite contains 225 tests. All 225 passed on Python 3.11, 3.12 and 3.13 in run 52510272091.
+The earlier full repository suite contained 225 tests, all of which passed on Python 3.11, 3.12 and 3.13 in run 52510272091. CRCE restore regression tests have since been added; their updated result will be recorded after the current CI run passes.
 
 The test matrix covers shared-lock contention and compare-and-swap behaviour, owner verification, local OS-lock exclusion, isolated-home path containment, symlink rejection, byte-exact runtime source pinning, publisher credential boundaries, local-versus-Actions report identity, interruption handling and process-tree termination.
 
