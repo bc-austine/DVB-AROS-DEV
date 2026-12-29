@@ -43,23 +43,24 @@ No credentials, secrets, paid dependencies, external identity provider or networ
 Pending final-head push and pull-request workflow runs. CI success, when available, is evidence of automated checks and not Project Director merge approval.
 
 ## Known Limitations
-- Persistent dataset registration and association service entry points are not yet migrated to this composition.
+- The separate DatasetManifestRegistry remains an in-memory, read-only helper.
+- Durable per-file integrity history is not included.
 - The existing manifest utility remains separate.
 - SQLite remains the only adapter.
 - No schema migration, PostgreSQL adapter, external acquisition or live compute.
 
 ## Outstanding Issues and Blockers
-Migrate persistent dataset application services to the transaction and add repository-backed integration tests for atomic catalogue/version/link plus audit writes.
+Final-head CI and independent technical review remain outstanding. Expand atomicity tests for association/audit failure paths in a follow-on hardening slice.
 
 ## Deviations from the Approved Task
-This slice adds transaction composition and its contract tests; service migration is deferred because the persistent dataset application-service entry point must be identified and reviewed separately. No schema change was required.
+The persistent DatasetRegistryService was identified and migrated in this slice. No schema change was required.
 
 ## Handover and Recommended Next Steps
 1. Validate final-head CI and inspect every failed job log.
 2. Review transaction composition and immutable-version handling.
-3. Identify and migrate persistent dataset registration and association services.
-4. Add atomicity tests using the real SQLite repositories.
-5. Proceed to experiment transaction composition after dataset service migration.
+3. Review service-level atomicity, manifest validation and provenance handling.
+4. Expand association/audit rollback tests if review identifies gaps.
+5. Proceed to experiment transaction composition after this slice is independently reviewed.
 
 ## Approval Required
 Project Director has authorised this implementation slice. Keep PR #53 draft/open/unmerged pending final-head CI and independent technical review. No merge, release, deployment, PostgreSQL provisioning, data migration or PROD change is authorised.
