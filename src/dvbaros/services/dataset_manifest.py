@@ -126,7 +126,7 @@ class DatasetRegistryService:
     ) -> None:
         from dvbaros.domain.models import AuditEvent
         tx.audit_events.append(AuditEvent(
-            id=self._id_factory(),
+            id=str(uuid.uuid4()),
             occurred_at=self._clock(),
             event_type=event_type,
             actor_id=actor_id,
