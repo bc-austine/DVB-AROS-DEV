@@ -53,7 +53,7 @@ def test_acquire_reports_concurrent_ref_creation_as_busy(
 
     monkeypatch.setattr(shared_lock, "_gh", fake_gh)
     monkeypatch.setattr(shared_lock, "_create_lock_commit", lambda repo, parent, record: LOCK_SHA)
-    lease = GlobalLease(REPO, OWNER, "task-1", "main")
+    lease = GlobalLease(REPO, OWNER, "task-1", "feat/phases-2-8-mvp-integration")
     with pytest.raises(SharedLockBusy):
         lease.acquire()
 
