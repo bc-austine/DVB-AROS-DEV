@@ -67,3 +67,19 @@ def test_dataset_versions_can_be_linked_to_projects_and_questions_with_audit(mem
     assert project_links.list_for_parent("p")==[project_link]
     assert question_links.list_for_parent("q")==[question_link]
     assert any(event.event_type.value=="research_project.dataset_linked" for event in audit.list_recent(limit=20))
+
+    
+def test_typed_manifest_registers_durably_and_verifies_local_files(memory_database,tmp_path):
+    records=DatasetRecordRepository(memory_database);versions=DatasetVersionRepository(memory_database)
+    audit=AuditService(memory_database)
+    service=DatasetRegistryService(memory_database,records,versions,audit=audit,id_factory=lambda:"typed-version")
+    data=b"feature,label\\n1,yes\\n"
+    from pathlib import Path
+    file_path=tmp_path/"data"/"sample.csv";file_path.parent.mkdir(parents=True);file_path.write_bytes(data)
+    manifest=DatasetManifest.model_validate(make_payload(files=[file_entry("data/sample.csv",data)]))
+    record=DatasetRecord(id=manifest.dataset_id,title=manifest.title,description=manifest.provenance,domain="research",source_reference=manifest.source_provider,licence=manifest.licence,created_by="director")
+    version=service.register_manifest(record=record,manifest=manifest,actor_id="director")
+    assert version.manifest_canonicalization=="RFC8785"
+    report=service.verify_local_manifest(dataset_version_id=version.id,manifest=manifest,root=str(tmp_path),actor_id="director")
+    assert report.ok is True and report.checked_files==1
+    assert any(event.event_type.value=="dataset.integrity_checked" for event in audit.list_recent(limit=20))
