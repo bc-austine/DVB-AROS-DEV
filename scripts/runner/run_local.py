@@ -29,6 +29,7 @@ if str(_RUNNER_ROOT) not in sys.path:
 
 from scripts.runner import crce_restore as crce_restore_module  # noqa: E402
 from scripts.runner import local_runtime_policy as local_runtime_policy_module  # noqa: E402
+from scripts.runner import local_supervisor as local_supervisor_module  # noqa: E402
 from scripts.runner import runtime_bundle as runtime_bundle_module  # noqa: E402
 from scripts.runner import shared_lock as shared_lock_module  # noqa: E402
 from scripts.runner.local_runtime_policy import (  # noqa: E402
@@ -497,11 +498,60 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 (Path(shared_lock_module.__file__).resolve(), bundle.lock),
                 (Path(runtime_bundle_module.__file__).resolve(), bundle.verifier),
                 (Path(crce_restore_module.__file__).resolve(), bundle.crce_restore),
+                (Path(local_supervisor_module.__file__).resolve(), bundle.supervisor),
             )
             if any(source.read_bytes() != pinned.read_bytes() for source, pinned in running_sources):
                 raise RuntimeBundleError(
                     "A running trusted runner module differs from the immutable runtime bundle."
                 )
+
+            supervisor_env = {
+                key: value
+                for key, value in os.environ.items()
+                if key.upper() in {
+                    "PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR", "LANG"
+                }
+            }
+            if "PATH" not in supervisor_env:
+                raise LocalRunnerError("PATH is required to start the independent local supervisor.")
+            supervisor_options = {"start_new_session": True} if os.name != "nt" else {
+                "creationflags": (
+                    getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+                    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+                )
+            }
+            try:
+                supervisor = subprocess.Popen(
+                    [
+                        sys.executable,
+                        str(bundle.supervisor),
+                        "--output-dir", str(output_dir),
+                        "--execution-id", execution_id,
+                        "--task-id", args.task_id,
+                        "--coordinator-pid", str(os.getpid()),
+                    ],
+                    cwd=runtime_worktree,
+                    env=supervisor_env,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    close_fds=True,
+                    **supervisor_options,
+                )
+            except OSError as exc:
+                raise LocalRunnerError(
+                    "Independent local fallback supervisor could not be started; refusing execution."
+                ) from exc
+            write_json(
+                output_dir / "local-supervisor-start.json",
+                {
+                    "execution_id": execution_id,
+                    "task_id": args.task_id,
+                    "supervisor_pid": supervisor.pid,
+                    "coordinator_pid": os.getpid(),
+                    "started_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
 
             _add_worktree(workspace, task_worktree, base_commit)
             _add_worktree(workspace, publisher_worktree, base_commit)
@@ -742,6 +792,20 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             for worktree in (task_worktree, publisher_worktree, runtime_worktree):
                 _remove_worktree(workspace, worktree)
         local_lock.release()
+        if output_dir is not None:
+            try:
+                write_json(
+                    output_dir / "coordinator-complete.json",
+                    {
+                        "execution_id": execution_id,
+                        "task_id": args.task_id,
+                        "completed_at": datetime.now(timezone.utc).isoformat(),
+                        "status": "coordinator_exited",
+                    },
+                )
+            except OSError:
+                # The detached supervisor will report the missing completion marker.
+                pass
 
 
 def _termination_signal(signum: int, frame: Any) -> None:
