@@ -40,11 +40,11 @@
 
 ## Validation evidence
 
-GitHub Actions PR run [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583) completed successfully on PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`; PR completion-report validation also passed. The preceding push run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) also passed on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
+GitHub Actions PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) completed successfully on PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`; PR completion-report validation also passed. The preceding push run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) also passed on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
 
 | Validation | Python 3.11 | Python 3.12 | Python 3.13 |
 |---|---:|---:|---:|
-| Deterministic test suite | 267 passed | 267 passed | 267 passed |
+| Deterministic test suite | 268 passed | 268 passed | 268 passed |
 | Python compilation | Passed | Passed | Passed |
 | OpenCode workflow YAML validation | Passed | Passed | Passed |
 | Tracked-secret/local-database scan | Passed | Passed | Passed |
@@ -74,7 +74,24 @@ No local test execution is claimed. The PR-completion-report job was skipped bec
 
 ## Recovery and checkpoint
 
-- **Last CI-validated implementation checkpoint:** `fe8440aabeea0c0740886bc2d54c34cebf3db123` (PR #43 head).
+- **Last CI-validated implementation checkpoint:** `23636efc065d1806da9cea5feed2fe9f44faac8e` (PR #43 head).
 - This execution report and the implementation documentation are committed on the same DEV branch. PR #43 is open, draft and unmerged for independent technical review.
 - Resume from `feat/rpm-v4-implementation`; do not merge, release, deploy or modify PROD without separate Project Director approval.
 - Current outcome remains **partial**, not production-ready.
+
+
+## Independent technical review remediation — 2026-12-29
+
+Execution ID: **DVB-AROS-RPM-REMED-20261229-001**. Five review findings were remediated on the same branch and PR:
+
+- Project repository updates reject direct edits to title, summary, domain, owner, scope and metadata. Approved scope changes use the governed service; audit metadata records redacted previous and new scope values.
+- Dataset version registration requires a complete typed DatasetManifest and enforces dataset ID, version and schema-version agreement. Raw dictionaries are rejected.
+- Question answer/evidence revisions must pass through the audited service.
+- Milestone reopening records the previous completion timestamp and evidence reference in its audit event.
+- Experiment archival requires a matching recorded EXPERIMENT_ARCHIVAL approval and records the approval request ID.
+
+Regression tests cover these boundaries. The first remediation test run failed because the milestone-history assertion selected the earlier start event; the selector was corrected to identify the reopening event.
+
+Final CI on head 23636efc065d1806da9cea5feed2fe9f44faac8e: PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) and push run [52551902071](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551902071) passed. Python 3.11, 3.12 and 3.13 each reported 268 passed. PR completion-report validation passed.
+
+Independent verification against the complete official RFC 8785 conformance vector set remains outstanding; selected deterministic tests are not full conformance certification.

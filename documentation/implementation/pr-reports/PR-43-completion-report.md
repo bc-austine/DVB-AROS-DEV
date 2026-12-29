@@ -105,15 +105,15 @@ The implementation changes the domain models and enums, central database migrati
 
 ## Tests Executed
 
-GitHub Actions PR run [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583) completed successfully on PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database scanning and PR completion-report validation passed. No local test execution is claimed.
+GitHub Actions PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) completed successfully on PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database scanning and PR completion-report validation passed. No local test execution is claimed.
 
 ## Test Results
 
 | Python | Result |
 |---|---:|
-| 3.11 | 267 passed |
-| 3.12 | 267 passed |
-| 3.13 | 267 passed |
+| 3.11 | 268 passed |
+| 3.12 | 268 passed |
+| 3.13 | 268 passed |
 
 Coverage includes:
 - v1/v2/v3 to v4 migration, rollback and foreign-key behaviour.
@@ -137,8 +137,8 @@ Test-only approval principals are test fixtures, not production authentication. 
 
 ## CI/CD Evidence
 
-- Successful push validation: [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252), implementation checkpoint `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`, 267 passed on each Python version.
-- Successful PR validation: [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583), PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`, 267 passed on each Python version.
+- Successful push validation: [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252), implementation checkpoint `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`, 268 passed on each Python version.
+- Successful PR validation: [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400), PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`, 268 passed on each Python version.
 - The PR completion-report validation job passed on the same run.
 
 ## Known Limitations
@@ -176,3 +176,13 @@ Review PR #43 as a draft. Start with the schema v4 migration and its legacy roll
 ## Approval Required
 
 This PR is **draft, open and unmerged**. Technical review and product acceptance are not complete. No PR approval, merge, release, deployment, production promotion or PROD modification is authorised by this report. PR #35 and PR #36 remain separate and unmerged. PR #7 and PR #40 remain untouched.
+
+## Independent Review Remediation — 2026-12-29
+
+Five findings were remediated on this PR branch: (1) direct project content/scope/ownership writes are blocked at the repository boundary, with governed scope updates recording redacted before/after values; (2) dataset registration requires a complete typed DatasetManifest with matching ID, version and schema; (3) question answer/evidence changes require the audited service path; (4) milestone reopening records the prior completion timestamp and evidence reference; and (5) experiment archival requires a matching recorded EXPERIMENT_ARCHIVAL approval.
+
+Regression tests were added. An initial milestone-history assertion selected the initial IN_PROGRESS event rather than the reopening event; the test was corrected to select the event containing the previous completion timestamp.
+
+Final CI on 23636efc065d1806da9cea5feed2fe9f44faac8e: PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) passed with 268 tests on Python 3.11, 3.12 and 3.13. The PR completion-report job passed. Push run [52551902071](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551902071) also passed all three Python versions.
+
+Full independent RFC 8785 conformance-vector verification remains outstanding.
