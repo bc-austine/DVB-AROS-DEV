@@ -263,61 +263,44 @@ class ApprovalService:
         return record
 
     def is_authorized(
-        self,
-        *,
-        request_id: str,
-        action_type: GatedActionType,
-        action_reference: str,
+        self, *, request_id: str, action_type: GatedActionType,
+        action_reference: str, connection=None,
     ) -> bool:
-        """Fail closed unless an unexpired, matching, approved decision exists."""
-        request = self._requests.get(request_id)
-        if request is None:
+        """Check an approval using the active domain transaction when present."""
+        active_connection = connection or self._database.current_connection
+        request = self._requests.get(request_id, connection=active_connection)
+        if request is None or request.status is not ApprovalStatus.APPROVED:
             return False
-        if request.status is not ApprovalStatus.APPROVED:
-            return False
-        if request.action_type is not action_type:
-            return False
-        if request.action_reference != action_reference:
+        if request.action_type is not action_type or request.action_reference != action_reference:
             return False
         if request.expires_at is not None and self._clock() >= request.expires_at:
             return False
-        decision = self._decisions.get_for_request(request_id)
+        decision = self._decisions.get_for_request(request_id, connection=active_connection)
         return decision is not None and decision.decision is ApprovalDecision.APPROVED
 
     def authorize_gated_action(
-        self,
-        *,
-        request_id: str,
-        action_type: GatedActionType,
-        action_reference: str,
-        actor_id: str,
-        correlation_id: str | None = None,
+        self, *, request_id: str, action_type: GatedActionType,
+        action_reference: str, actor_id: str,
+        correlation_id: str | None = None, connection=None,
     ) -> bool:
+        """Authorise and audit against the caller's transaction when one is active."""
+        active_connection = connection or self._database.current_connection
         allowed = self.is_authorized(
-            request_id=request_id,
-            action_type=action_type,
-            action_reference=action_reference,
-        )
-        event_type = (
-            AuditEventType.GATED_ACTION_ALLOWED
-            if allowed
-            else AuditEventType.GATED_ACTION_DENIED
+            request_id=request_id, action_type=action_type,
+            action_reference=action_reference, connection=active_connection,
         )
         self._audit.record(
-            event_type=event_type,
-            actor_id=actor_id,
-            actor_type=AuditActorType.CODING_AGENT,
-            entity_type="gated_action",
-            entity_id=action_reference,
+            event_type=AuditEventType.GATED_ACTION_ALLOWED if allowed else AuditEventType.GATED_ACTION_DENIED,
+            actor_id=actor_id, actor_type=AuditActorType.CODING_AGENT,
+            entity_type="gated_action", entity_id=action_reference,
             metadata={
-                "request_id": request_id,
-                "action_type": action_type.value,
-                "action_reference": action_reference,
-                "allowed": allowed,
+                "request_id": request_id, "action_type": action_type.value,
+                "action_reference": action_reference, "allowed": allowed,
             },
-            correlation_id=correlation_id,
+            correlation_id=correlation_id, connection=active_connection,
         )
         return allowed
+
 
     def execute_gated_action(
         self,
