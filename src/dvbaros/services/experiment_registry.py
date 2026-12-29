@@ -68,14 +68,15 @@ class ExperimentRegistryService:
             updated=tx.experiments.update(record)
             self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_UPDATED,actor_id=actor_id,entity_id=record.specification.id,metadata={"reason":_safe_reason(reason)})
         return updated
-    def _upsert_result(self,record:ExperimentRecord,*,metrics:dict[str,int|float|str]|None,evidence_locations:Sequence[str]|None,metadata:dict[str,Any]|None,verification_status:VerificationStatus,verified_by:str|None,created_at:datetime,connection)->ExperimentResult:
+    def _upsert_result(self,record:ExperimentRecord,*,metrics:dict[str,int|float|str]|None,evidence_locations:Sequence[str]|None,metadata:dict[str,Any]|None,verification_status:VerificationStatus,verified_by:str|None,created_at:datetime,repository=None)->ExperimentResult:
+        repository = repository or self._repository
         if record.started_at is None:raise ExperimentLifecycleError("an experiment result requires an actual execution start")
-        existing=self._repository.get_result(record.specification.id,connection=connection)
+        existing=repository.get_result(record.specification.id)
         if existing is None:
             result=ExperimentResult(id=f"{record.specification.id}-result",experiment_id=record.specification.id,status=record.specification.status,metrics=metrics or {},evidence_locations=list(evidence_locations or []),started_at=record.started_at,ended_at=record.ended_at,verification_status=verification_status,verified_by=verified_by,created_at=created_at,metadata=metadata or {})
-            return self._repository.add_result(result,connection=connection)
+            return repository.add_result(result)
         updated=existing.model_copy(update={"status":record.specification.status,"metrics":existing.metrics if metrics is None else metrics,"evidence_locations":existing.evidence_locations if evidence_locations is None else list(evidence_locations),"ended_at":record.ended_at,"verification_status":verification_status,"verified_by":verified_by,"metadata":existing.metadata if metadata is None else metadata})
-        self._repository.update_result(updated,connection=connection)
+        repository.update_result(updated)
         return updated
     def transition(self,experiment_id:str,target:ExperimentStatus,*,actor_id:str,reason:str,request_id:str|None=None,metrics:dict[str,int|float|str]|None=None,evidence_locations:Sequence[str]|None=None,metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentRecord:
         if target is ExperimentStatus.RUNNING:
@@ -87,10 +88,10 @@ class ExperimentRegistryService:
             now=self._now();started=current.started_at;ended=current.ended_at
             if target is ExperimentStatus.RUNNING and started is None:started=now
             if target in TERMINAL_EXPERIMENT_STATUSES and ended is None:ended=now
-            self._repository.update_status(experiment_id,target,updated_at=now,started_at=started,ended_at=ended,connection=connection)
-            updated=self._repository.get_or_raise(experiment_id,connection=connection)
+            tx.experiments.update_status(experiment_id,target,updated_at=now,started_at=started,ended_at=ended)
+            updated=tx.experiments.get_or_raise(experiment_id)
             if updated.started_at is not None:
-                self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,connection=connection)
+                self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,repository=tx.experiments)
             self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
             return self._repository.get_or_raise(experiment_id,connection=connection)
     def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
