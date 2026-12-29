@@ -14,10 +14,13 @@ Add transaction-bound repository composition for dataset catalogue records, immu
 
 ## Work Completed
 - Added DatasetDomainTransaction and SQLiteDatasetDomainUnitOfWork.
+- Migrated DatasetRegistryService create_dataset, register_version, register_manifest, link_to_project, link_to_question and verify_local_manifest audit persistence to the transaction-scoped composition.
+- Bound project and question repositories so association existence checks share the link and audit transaction.
 - Bound dataset records, versions, project links, question links and audit events to one transaction.
 - Added post-exit invalidation checks.
 - Kept immutable dataset version update rejection.
 - Added composition contract tests and exported the new transaction types.
+- Added a service-level rollback test proving a failed immutable-version insert rolls back the newly inserted dataset record and its audit event.
 - Added implementation documentation.
 
 ## Git Change Summary
@@ -27,7 +30,7 @@ Add transaction-bound repository composition for dataset catalogue records, immu
 - Added implementation, execution and PR completion reports.
 
 ## Validation Evidence
-Automated CI has been triggered by the draft PR. Final-head results are pending and will be recorded after completion. No local workstation tests are claimed.
+Automated CI for the latest implementation commits is pending. The new rollback test and migrated service tests are included in the CI suite. Final-head results will be recorded after completion. No local workstation tests are claimed.
 
 ## Failure Diagnostics
 No CI result is available yet. If a job fails, inspect the exact failing job and test output before changing code. Prioritise import cycles, transaction fixture compatibility, repository protocol conformance and transaction-handle expiry.
@@ -39,7 +42,7 @@ Revert only the affected commit(s) on this feature branch after confirming the c
 No credentials, secrets, paid services, network exposure or external identity provider added. Dataset versions remain immutable. No approval policy or digest calculation was changed. PR remains draft/open/unmerged.
 
 ## Limitations and Deferred Work
-Persistent dataset application-service migration is not yet included. This is transaction composition, not full dataset workflow completion. SQLite remains the only adapter. No schema migration, PostgreSQL adapter, external acquisition or live compute execution.
+The persistent DatasetRegistryService now uses the transaction composition. The in-memory DatasetManifestRegistry remains a separate read-only helper. Durable per-file integrity history and broader read-model composition are not included. SQLite remains the only adapter. No schema migration, PostgreSQL adapter, external acquisition or live compute execution.
 
 ## Outcome
 Dataset transaction composition has been prepared on DEV. Acceptance remains contingent on final-head CI and independent review. No merge, release, deployment or PROD change has occurred.
