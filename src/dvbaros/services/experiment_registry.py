@@ -8,14 +8,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
-import uuid
-from dvbaros.domain.enums import AuditActorType,AuditEventType,ExperimentStatus,GatedActionType,VerificationStatus
+from dvbaros.domain.enums import AuditEventType,ExperimentStatus,GatedActionType,VerificationStatus
 from dvbaros.domain.experiment import TERMINAL_EXPERIMENT_STATUSES,ExperimentLifecycleError,ExperimentRecord,validate_transition
-from dvbaros.domain.models import AuditEvent,ExperimentResult,ExperimentSpecification,_to_utc,utc_now
+from dvbaros.domain.models import ExperimentResult,ExperimentSpecification,_to_utc,utc_now
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.experiment_repository import ExperimentRepository
 from dvbaros.persistence.experiment_transaction_composition import SQLiteExperimentDomainUnitOfWork
-from dvbaros.persistence.repositories import AuditEventRepository
 from dvbaros.persistence.errors import ImmutableExperimentFieldError
 from dvbaros.persistence.ports import DatasetVersionRepositoryPort, ExperimentRepositoryPort
 from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
@@ -32,7 +30,7 @@ class ExperimentRegistryService:
         self._repository=repository or ExperimentRepository(database)
         if repository is None:
             ExperimentRepository.ensure_schema(database)
-        self._unit_of_work = SQLiteExperimentDomainUnitOfWork(database, experiments=self._repository, dataset_versions=dataset_versions, audit_events=AuditEventRepository(database))
+        self._unit_of_work = SQLiteExperimentDomainUnitOfWork(database, experiments=self._repository, dataset_versions=dataset_versions, audit_events=audit.repository)
     @property
     def repository(self)->ExperimentRepositoryPort:return self._repository
     def _now(self)->datetime:return _to_utc(self._clock())
@@ -43,11 +41,14 @@ class ExperimentRegistryService:
         if specification.dataset_reference!=dataset.dataset_id or specification.dataset_version!=dataset.version or specification.dataset_hash!=dataset.manifest_digest:
             raise ExperimentLifecycleError("experiment dataset reference, version and digest must match its registered dataset version")
     def _record_tx_audit(self, tx, *, event_type, actor_id: str, entity_id: str, metadata: dict[str, Any]) -> None:
-        tx.audit_events.append(AuditEvent(
-            id=str(uuid.uuid4()), occurred_at=self._now(), event_type=event_type,
-            actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
-            entity_type="experiment", entity_id=entity_id, metadata=metadata,
-        ))
+        event = self._audit.create_event(
+            event_type=event_type,
+            actor_id=actor_id,
+            entity_type="experiment",
+            entity_id=entity_id,
+            metadata=metadata,
+        )
+        tx.audit_events.append(event)
 
     def create(self,specification:ExperimentSpecification,*,actor_id:str)->ExperimentRecord:
         if specification.status is not ExperimentStatus.PLANNED:
