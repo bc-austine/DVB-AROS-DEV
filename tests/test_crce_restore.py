@@ -55,7 +55,12 @@ def valid_records(patch: bytes = PATCH):
             },
         }
     }
-    report = {"task_id": TASK_ID, "execution_id": EXECUTION_ID, "status": "partial"}
+    report = {
+        "task_id": TASK_ID,
+        "execution_id": EXECUTION_ID,
+        "status": "partial",
+        "changed_files": ["src/example.py"],
+    }
     agent_result = {"status": "partial", "summary": "Implemented part of the task."}
     return checkpoint_data, bundle, report, agent_result, digest
 
