@@ -364,3 +364,21 @@ def test_stale_recovery_marks_owner_released_without_deleting_ref(
     assert result == NEXT_SHA
     assert captured[0]["state"] == "released"
     assert calls == [("PATCH", {"sha": NEXT_SHA, "force": False})]
+
+def test_verify_rechecks_ref_after_reading_owner_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refs = iter(
+        [
+            {"object": {"sha": LOCK_SHA}},
+            {"object": {"sha": NEXT_SHA}},
+        ]
+    )
+    monkeypatch.setattr(shared_lock, "_ref", lambda repo: next(refs))
+    monkeypatch.setattr(
+        shared_lock,
+        "_read_lock_record",
+        lambda repo, sha: {"owner_id": OWNER, "state": "active"},
+    )
+    with pytest.raises(SharedLockError, match="changed during verification"):
+        make_lease().verify()
