@@ -12,7 +12,6 @@ from typing import Mapping
 # Explicit DEV-only refs. Additions require a reviewed change and CI evidence.
 ALLOWED_DEV_BASE_REFS = frozenset(
     {
-        "main",
         "feat/phases-2-8-mvp-integration",
     }
 )
