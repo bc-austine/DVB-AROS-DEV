@@ -311,6 +311,10 @@ class LocalProcessLock:
         try:
             if os.name != "nt":
                 self.path.chmod(0o600)
+        except OSError as exc:
+            handle.close()
+            raise SharedLockError("Could not secure the local process lock file.") from exc
+        try:
             if os.name == "nt":
                 import msvcrt
 
