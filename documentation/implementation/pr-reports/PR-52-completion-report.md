@@ -31,13 +31,13 @@ Added `ResearchDomainTransaction` and `SQLiteResearchDomainUnitOfWork`. The comp
 The implementation follows accepted ADR PERSISTENCE-002 and reuses the connection-owning SQLite transaction boundary from PR #51. Only capabilities supplied to a unit-of-work instance are available in that transaction. Bound repository views are invalidated on context exit. No raw SQL/session is exposed to application service methods.
 
 ## Tests Executed
-Added integration coverage for atomic child/audit commit, rollback and escaped-handle invalidation. Existing service tests cover objectives, question lifecycle and answer revision history, methodology versioning and approval, milestone dependency cycles, required tasks/evidence, exception approvals and reopening history. Exact automated outcomes are pending final-head GitHub Actions.
+Added integration coverage for atomic child/audit commit, rollback and escaped-handle invalidation. Existing service tests cover objectives, question lifecycle and answer revision history, methodology versioning and approval, milestone dependency cycles, required tasks/evidence, exception approvals and reopening history. Final-head automated outcomes are recorded below.
 
 ## Test Results
 Pull-request workflow [52627432082](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627432082) passed on head `e03066237cc0b87eec88189dc3c1eae82a27a401`: Python 3.11, 3.12 and 3.13 each passed 318 tests; PR completion-report validation passed. Push workflow [52627418238](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627418238) also passed the three-version 318-test matrix. One warning per Python test job; no failures. Compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. No local workstation tests are claimed.
 
 ## Static Analysis and Quality Checks
-Compilation and repository CI checks will be recorded from the final-head workflow. No separate static type-check or lint result is claimed.
+Compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed in the recorded CI runs. No separate static type-check or lint result is claimed. Earlier intermediate commits failed compilation because of malformed generated type-annotation escape syntax in the transaction-composition module. The module was rewritten with explicit optional capability annotations and a valid dataclass layout; subsequent CI passed. No schema or governance changes were used to remediate the issue.
 
 ## Security and Secrets Checks
 No credentials, secrets, paid services, external identity provider or network exposure added. Actor identity and approval decisions remain in application/governance services. The persistence adapter does not manufacture an authenticated principal or bypass fail-closed approval checks.
