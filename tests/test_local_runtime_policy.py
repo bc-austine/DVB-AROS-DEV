@@ -41,6 +41,11 @@ def test_agent_environment_does_not_inherit_credentials_or_user_home(tmp_path: P
         "OPENCODE_CONFIG": "/home/operator/.config/opencode/opencode.json",
         "AWS_ACCESS_KEY_ID": "cloud-secret",
         "HTTP_PROXY": "http://user:password@example.invalid",
+        "GIT_CONFIG_GLOBAL": "/home/operator/.gitconfig",
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "credential.helper",
+        "GIT_CONFIG_VALUE_0": "!gh auth token",
+        "GIT_ALLOW_PROTOCOL": "https:ssh",
         "LANG": "en_GB.UTF-8",
     }
 
@@ -53,6 +58,17 @@ def test_agent_environment_does_not_inherit_credentials_or_user_home(tmp_path: P
     assert env["XDG_DATA_HOME"] == layout["data"]
     assert env["XDG_CACHE_HOME"] == layout["cache"]
     assert env["LANG"] == "en_GB.UTF-8"
+    assert env["GH_CONFIG_DIR"] == str(Path(layout["config"]) / "gh")
+    assert env["GIT_CONFIG_GLOBAL"] == str(Path(layout["home"]) / "gitconfig")
+    assert Path(env["GIT_CONFIG_GLOBAL"]).read_text(encoding="utf-8") == ""
+    assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert env["GIT_CONFIG_COUNT"] == "2"
+    assert env["GIT_CONFIG_KEY_0"] == "credential.helper"
+    assert env["GIT_CONFIG_VALUE_0"] == ""
+    assert env["GIT_CONFIG_KEY_1"] == "core.sshCommand"
+    assert env["GIT_CONFIG_VALUE_1"] == ""
+    assert env["GIT_ALLOW_PROTOCOL"] == "file"
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
     for key in (
         "GH_TOKEN",
         "GITHUB_TOKEN",
