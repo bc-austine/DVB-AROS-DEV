@@ -61,11 +61,14 @@ The agent environment allowlists selected OS/process variables, overrides home/c
 
 Added scripts/runner/runtime_bundle.py with verify_runtime_bundle. It requires a full commit SHA, checks the checkout HEAD, rejects dirty checkouts, requires tracked regular files, rejects symlinks and path escapes, and compares each trusted script byte-for-byte with git show at the pinned commit.
 
-The six pinned files are:
+The nine pinned files are:
 - scripts/runner/run_local.py
 - scripts/runner/local_runtime_policy.py
 - scripts/runner/shared_lock.py
 - scripts/runner/runtime_bundle.py
+- scripts/runner/crce_restore.py
+- scripts/runner/linux_sandbox.py
+- scripts/runner/local_supervisor.py
 - scripts/runner/execute_opencode.py
 - scripts/runner/publish_execution.py
 
@@ -155,9 +158,9 @@ No local Python test command or workstation smoke test was performed. All test e
 
 ## Test Results
 
-The expanded repository suite contains 244 tests. All 244 passed on Python 3.11, 3.12 and 3.13 in PR-triggered run 52512524348 (commit ed01d5b5b076274594057058fe6e5eb2f9cb28a5). This includes the CRCE restore integration and tamper-detection tests.
+The current repository suite contains 261 tests. All 261 passed on Python 3.11, 3.12 and 3.13 in PR-triggered run 52521275183 (commit 562033fc3027f267cb5d2846b3ae8b170ffa43ad). The same run passed the Windows and macOS runner-platform test jobs, the pinned OpenCode CLI 2.7.0 verification, and PR completion-report validation.
 
-The test matrix covers shared-lock contention and compare-and-swap behaviour, owner verification, local OS-lock exclusion, isolated-home path containment, symlink rejection, byte-exact runtime source pinning, publisher credential boundaries, local-versus-Actions report identity, interruption handling and process-tree termination.
+The test matrix covers shared-lock contention and compare-and-swap behaviour, owner verification, local OS-lock exclusion, isolated-home path containment, symlink rejection, byte-exact runtime source pinning, publisher credential boundaries, local-versus-Actions report identity, interruption handling, process-tree termination, CRCE restore/tamper checks, startup recovery, and Linux sandbox command construction plus fail-closed executor wiring. The sandbox executor tests mock the bubblewrap launcher; they do not prove an actual bubblewrap namespace was established.
 
 ## Static Analysis and Quality Checks
 
@@ -197,7 +200,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 
 - The local coordinator is activation-gated and has not been run on the HP workstation. No local OpenCode process, provider authentication or model invocation occurred.
 - The GitHub Actions shared-lock workflow has not been manually dispatched. Live GitHub API lock acquisition/release and end-to-end workflow behaviour remain unverified.
-- The local OS lock and process scan have been tested in Linux CI only. Windows and macOS execution remain unverified.
+- Windows and macOS CI passed the local lock, coordinator safeguard and supervisor test subset. These are automated platform tests, not controlled workstation execution tests.
 - A detached, credential-free local supervisor now watches the coordinator process independently and writes crash diagnostics plus a non-durable interrupted fallback if the coordinator exits without its completion marker. It preserves an already durable publisher report. This detects coordinator process termination while the operating system remains running; it cannot write during a power outage. A subsequent coordinator startup now scans prior run directories under both locks, distinguishes durable publisher reports from incomplete runs, and records recovery evidence without deleting or overwriting prior work.
 - CRCE restoration is implemented behind the explicit `--resume` option. Under both locks, the coordinator discovers only durable incomplete checkpoints for the exact task and base commit, validates branch ancestry and bundle/report identity, verifies the patch digest and allowed paths, applies the patch to the isolated task worktree, imports the CRCE bundle through `CheckpointSnapshotService.restore_bundle`, and supplies a resume-context file to the agent. Dedicated integration and tamper-detection tests passed in the expanded 256-test matrix.
 - The supervisor is pinned in the same immutable runtime bundle and is launched in a separate process session with a minimal environment. No controlled workstation smoke test has been performed.
@@ -207,7 +210,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 
 Issue #38 remains open. Remaining work includes:
 - Live GitHub API lock acquisition/release validation;
-- Windows platform-specific runner tests passed in run 52513847406; the macOS platform job from the same run remains queued;
+- Windows and macOS runner-platform test jobs both passed in run 52521275183;
 - Controlled Actions workflow smoke test after explicit approval;
 - Controlled HP workstation smoke test after remote CI and governance review.
 
@@ -226,8 +229,22 @@ This implementation remains within the existing PR #40. It does not port PR #3 w
 ## Approval Required
 
 PR #40 remains a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
-\n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with integration and deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps, UTC normalisation, CRCE database import and rejection of invalid or out-of-scope restore data. Added `local_supervisor.py` and tests for crash fallback, durable-report preservation, clean completion and process-liveness handling. The CRCE restore suite passed in run 52512827326. The integrated supervisor, immutable bundle pin and fallback tests passed in run 52513275843, with 256 tests passing on Python 3.11, 3.12 and 3.13. The latest PR head has a subsequent CI run pending.\n
+\n\n
 
-## Startup Recovery and Cross-Platform CI (Follow-up)
+## Latest implementation and CI update
 
-Added startup reconciliation under the local and shared locks. It scans only run directories with a valid UUID and matching supervisor-start record, skips active or completed runs, preserves durable reports, and writes a local interrupted fallback plus a startup-recovery record for incomplete prior executions. The CI workflow now runs the local lock, coordinator safeguard and supervisor test subset on Windows and macOS in addition to the Python 3.11/3.12/3.13 Linux matrix. Windows passed; macOS remains queued.
+The executor now invokes OpenCode through the Linux bubblewrap command builder whenever the local Linux coordinator sets `AROS_LINUX_SANDBOX_REQUIRED=1`. If bubblewrap validation or command construction fails, the executor raises an error and does not launch OpenCode unsandboxed. Four tests cover command construction, missing workspace rejection, executor sandbox invocation and refusal of an unsandboxed fallback. These tests mock the launcher; a real namespace-level integration test remains outstanding.
+
+The runtime bundle now pins nine runner files, including CRCE restoration, Linux sandboxing and the independent supervisor. Startup reconciliation runs under both locks, checks prior run metadata and process liveness, preserves durable reports, and records local interrupted fallback evidence for incomplete runs.
+
+Latest PR-triggered run 52521275183 for commit `562033fc3027f267cb5d2846b3ae8b170ffa43ad` passed all seven jobs: 261 tests on Python 3.11, 3.12 and 3.13; Windows and macOS runner-platform tests; pinned OpenCode CLI 2.7.0 verification; and completion-report validation.
+
+## Remaining acceptance gates
+
+- Run a real bubblewrap namespace integration test in Linux CI, including checks that the host home and sensitive host paths are inaccessible and that only the task workspace is writable.
+- Validate live shared-lock acquisition, heartbeat, compare-and-swap release and stale-owner recovery against the GitHub API without starting an OpenCode model task.
+- Review Actions/local mutual exclusion and all crash/recovery paths against the actual workflow.
+- Reconcile the governance document in PR #39 with the final enforced implementation.
+- Only after remote review, request explicit Project Director approval for any controlled Actions or HP workstation smoke test. No local activation is authorised by this report.
+
+PR #40 remains draft and unmerged. Passing CI is necessary but is not sufficient for merge approval.
