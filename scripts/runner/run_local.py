@@ -195,6 +195,79 @@ def write_local_fallback(
     )
 
 
+def reconcile_stale_runs(output_root: Path, *, current_execution_id: str) -> tuple[str, ...]:
+    """Record unfinished prior runs after acquiring the exclusive local/shared locks."""
+    recovered: list[str] = []
+    output_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    for run_dir in sorted(output_root.iterdir()):
+        if (
+            not run_dir.is_dir()
+            or run_dir.is_symlink()
+            or run_dir.name == current_execution_id
+            or (run_dir / "coordinator-complete.json").is_file()
+        ):
+            continue
+        start_path = run_dir / "local-supervisor-start.json"
+        if not start_path.is_file():
+            continue
+        try:
+            start = json.loads(start_path.read_text(encoding="utf-8"))
+            execution_id = start.get("execution_id")
+            task_id = start.get("task_id")
+            coordinator_pid = int(start.get("coordinator_pid", 0))
+            uuid.UUID(run_dir.name)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+        if execution_id != run_dir.name or not isinstance(task_id, str) or not coordinator_pid:
+            continue
+        if local_supervisor_module.process_is_alive(coordinator_pid):
+            continue
+
+        report_path = run_dir / "execution-report.json"
+        durable_report = False
+        if report_path.is_file():
+            try:
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+                durable_report = isinstance(report, dict) and report.get("checkpoint_durable") is True
+            except (OSError, json.JSONDecodeError):
+                durable_report = False
+
+        detected_at = datetime.now(timezone.utc).isoformat()
+        recovery = {
+            "schema_version": 1,
+            "execution_id": execution_id,
+            "task_id": task_id,
+            "detected_at": detected_at,
+            "status": "durable_report_found" if durable_report else "interrupted_fallback_recorded",
+            "durable_report_present": durable_report,
+            "checkpoint_durable": durable_report,
+            "recovery_source": "next_coordinator_startup",
+        }
+        if durable_report:
+            diagnostic_path = run_dir / "coordinator-crash-diagnostic.json"
+            if not diagnostic_path.exists():
+                write_json(
+                    diagnostic_path,
+                    {
+                        **recovery,
+                        "status": "coordinator_terminated_after_publication",
+                        "note": "A durable publisher report exists; inspect lock release and local cleanup.",
+                    },
+                )
+        elif not (run_dir / "local-fallback.json").exists():
+            write_local_fallback(
+                run_dir,
+                execution_id=execution_id,
+                task_id=task_id,
+                status="interrupted",
+                reason="An unfinished coordinator run was found during the next startup.",
+                base_commit=start.get("base_commit"),
+            )
+        write_json(run_dir / "startup-recovery.json", recovery)
+        recovered.append(execution_id)
+    return tuple(recovered)
+
+
 def detect_opencode_processes() -> list[str]:
     """Find unmanaged OpenCode CLI processes without matching this coordinator."""
     if os.name == "nt":
@@ -447,6 +520,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     try:
         lease.acquire()
         try:
+            reconcile_stale_runs(output_root, current_execution_id=execution_id)
             verify_dev_origin(workspace)
             current_branch = git_text(["git", "branch", "--show-current"], cwd=workspace)
             if current_branch != args.base_branch:
@@ -520,6 +594,17 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
                 )
             }
+            write_json(
+                output_dir / "local-supervisor-start.json",
+                {
+                    "execution_id": execution_id,
+                    "task_id": args.task_id,
+                    "supervisor_pid": None,
+                    "coordinator_pid": os.getpid(),
+                    "base_commit": base_commit,
+                    "started_at": datetime.now(timezone.utc).isoformat(),
+                },
+            )
             try:
                 supervisor = subprocess.Popen(
                     [
@@ -549,6 +634,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     "task_id": args.task_id,
                     "supervisor_pid": supervisor.pid,
                     "coordinator_pid": os.getpid(),
+                    "base_commit": base_commit,
                     "started_at": datetime.now(timezone.utc).isoformat(),
                 },
             )
