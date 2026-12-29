@@ -30,7 +30,7 @@ def test_experiment_execution_requires_approval_and_history_is_archived_not_dele
     mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="test-only approval")
     running=service.transition("exp-1",ExperimentStatus.RUNNING,actor_id="director",reason="approved start",request_id=request.id)
     assert running.started_at==NOW
-    service.record_evidence("exp-1",metrics={"accuracy":0.9},evidence_locations=["evidence://local/result"],metadata={"review_note":"offline"})
+    service.record_evidence("exp-1",actor_id="director",metrics={"accuracy":0.9},evidence_locations=["evidence://local/result"],metadata={"review_note":"offline"})
     completed=service.transition("exp-1",ExperimentStatus.COMPLETED,actor_id="director",reason="run completed")
     assert completed.specification.status is ExperimentStatus.COMPLETED
     archived=service.archive("exp-1",actor_id="director",reason="retained for audit")
@@ -38,7 +38,7 @@ def test_experiment_execution_requires_approval_and_history_is_archived_not_dele
     assert service.get_or_raise("exp-1").archived_at is not None
     assert service.repository.get_result("exp-1") is not None
     with pytest.raises(ImmutableExperimentFieldError):
-        service.record_evidence("exp-1",metrics={"accuracy":0.91})
+        service.record_evidence("exp-1",actor_id="director",metrics={"accuracy":0.91})
 
 def test_experiment_requires_registered_dataset_version_and_matching_digest(mvp_harness):
     service=_service(mvp_harness)
@@ -50,7 +50,7 @@ def test_experiment_requires_registered_dataset_version_and_matching_digest(mvp_
 def test_pre_run_evidence_is_rejected_and_planned_cancellation_has_no_fake_result(mvp_harness):
     service=_service(mvp_harness);service.create(_spec(),actor_id="director")
     with pytest.raises(ExperimentLifecycleError):
-        service.record_evidence("exp-1",metrics={"score":1})
+        service.record_evidence("exp-1",actor_id="director",metrics={"score":1})
     cancelled=service.transition("exp-1",ExperimentStatus.CANCELLED,actor_id="director",reason="cancelled before start")
     assert cancelled.started_at is None and cancelled.ended_at==NOW
     assert service.repository.get_result("exp-1") is None
