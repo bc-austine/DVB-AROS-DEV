@@ -20,7 +20,7 @@ from dvbaros.domain.enums import (
     TaskStatus,
 )
 from dvbaros.domain.models import JsonObject, Task, utc_now
-from dvbaros.persistence.database import Database
+from dvbaros.persistence.contracts import UnitOfWork
 from dvbaros.persistence.evidence_repository import EvidenceRepository
 from dvbaros.persistence.repositories import TaskRepository
 from dvbaros.redaction import SafeMessageError, redact_sensitive_text
@@ -83,7 +83,7 @@ class TaskOrchestrator:
 
     def __init__(
         self,
-        database: Database,
+        database: UnitOfWork,
         tasks: TaskRepository,
         dependencies: TaskDependencyService,
         approvals: ApprovalService,
