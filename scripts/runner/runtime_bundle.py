@@ -15,6 +15,7 @@ _REQUIRED_RUNTIME_FILES = (
     "scripts/runner/shared_lock.py",
     "scripts/runner/runtime_bundle.py",
     "scripts/runner/crce_restore.py",
+    "scripts/runner/linux_sandbox.py",
     "scripts/runner/local_supervisor.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
@@ -36,6 +37,7 @@ class RuntimeBundle:
     lock: Path
     verifier: Path
     crce_restore: Path
+    linux_sandbox: Path
     supervisor: Path
     executor: Path
     publisher: Path
@@ -86,9 +88,10 @@ def verify_runtime_bundle(
     lock_path: str = _REQUIRED_RUNTIME_FILES[2],
     verifier_path: str = _REQUIRED_RUNTIME_FILES[3],
     crce_restore_path: str = _REQUIRED_RUNTIME_FILES[4],
-    supervisor_path: str = _REQUIRED_RUNTIME_FILES[5],
-    executor_path: str = _REQUIRED_RUNTIME_FILES[6],
-    publisher_path: str = _REQUIRED_RUNTIME_FILES[7],
+    linux_sandbox_path: str = _REQUIRED_RUNTIME_FILES[5],
+    supervisor_path: str = _REQUIRED_RUNTIME_FILES[6],
+    executor_path: str = _REQUIRED_RUNTIME_FILES[7],
+    publisher_path: str = _REQUIRED_RUNTIME_FILES[8],
 ) -> RuntimeBundle:
     """Require a clean checkout and byte-exact trusted runner files at one full commit SHA."""
     if not isinstance(expected_commit, str) or not _COMMIT_SHA.fullmatch(expected_commit):
@@ -112,6 +115,7 @@ def verify_runtime_bundle(
         lock_path,
         verifier_path,
         crce_restore_path,
+        linux_sandbox_path,
         supervisor_path,
         executor_path,
         publisher_path,
@@ -136,7 +140,7 @@ def verify_runtime_bundle(
 
     if len(set(resolved)) != len(resolved):
         raise RuntimeBundleError(
-            "Trusted coordinator, policy, lock, verifier, CRCE restore, supervisor, executor and publisher files must be distinct."
+            "Trusted coordinator, policy, lock, verifier, CRCE restore, Linux sandbox, supervisor, executor and publisher files must be distinct."
         )
 
     return RuntimeBundle(
@@ -147,7 +151,8 @@ def verify_runtime_bundle(
         lock=resolved[2],
         verifier=resolved[3],
         crce_restore=resolved[4],
-        supervisor=resolved[5],
-        executor=resolved[6],
-        publisher=resolved[7],
+        linux_sandbox=resolved[5],
+        supervisor=resolved[6],
+        executor=resolved[7],
+        publisher=resolved[8],
     )
