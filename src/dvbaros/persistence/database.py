@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterator
 
 from dvbaros.persistence.errors import SchemaVersionError
+from dvbaros.persistence.research_schema_v4 import V4_SCHEMA_SQL
 
 SCHEMA_VERSION = 4
 """Current schema version. Versions 1, 2 and 3 are migrated additively to version 4."""
@@ -143,9 +144,6 @@ V3_SCHEMA_SQL = """
 ALTER TABLE handover_packages
 ADD COLUMN checkpoint_ids TEXT NOT NULL DEFAULT '[]';
 """
-
-
-
 
 
 def _statements(sql: str) -> tuple[str, ...]:
