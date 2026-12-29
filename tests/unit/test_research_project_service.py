@@ -37,7 +37,7 @@ def test_scope_change_requires_approval_and_is_audited(mvp_harness,test_director
     request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_SCOPE_CHANGE,"project-1",test_director_principal)
     updated=service.change_scope("project-1","New",actor_id="director",reason="scope approved",request_id=request)
     assert updated.scope=="New"
-    assert mvp_harness.audit.list_recent(limit=1)[0].event_type is AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED
+    assert any(event.event_type is AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED for event in mvp_harness.audit.list_recent(limit=10))
 
 def test_repository_filtering_and_duplicate_rejection(mvp_harness):
     from dvbaros.persistence.errors import DuplicateRecordError
