@@ -15,6 +15,7 @@ _REQUIRED_RUNTIME_FILES = (
     "scripts/runner/shared_lock.py",
     "scripts/runner/runtime_bundle.py",
     "scripts/runner/crce_restore.py",
+    "scripts/runner/local_supervisor.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
 )
@@ -35,6 +36,7 @@ class RuntimeBundle:
     lock: Path
     verifier: Path
     crce_restore: Path
+    supervisor: Path
     executor: Path
     publisher: Path
 
@@ -84,8 +86,9 @@ def verify_runtime_bundle(
     lock_path: str = _REQUIRED_RUNTIME_FILES[2],
     verifier_path: str = _REQUIRED_RUNTIME_FILES[3],
     crce_restore_path: str = _REQUIRED_RUNTIME_FILES[4],
-    executor_path: str = _REQUIRED_RUNTIME_FILES[5],
-    publisher_path: str = _REQUIRED_RUNTIME_FILES[6],
+    supervisor_path: str = _REQUIRED_RUNTIME_FILES[5],
+    executor_path: str = _REQUIRED_RUNTIME_FILES[6],
+    publisher_path: str = _REQUIRED_RUNTIME_FILES[7],
 ) -> RuntimeBundle:
     """Require a clean checkout and byte-exact trusted runner files at one full commit SHA."""
     if not isinstance(expected_commit, str) or not _COMMIT_SHA.fullmatch(expected_commit):
@@ -109,6 +112,7 @@ def verify_runtime_bundle(
         lock_path,
         verifier_path,
         crce_restore_path,
+        supervisor_path,
         executor_path,
         publisher_path,
     ):
@@ -132,7 +136,7 @@ def verify_runtime_bundle(
 
     if len(set(resolved)) != len(resolved):
         raise RuntimeBundleError(
-            "Trusted coordinator, policy, lock, verifier, CRCE restore, executor and publisher files must be distinct."
+            "Trusted coordinator, policy, lock, verifier, CRCE restore, supervisor, executor and publisher files must be distinct."
         )
 
     return RuntimeBundle(
@@ -143,6 +147,7 @@ def verify_runtime_bundle(
         lock=resolved[2],
         verifier=resolved[3],
         crce_restore=resolved[4],
-        executor=resolved[5],
-        publisher=resolved[6],
+        supervisor=resolved[5],
+        executor=resolved[6],
+        publisher=resolved[7],
     )
