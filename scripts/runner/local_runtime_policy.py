@@ -79,12 +79,24 @@ def build_agent_environment(
     if not required.issubset(isolated_home):
         raise LocalRuntimePolicyError("Isolated OpenCode home is incomplete.")
 
-    home = Path(isolated_home["home"])
-    if not home.is_absolute():
-        raise LocalRuntimePolicyError("Isolated OpenCode home must be an absolute path.")
+    home = Path(isolated_home["home"]).resolve()
+    if not home.is_dir():
+        raise LocalRuntimePolicyError("Isolated OpenCode home must exist as a directory.")
+
+    # Each child location must be the exact dedicated directory under HOME.
+    # Checking resolved paths also rejects symlinks that escape the isolated root.
     for key in required - {"home"}:
-        if not Path(isolated_home[key]).is_absolute():
-            raise LocalRuntimePolicyError("Isolated OpenCode directories must be absolute paths.")
+        expected = home / key
+        supplied = Path(isolated_home[key])
+        if not supplied.is_absolute() or supplied.resolve() != expected:
+            raise LocalRuntimePolicyError(
+                "Isolated OpenCode directories must be their dedicated child paths."
+            )
+        if not expected.is_dir():
+            raise LocalRuntimePolicyError(
+                "Isolated OpenCode directories must exist before launching the agent."
+            )
+
 
     inherited: dict[str, str] = {}
     for key, value in source.items():
