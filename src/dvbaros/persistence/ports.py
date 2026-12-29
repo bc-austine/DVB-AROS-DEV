@@ -6,7 +6,8 @@ capability surface they actually use, not on a concrete persistence class.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from datetime import datetime
+from typing import ContextManager, Protocol, Any, runtime_checkable
 
 from dvbaros.domain.enums import (
     ApprovalStatus,
@@ -18,6 +19,8 @@ from dvbaros.domain.enums import (
     SpecialistStatus,
     CheckpointStatus,
     HandoverStatus,
+    ExperimentStatus,
+    VerificationStatus,
 )
 from dvbaros.domain.models import (
     ApprovalDecisionRecord,
@@ -29,7 +32,10 @@ from dvbaros.domain.models import (
     Specialist,
     Checkpoint,
     HandoverPackage,
+    ExperimentResult,
+    ExperimentSpecification,
 )
+from dvbaros.domain.experiment import ExperimentRecord
 from dvbaros.domain.research_project import (
     DatasetRecord, DatasetVersion, MilestoneDependency, MilestoneTaskLink,
     ProjectDatasetLink, ProjectTaskLink, QuestionDatasetLink, QuestionTaskLink,
@@ -255,3 +261,31 @@ class CheckpointRepositoryPort(Protocol):
 class HandoverPackageRepositoryPort(Protocol):
     def add(self, package: HandoverPackage, *, connection: PersistenceSession | None = None) -> HandoverPackage: ...
     def list_for_task(self, task_id: str, *, status: HandoverStatus | None = None, connection: PersistenceSession | None = None) -> list[HandoverPackage]: ...
+
+
+
+@runtime_checkable
+class ExperimentRepositoryPort(Protocol):
+    """Governed experiment and result persistence capabilities."""
+
+    def transaction(self) -> ContextManager[PersistenceSession]: ...
+    def add(self, record: ExperimentRecord, *, connection: PersistenceSession | None = None) -> ExperimentRecord: ...
+    def get(self, experiment_id: str, *, connection: PersistenceSession | None = None) -> ExperimentRecord | None: ...
+    def get_or_raise(self, experiment_id: str, *, connection: PersistenceSession | None = None) -> ExperimentRecord: ...
+    def list(
+        self, *, status: ExperimentStatus | str | None = None,
+        dataset_reference: str | None = None, dataset_version: str | None = None,
+        environment_id: str | None = None, limit: int = 100, offset: int = 0,
+        connection: PersistenceSession | None = None,
+    ) -> list[ExperimentRecord]: ...
+    def update(self, record: ExperimentRecord, *, connection: PersistenceSession | None = None) -> ExperimentRecord: ...
+    def update_status(
+        self, experiment_id: str, status: ExperimentStatus, *,
+        updated_at: datetime, started_at: datetime | None = None,
+        ended_at: datetime | None = None, connection: PersistenceSession | None = None,
+    ) -> None: ...
+    def update_evidence_metadata(self, experiment_id: str, evidence_metadata: dict[str, Any], *, connection: PersistenceSession | None = None) -> None: ...
+    def archive(self, experiment_id: str, *, archived_at: datetime, archived_by: str, archive_reason: str, connection: PersistenceSession | None = None) -> ExperimentRecord: ...
+    def add_result(self, result: ExperimentResult, *, connection: PersistenceSession | None = None) -> ExperimentResult: ...
+    def get_result(self, experiment_id: str, *, connection: PersistenceSession | None = None) -> ExperimentResult | None: ...
+    def update_result(self, result: ExperimentResult, *, connection: PersistenceSession | None = None) -> ExperimentResult: ...
