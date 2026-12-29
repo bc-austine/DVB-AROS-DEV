@@ -407,3 +407,46 @@ def test_local_process_lock_rejects_double_acquire_and_release_is_idempotent(
         lock.acquire()
     lock.release()
     lock.release()
+
+def test_local_and_actions_contenders_cannot_both_own_shared_ref(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state = {"sha": None, "record": None}
+    created = {}
+
+    def fake_ref(repo):
+        if state["sha"] is None:
+            return None
+        return {"object": {"sha": state["sha"]}}
+
+    def create_commit(repo, parent, record):
+        sha = "d" * 40 if not created else "e" * 40
+        created[sha] = record.copy()
+        return sha
+
+    def fake_gh(repo, method, endpoint, payload=None):
+        if method == "GET":
+            return {"object": {"sha": BASE_SHA}}
+        if method == "POST":
+            if state["sha"] is not None:
+                raise SharedLockError("HTTP 422: Reference already exists")
+            state["sha"] = payload["sha"]
+            state["record"] = created[payload["sha"]]
+            return {}
+        raise AssertionError((method, endpoint))
+
+    monkeypatch.setattr(shared_lock, "_ref", fake_ref)
+    monkeypatch.setattr(shared_lock, "_read_lock_record", lambda repo, sha: state["record"])
+    monkeypatch.setattr(shared_lock, "_create_lock_commit", create_commit)
+    monkeypatch.setattr(shared_lock, "_gh", fake_gh)
+
+    local = GlobalLease(REPO, "local-owner", "task-local", BASE_BRANCH)
+    assert local.acquire() == "d" * 40
+
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    actions = GlobalLease(REPO, "actions-owner", "task-actions", BASE_BRANCH)
+    with pytest.raises(SharedLockBusy):
+        actions.acquire()
+
+    assert state["record"]["owner_id"] == "local-owner"
+    assert state["record"]["state"] == "active"
