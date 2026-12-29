@@ -48,7 +48,7 @@ def test_dataset_version_and_research_links_restrict_parent_deletion():
     db=Database(":memory:"); db.initialize(); c=db.connect()
     c.execute("INSERT INTO research_projects VALUES('p','P','S','computing','draft','owner','scope','2026-12-01','2026-12-01','{}')")
     c.execute("INSERT INTO dataset_records VALUES('d','D','description','computing',NULL,NULL,'2026-12-01','owner','{}')")
-    c.execute("INSERT INTO dataset_versions VALUES('dv','d','1',1,?,'{}',NULL,NULL,NULL,'registered','2026-12-01','owner','{}')",("a"*64,))
+    c.execute("INSERT INTO dataset_versions VALUES('dv','d','1',1,?,'RFC8785','{}',NULL,NULL,NULL,'registered','2026-12-01','owner','{}')",("a"*64,))
     c.execute("INSERT INTO project_dataset_links VALUES('pd','p','dv','analysis','input','2026-12-01','owner','{}')")
     with pytest.raises(sqlite3.IntegrityError): c.execute("DELETE FROM research_projects WHERE id='p'")
     with pytest.raises(sqlite3.IntegrityError): c.execute("DELETE FROM dataset_versions WHERE id='dv'")
