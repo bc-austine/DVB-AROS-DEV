@@ -9,7 +9,7 @@ The experiment registry now uses a transaction-scoped persistence composition fo
 - dataset-version repository view (read-only binding validation);
 - append-only audit event view.
 
-Each view delegates repository methods with the same adapter-owned connection. Views reject use after the transaction context exits. Application service methods do not receive or pass raw connection/session objects.
+Each view delegates repository methods with the same adapter-owned connection. Views reject use after the transaction context exits. Audit events are constructed through the injected `AuditService` (preserving its configured repository, ID factory and clock) and appended through the transaction-bound audit view. Application service methods do not receive or pass raw connection/session objects.
 
 ## Service migration
 `ExperimentRegistryService` now uses the unit of work for:
