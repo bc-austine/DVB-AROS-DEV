@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from typing import Any, Generic, TypeVar
+from dvbaros.domain.enums import MethodologyReviewStatus
 from dvbaros.domain.research_project import (
     DatasetRecord,DatasetVersion,MilestoneDependency,MilestoneTaskLink,
     ProjectDatasetLink,ProjectTaskLink,QuestionDatasetLink,QuestionTaskLink,
@@ -66,6 +67,16 @@ class ResearchQuestionRepository(_JsonEntityRepository[ResearchQuestion]):
 class ResearchMethodologyRepository(_JsonEntityRepository[ResearchMethodologyVersion]):
     table="research_methodology_versions";columns=("id","project_id","version","title","approach","assumptions","constraints","planned_methods","review_status","extension_data","created_at","created_by","reviewed_at","reviewed_by","metadata")
     json_fields=("assumptions","constraints","planned_methods","extension_data","metadata");model_type=ResearchMethodologyVersion;parent_field="project_id"
+    def update(self,record:ResearchMethodologyVersion,*,connection:sqlite3.Connection|None=None)->ResearchMethodologyVersion:
+        current=self.get_or_raise(record.id,connection=connection)
+        immutable=("id","project_id","version","title","approach","assumptions","constraints","planned_methods","extension_data","created_at","created_by","metadata")
+        if any(getattr(current,key)!=getattr(record,key) for key in immutable):
+            raise ValueError("methodology content is immutable after registration; create a new version")
+        if current.review_status is MethodologyReviewStatus.SUPERSEDED:
+            raise ValueError("superseded methodology versions are immutable")
+        if current.review_status is MethodologyReviewStatus.APPROVED and record.review_status is not MethodologyReviewStatus.SUPERSEDED:
+            raise ValueError("approved methodology content can only transition to superseded")
+        return super().update(record,connection=connection)
 class ResearchMilestoneRepository(_JsonEntityRepository[ResearchMilestone]):
     table="research_milestones";columns=("id","project_id","title","description","target_date","status","completed_at","completion_evidence_reference","acceptance_criteria","completion_evidence_required","created_at","updated_at","metadata")
     json_fields=("acceptance_criteria","metadata");model_type=ResearchMilestone;parent_field="project_id"
