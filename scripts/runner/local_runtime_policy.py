@@ -106,6 +106,9 @@ def build_agent_environment(
     if path_key is None or not inherited[path_key]:
         raise LocalRuntimePolicyError("PATH is required to start the pinned OpenCode executable.")
 
+    git_config = home / "gitconfig"
+    git_config.write_text("", encoding="utf-8")
+
     env = dict(inherited)
     env.update(
         {
@@ -119,6 +122,16 @@ def build_agent_environment(
             "XDG_STATE_HOME": isolated_home["state"],
             "APPDATA": isolated_home["config"],
             "LOCALAPPDATA": isolated_home["data"],
+            "GH_CONFIG_DIR": str(Path(isolated_home["config"]) / "gh"),
+            "GIT_CONFIG_GLOBAL": str(git_config),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_COUNT": "2",
+            "GIT_CONFIG_KEY_0": "credential.helper",
+            "GIT_CONFIG_VALUE_0": "",
+            "GIT_CONFIG_KEY_1": "core.sshCommand",
+            "GIT_CONFIG_VALUE_1": "",
+            "GIT_ALLOW_PROTOCOL": "file",
+            "GIT_TERMINAL_PROMPT": "0",
         }
     )
     return env
