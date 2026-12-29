@@ -434,6 +434,7 @@ def restore_latest_checkpoint(
         raise CRCERestoreError("CRCE checkpoint bundle failed import or restore validation.") from exc
 
     restored_at = datetime.now(timezone.utc).isoformat()
+    restored_checkpoint_id = str(restored_checkpoint.id)
     record_path = output_dir / "crce-restore.json"
     context_path = output_dir / "resume-context.md"
     patch_digest = checkpoint_data.get("patch_sha256")
@@ -441,7 +442,7 @@ def restore_latest_checkpoint(
         "schema_version": 1,
         "task_id": task_id,
         "execution_id": checkpoint_data["execution_id"],
-        "checkpoint_id": restored_checkpoint.id,
+        "checkpoint_id": restored_checkpoint_id,
         "source_branch": candidate.branch,
         "source_checkpoint_path": candidate.checkpoint_path,
         "source_code_commit": checkpoint_data["code_commit"],
@@ -498,7 +499,7 @@ def restore_latest_checkpoint(
     context_path.write_text("\n".join(context_lines) + "\n", encoding="utf-8")
 
     return RestoreResult(
-        checkpoint_id=restored_checkpoint.id,
+        checkpoint_id=restored_checkpoint_id,
         execution_id=str(checkpoint_data["execution_id"]),
         source_branch=candidate.branch,
         source_code_commit=str(checkpoint_data["code_commit"]),
