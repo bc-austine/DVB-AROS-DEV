@@ -1,3 +1,6 @@
+import inspect
+
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from dvbaros.api.app import create_app
@@ -108,3 +111,20 @@ def test_invalid_status_is_rejected(tmp_path):
     with TestClient(create_app(database_path=tmp_path / "api-invalid-status.db")) as client:
         response = client.get("/api/v1/projects?status=not-a-status")
         assert response.status_code == 422
+
+
+def test_database_backed_routes_run_as_sync_endpoints_in_threadpool():
+    app = create_app(database_path=":memory:")
+    database_paths = {
+        "/api/v1/projects",
+        "/api/v1/portfolio",
+        "/api/v1/projects/{project_id}/report",
+        "/api/v1/projects/{project_id}",
+    }
+    routes = {
+        route.path: route
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.path in database_paths
+    }
+    assert set(routes) == database_paths
+    assert all(not inspect.iscoroutinefunction(route.endpoint) for route in routes.values())
