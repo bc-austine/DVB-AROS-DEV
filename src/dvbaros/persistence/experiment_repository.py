@@ -140,6 +140,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
     def add(
         self, record: ExperimentRecord, *, connection: sqlite3.Connection | None = None
     ) -> ExperimentRecord:
+        record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
         columns = ", ".join(self._COLUMNS)
         placeholders = ", ".join(f":{column}" for column in self._COLUMNS)
         sql = f"INSERT INTO experiment_records ({columns}) VALUES ({placeholders})"
@@ -215,6 +216,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         changes must go through :meth:`update_status`, which validates them, or
         the service's ``transition()`` method.
         """
+        record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
         experiment_id = record.specification.id
         with self._transaction(connection) as active:
             row = active.execute(
