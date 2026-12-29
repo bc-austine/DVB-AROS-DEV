@@ -240,6 +240,9 @@ class GlobalLease:
         record = _read_lock_record(self.repo, self.current_sha)
         if record.get("owner_id") != self.owner_id or record.get("state") != "active":
             raise SharedLockError("Shared lock owner/state mismatch; stop execution immediately.")
+        confirmed = _ref(self.repo)
+        if not confirmed or confirmed.get("object", {}).get("sha") != self.current_sha:
+            raise SharedLockError("Shared lock changed during verification; stop execution immediately.")
 
     def heartbeat(self) -> str:
         self.verify()
