@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dvbaros.persistence.contracts import PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database
+from dvbaros.persistence.ports import ResearchProjectRepositoryPort
+from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 
 
 def test_sqlite_database_satisfies_unit_of_work_contract() -> None:
@@ -49,5 +51,15 @@ def test_unit_of_work_rolls_back_on_exception() -> None:
                 "SELECT id FROM tasks WHERE id = ?", ("rollback-contract-task",)
             ).fetchone()
             assert row is None
+    finally:
+        database.close()
+
+
+def test_sqlite_research_project_repository_satisfies_application_port() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        repository = ResearchProjectRepository(database)
+        assert isinstance(repository, ResearchProjectRepositoryPort)
     finally:
         database.close()
