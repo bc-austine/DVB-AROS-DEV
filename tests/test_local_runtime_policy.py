@@ -16,8 +16,7 @@ def test_dev_base_allowlist_accepts_only_explicit_refs() -> None:
     assert validate_dev_base_ref("feat/phases-2-8-mvp-integration") == (
         "feat/phases-2-8-mvp-integration"
     )
-    assert validate_dev_base_ref("main") == "main"
-    for ref in ("feature/other", "feat/opencode-local-runtime", "release/prod", "../main", ""):
+    for ref in ("main", "feature/other", "feat/opencode-local-runtime", "release/prod", "../main", ""):
         with pytest.raises(LocalRuntimePolicyError):
             validate_dev_base_ref(ref)
 
