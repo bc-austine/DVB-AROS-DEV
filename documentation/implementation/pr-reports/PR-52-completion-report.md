@@ -43,7 +43,7 @@ Compilation and repository CI checks will be recorded from the final-head workfl
 No credentials, secrets, paid services, external identity provider or network exposure added. Actor identity and approval decisions remain in application/governance services. The persistence adapter does not manufacture an authenticated principal or bypass fail-closed approval checks.
 
 ## CI/CD Evidence
-To be updated with exact final-head push and pull-request workflow run identifiers after completion. No green CI claim is made before those runs finish.
+Push workflow [52627418238](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627418238) and pull-request workflow [52627432082](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627432082) passed on head `e03066237cc0b87eec88189dc3c1eae82a27a401`. Python 3.11, 3.12 and 3.13 each passed 318 tests in both runs. PR completion-report validation passed in the pull-request run. Compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. One warning per Python test job; no failures.
 
 ## Known Limitations
 - Dataset records, immutable versions and project/question dataset associations are not included.
