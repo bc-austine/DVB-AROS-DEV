@@ -14,6 +14,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any,Callable
 from dvbaros.domain.enums import AuditActorType,AuditEventType,DatasetIntegrityStatus
+from dvbaros.domain.dataset_manifest import DatasetManifest
+from dvbaros.services.dataset_registry import DatasetManifestRegistry
 from dvbaros.domain.research_project import DatasetRecord,DatasetVersion,ProjectDatasetLink,QuestionDatasetLink
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.research_asset_repositories import DatasetRecordRepository,DatasetVersionRepository,ProjectDatasetLinkRepository,QuestionDatasetLinkRepository,ResearchQuestionRepository
@@ -117,3 +119,26 @@ class DatasetRegistryService:
             self._question_links.add(link,connection=connection)
             if self._audit:self._audit.record(event_type=AuditEventType.QUESTION_DATASET_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"dataset_version_id":dataset_version_id,"purpose":purpose},connection=connection)
         return link
+
+    def register_manifest(self,*,record:DatasetRecord,manifest:DatasetManifest,actor_id:str)->DatasetVersion:
+        """Persist a validated public manifest as an immutable dataset version."""
+        if record.id!=manifest.dataset_id:
+            raise ValueError("dataset record id must match the manifest dataset id")
+        existing=self._records.get(record.id)
+        if existing is None:self.create_dataset(record)
+        elif existing.title!=record.title or existing.domain!=record.domain:
+            raise ValueError("registered dataset identity does not match the manifest record")
+        return self.register_version(dataset_id=record.id,version=manifest.version,manifest=manifest.model_dump(mode="json"),manifest_schema_version=manifest.schema_version,actor_id=actor_id,source_reference=manifest.source_provider,licence=manifest.licence,retrieved_at=manifest.retrieval_timestamp)
+    def verify_local_manifest(self,*,dataset_version_id:str,manifest:DatasetManifest,root:str,actor_id:str):
+        """Verify a local dataset tree against the persisted immutable manifest."""
+        version=self._versions.get_or_raise(dataset_version_id)
+        if version.dataset_id!=manifest.dataset_id or version.version!=manifest.version:
+            raise ValueError("manifest identity does not match the registered dataset version")
+        observed=canonical_manifest_digest(manifest.model_dump(mode="json"))
+        if observed!=version.manifest_digest:
+            raise ValueError("manifest digest does not match the registered immutable version")
+        registry=DatasetManifestRegistry();registry.register(manifest)
+        report=registry.verify(manifest.dataset_id,root=root)
+        if self._audit:
+            self._audit.record(event_type=AuditEventType.DATASET_INTEGRITY_CHECKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="dataset_version",entity_id=dataset_version_id,metadata={"integrity_ok":report.ok,"checked_files":report.checked_files,"issue_codes":[issue.code for issue in report.issues],"manifest_digest":version.manifest_digest})
+        return report
