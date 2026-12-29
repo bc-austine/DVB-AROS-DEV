@@ -208,12 +208,8 @@ class Database:
         return self._connection
 
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Own a connection for one transaction and close it on every exit path.
-
-        Nested scopes on the same thread use savepoints on the owning connection.
-        Independent threads/requests always receive independent SQLite connections.
-        """
+    def _transaction(self, begin_statement: str) -> Iterator[sqlite3.Connection]:
+        """Own one thread-local connection; nested scopes use savepoints."""
         active = getattr(self._local, "connection", None)
         if active is not None:
             savepoint = f"dvbaros_sp_{id(active)}_{active.total_changes}"
@@ -232,7 +228,7 @@ class Database:
         connection = self._open_connection(self._target, uri=self._uri)
         self._local.connection = connection
         try:
-            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(begin_statement)
             try:
                 yield connection
             except Exception:
@@ -243,6 +239,22 @@ class Database:
         finally:
             self._local.connection = None
             connection.close()
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Own a write-capable transaction, serialising SQLite writers up front."""
+        with self._transaction("BEGIN IMMEDIATE") as connection:
+            yield connection
+
+    @contextmanager
+    def read_transaction(self) -> Iterator[sqlite3.Connection]:
+        """Own a deferred read transaction without reserving SQLite's writer slot.
+
+        Repository calls nested on the same thread reuse this connection through
+        savepoints, allowing a multi-query read model to observe one snapshot.
+        """
+        with self._transaction("BEGIN") as connection:
+            yield connection
 
     @staticmethod
     def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
