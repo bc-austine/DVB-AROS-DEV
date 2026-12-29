@@ -59,6 +59,8 @@ class ResearchQuestionService:
         with self._database.transaction() as c:
             current=self._questions.get_or_raise(question_id,connection=c)
             if not transition_allowed(QUESTION_TRANSITIONS,current.status,target):raise ValueError("invalid research question transition")
+            if target is ResearchQuestionStatus.ANSWERED and (outcome_summary is None or not outcome_summary.strip()):
+                raise ValueError("answering or re-answering a research question requires a new outcome summary")
             updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
             self._questions._update_governed(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},connection=c)

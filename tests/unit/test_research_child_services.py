@@ -28,8 +28,10 @@ def test_objective_and_question_services_create_and_transition(mvp_harness):
     active=questions.transition(question.id,ResearchQuestionStatus.ACTIVE,actor_id="director",reason="start")
     answered=questions.transition(active.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="evidence reviewed",outcome_summary="Supported conclusion",evidence_references=["evidence-1"])
     assert objective.project_id=="p1" and answered.status is ResearchQuestionStatus.ANSWERED
-    questions.transition(answered.id,ResearchQuestionStatus.ACTIVE,actor_id="director",reason="reopen")
-    questions.transition(answered.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="revised answer",outcome_summary="Second supported conclusion",evidence_references=["evidence-2"])
+    reopened=questions.transition(answered.id,ResearchQuestionStatus.ACTIVE,actor_id="director",reason="reopen")
+    with pytest.raises(ValueError,match="new outcome summary"):
+        questions.transition(reopened.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="re-answer without new conclusion")
+    questions.transition(reopened.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="revised answer",outcome_summary="Second supported conclusion",evidence_references=["evidence-2"])
     events=mvp_harness.audit.list_recent(limit=100)
     revision_event=next(event for event in events if event.entity_id=="q1" and event.metadata.get("new_outcome_summary")=="Second supported conclusion")
     assert revision_event.metadata["previous_outcome_summary"]=="Supported conclusion"
