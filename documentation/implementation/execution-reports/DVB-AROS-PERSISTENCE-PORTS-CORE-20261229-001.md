@@ -42,7 +42,9 @@ A new runtime structural conformance test instantiates the current SQLite TaskRe
 
 - Latest PR #47 push workflow run 52604814459 passed on Python 3.11, 3.12 and 3.13.
 - Latest PR #47 pull-request workflow run 52604819848 passed on Python 3.11, 3.12 and 3.13, and PR completion-report validation passed.
-- Fresh CI for this new branch is pending; no test result is claimed for this branch until its workflows complete.
+- PR workflow run 52610079314: Python 3.11, 3.12 and 3.13 each passed with 307 tests; PR completion-report validation passed.
+- Push workflow run 52610071904: Python 3.11, 3.12 and 3.13 each passed with 307 tests.
+- Both workflows validate the final branch head 7a7206449ff1b1452a4367c2a9407b2acb72422d.
 - No local workstation tests are claimed.
 
 ## Known limitations
