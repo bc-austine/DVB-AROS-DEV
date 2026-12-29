@@ -29,6 +29,7 @@ class _JsonEntityRepository(Generic[M]):
         for field in self.json_fields:data[field]=json.loads(data[field])
         return self.model_type.model_validate(data)
     def add(self,record:M,*,connection:sqlite3.Connection|None=None)->M:
+        record=self.model_type.model_validate(record.model_dump(mode="python"))
         if connection is None:
             with self._database.transaction() as active:return self.add(record,connection=active)
         cols=", ".join(self.columns);placeholders=", ".join(":"+key for key in self.columns)
@@ -51,6 +52,7 @@ class _JsonEntityRepository(Generic[M]):
         rows=connection.execute(f"SELECT * FROM {self.table} WHERE {self.parent_field}=? ORDER BY created_at DESC,id ASC LIMIT ? OFFSET ?",(parent_id,limit,offset)).fetchall()
         return [self._model(row) for row in rows]
     def update(self,record:M,*,connection:sqlite3.Connection|None=None)->M:
+        record=self.model_type.model_validate(record.model_dump(mode="python"))
         if connection is None:
             with self._database.transaction() as active:return self.update(record,connection=active)
         assignments=", ".join(f"{key}=:{key}" for key in self.columns if key!="id")
