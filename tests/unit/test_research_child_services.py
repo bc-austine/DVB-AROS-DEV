@@ -148,3 +148,40 @@ def test_research_child_service_uses_injected_audit_repository_and_providers(mvp
     assert len(events) == 1
     assert events[0].id == "deterministic-objective-audit"
     assert events[0].occurred_at == NOW
+
+def test_methodology_approval_is_checked_inside_mutation_transaction(mvp_harness,test_director_principal,monkeypatch):
+    _project(mvp_harness)
+    service=ResearchMethodologyService(mvp_harness.database,ResearchProjectRepository(mvp_harness.database),ResearchMethodologyRepository(mvp_harness.database),mvp_harness.approvals,mvp_harness.audit,id_factory=lambda:"method-tx",clock=lambda:NOW)
+    draft=service.create_version(project_id="p1",title="Method",approach="Mixed",planned_methods=["survey"],created_by="director")
+    review=service.review(draft.id,MethodologyReviewStatus.IN_REVIEW,reviewer_id="reviewer",reason="submit")
+    request=mvp_harness.approvals.create_request(action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=review.id,requested_by="director",reason="approve")
+    mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="approved")
+    original=mvp_harness.approvals.authorize_gated_action
+    observed=[]
+    def tracked(**kwargs):
+        observed.append(mvp_harness.database.current_connection)
+        return original(**kwargs)
+    monkeypatch.setattr(mvp_harness.approvals,"authorize_gated_action",tracked)
+    approved=service.review(review.id,MethodologyReviewStatus.APPROVED,reviewer_id="director",reason="approve",request_id=request.id)
+    assert approved.review_status is MethodologyReviewStatus.APPROVED
+    assert len(observed)==1 and observed[0] is not None
+
+
+def test_milestone_exception_approval_is_checked_inside_mutation_transaction(mvp_harness,test_director_principal,monkeypatch):
+    _project(mvp_harness);service=_milestones(mvp_harness)
+    milestone=service.create(project_id="p1",title="Exception",description="Blocked",actor_id="director")
+    task=Task(id="blocked-tx",title="Blocked",description="Required",status=TaskStatus.READY,created_at=NOW,updated_at=NOW)
+    TaskRepository(mvp_harness.database).add(task)
+    service.link_task(milestone.id,task.id,actor_id="director")
+    service.transition(milestone.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="start")
+    request=mvp_harness.approvals.create_request(action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone.id,requested_by="director",reason="exception")
+    mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="approved")
+    original=mvp_harness.approvals.authorize_gated_action
+    observed=[]
+    def tracked(**kwargs):
+        observed.append(mvp_harness.database.current_connection)
+        return original(**kwargs)
+    monkeypatch.setattr(mvp_harness.approvals,"authorize_gated_action",tracked)
+    completed=service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="exception",exception_reason="accepted risk",request_id=request.id)
+    assert completed.status is ResearchMilestoneStatus.COMPLETED
+    assert len(observed)==1 and observed[0] is not None
