@@ -1,10 +1,10 @@
 # PR Completion Report — Experiment Transaction Composition
 
 ## Executive Summary
-Introduces transaction-scoped composition for experiment records, result/evidence metadata, immutable dataset-version reads and audit events, and migrates experiment service write operations to that boundary.
+Introduces transaction-scoped composition for experiment records, result/evidence metadata, immutable dataset-version reads and audit events, and migrates experiment service write operations to that boundary. The final revision also preserves the injected AuditService repository, ID factory and clock.
 
 ## Objectives and Scope
-Implement the next vertical persistence slice on DEV, stacked on PR #53. Preserve all existing experiment governance and dataset binding rules.
+Implement the next vertical persistence slice on DEV, stacked on PR #53. Preserve existing experiment governance and dataset binding rules.
 
 ## Requirements Addressed
 - Bind experiment, dataset-version and audit repository views to one SQLite-owned transaction.
@@ -12,55 +12,65 @@ Implement the next vertical persistence slice on DEV, stacked on PR #53. Preserv
 - Keep experiment record/result/evidence/archive/audit writes atomic.
 - Keep dataset versions immutable.
 - Preserve approval gating for execution start and archival.
-- Add transaction composition tests and execution/recovery documentation.
+- Preserve injected AuditService providers during transaction-scoped audit writes.
+- Add transaction composition tests, regression coverage and execution/recovery documentation.
 
 ## Implementation Details
-Added `ExperimentDomainTransaction` and `SQLiteExperimentDomainUnitOfWork`. Migrated experiment create, update, lifecycle transition/result upsert, evidence and archive service operations to use transaction-bound repository views. Approval authorisation remains fail-closed and precedes the consequential action.
+Added `ExperimentDomainTransaction` and `SQLiteExperimentDomainUnitOfWork`. Migrated experiment create, update, lifecycle transition/result upsert, evidence and archive service operations to use transaction-bound repository views. Approval authorisation remains fail-closed and precedes the consequential action. Audit events are created through the injected `AuditService.create_event()` and appended through its configured repository bound to the active transaction.
 
 ## Files Changed
 - `src/dvbaros/persistence/experiment_transaction_composition.py`
 - `src/dvbaros/persistence/__init__.py`
+- `src/dvbaros/services/audit_service.py`
 - `src/dvbaros/services/experiment_registry.py`
 - `tests/integration/test_experiment_transaction_composition.py`
+- `tests/unit/test_experiment_registry_governance.py`
 - `documentation/implementation/EXPERIMENT_TRANSACTION_COMPOSITION.md`
 - `documentation/implementation/execution-reports/DVB-AROS-PERSISTENCE-EXPERIMENT-TX-20261229-001.md`
 - `documentation/implementation/pr-reports/PR-54-completion-report.md`
 
 ## Architecture and Design Decisions
-The adapter owns the SQLite transaction and supplies bound repository views. Application services do not pass raw connection/session parameters. Approval authorisation remains a separate fail-closed boundary. Dataset versions remain immutable.
+The adapter owns the SQLite transaction and supplies bound repository views. Application services do not pass raw connection/session parameters into domain operations. Approval authorisation remains a separate fail-closed boundary. Dataset versions remain immutable. Audit event identity and timestamps remain controlled by the injected AuditService providers.
 
 ## Tests Executed
-Added integration tests for shared connection identity, expired transaction handles and rollback. Existing experiment governance tests remain part of the suite.
+- Shared transaction identity across experiment, dataset-version and audit repository views.
+- Rejection of transaction-bound repository use after context exit.
+- Real SQLite rollback of experiment and audit writes together.
+- Existing experiment governance tests, including approval-gated execution/archive and immutable dataset binding.
+- Regression test confirming injected AuditService ID factory and clock are used for experiment audit events.
 
-## Test Results
-Final-head CI passed on commit `dfa232399d6175d6d4ae577a2be1afe796c57554`: push workflow `52629751459` and pull-request workflow `52629738802`; Python 3.11, 3.12 and 3.13 each passed 325 tests. The PR completion-report validator passed. No local workstation test result is claimed.
+## Final Test Results
+Final head: `e5279ea7c2a1e04159b3899c93a0e20ef7adde9f`.
+- Push workflow `52631280217`: Python 3.11, 3.12 and 3.13 each passed **326 tests**.
+- Pull-request workflow `52631285755`: PR completion-report validator passed; Python 3.11, 3.12 and 3.13 each passed **326 tests**.
+- Secret/local-database guard, Python compilation and OpenCode workflow YAML validation passed.
+- Each Python job emitted one non-failing Starlette/httpx TestClient deprecation warning.
+- No local workstation test result is claimed.
 
-## Static Analysis and Quality Checks
-Python test matrix and report validation passed in GitHub Actions. No separate static type-check/lint job is claimed.
+## Technical Review
+A focused source-level review checked transaction ownership and shared connection use, view lifetime enforcement, rollback coverage, audit-provider injection, approval boundaries and immutable dataset-version binding. The review identified and prompted correction of the audit-provider bypass; the new regression test passes. No GitHub review submission or external independent reviewer approval is recorded.
 
 ## Security and Secrets Checks
 No secrets, paid dependencies, external identity provider, network exposure or production configuration changes were added. Approval gating remains intact.
 
 ## CI/CD Evidence
-PR #53 prerequisite CI passed on its corrected final head. PR #54 final-head push workflow `52629751459` and pull-request workflow `52629738802` passed; each Python version (3.11, 3.12, 3.13) passed 325 tests. The completion-report validator passed. CI is not merge approval.
+Both current-head workflows passed as recorded above. CI is not merge approval.
 
 ## Known Limitations
 - SQLite remains the only persistence adapter.
 - No PostgreSQL adapter, provisioning or data migration.
 - No live experiment execution or external compute provisioning.
 - Approval authorisation and the experiment write transaction remain separate operations; durable idempotency is not added.
-- Independent review is outstanding.
+- No external independent review has been recorded.
+- The Starlette/httpx TestClient deprecation warning remains.
 
-## Outstanding Issues and Blockers
-Final-head CI passed. Independent technical review remains outstanding. Any CI failure must be diagnosed from job logs and corrected before review/merge consideration.
-
-## Deviations from the Approved Task
-None intended. No schema or domain lifecycle semantics were changed.
+## Failure Diagnostics and Remediation
+The rollback test first exposed an incomplete dataset/version fixture; the fixture was corrected. A later source review identified that experiment audit writes bypassed the injected AuditService providers; this was corrected by using the configured audit repository and event factory, with a dedicated regression test. The final-head CI matrix passed after both corrections.
 
 ## Handover and Recommended Next Steps
-1. Confirm push CI for documentation head `9487a5dbe85146d900f1032eb0eb7057b4fad777` completes successfully; implementation commit `dfa232399d6175d6d4ae577a2be1afe796c57554` already passed push and PR workflows.
-2. Independently review transaction atomicity, evidence/result updates, approval boundaries and repository handle expiry.
-3. Keep PR draft/open/unmerged pending Project Director approval for any later merge.
+1. Keep PR #54 draft/open/unmerged for Project Director review.
+2. Continue the next persistence capability slice only after checking the current branch stack and outstanding specialist/continuity repository writes.
+3. Track PostgreSQL adapter work separately; this PR establishes transaction-scoped composition on SQLite and does not itself provide PostgreSQL portability.
 
 ## Approval Required
 Implementation is within the approved DEV persistence slice. Keep PR #54 draft/open/unmerged. No merge, release, deployment, PostgreSQL provisioning, data migration or PROD change is authorised.
