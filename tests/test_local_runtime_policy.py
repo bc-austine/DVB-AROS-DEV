@@ -24,7 +24,7 @@ def test_dev_base_allowlist_accepts_only_explicit_refs() -> None:
 
 def test_isolated_home_creates_separate_config_data_cache_and_state(tmp_path: Path) -> None:
     layout = prepare_isolated_home(tmp_path / "opencode-home")
-    assert set(layout) == {"home", "config", "data", "cache", "state"}
+    assert set(layout) == {"home", "config", "data", "cache", "state", "tmp", "runtime"}
     assert all(Path(path).is_dir() for path in layout.values())
     assert len(set(layout.values())) == len(layout)
 
@@ -58,6 +58,11 @@ def test_agent_environment_does_not_inherit_credentials_or_user_home(tmp_path: P
     assert env["XDG_CONFIG_HOME"] == layout["config"]
     assert env["XDG_DATA_HOME"] == layout["data"]
     assert env["XDG_CACHE_HOME"] == layout["cache"]
+    assert env["XDG_STATE_HOME"] == layout["state"]
+    assert env["XDG_RUNTIME_DIR"] == layout["runtime"]
+    assert env["TMP"] == layout["tmp"]
+    assert env["TEMP"] == layout["tmp"]
+    assert env["TMPDIR"] == layout["tmp"]
     assert env["LANG"] == "en_GB.UTF-8"
     assert env["GH_CONFIG_DIR"] == str(Path(layout["config"]) / "gh")
     assert env["GIT_CONFIG_GLOBAL"] == str(Path(layout["home"]) / "gitconfig")
