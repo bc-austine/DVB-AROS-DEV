@@ -122,13 +122,14 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
                 parsed_status = ResearchProjectStatus(status)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail="invalid project status") from exc
-        projects = repository.list(
-            status=parsed_status,
-            owner_id=owner_id,
-            domain=domain,
-            limit=limit,
-            offset=offset,
-        )
+        with request.app.state.database.read_transaction():
+            projects = repository.list(
+                status=parsed_status,
+                owner_id=owner_id,
+                domain=domain,
+                limit=limit,
+                offset=offset,
+            )
         return ProjectPage(
             items=[ProjectSummary.model_validate(item.model_dump(mode="json")) for item in projects],
             limit=limit,
@@ -142,10 +143,11 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         repository: ResearchProjectRepository = request.app.state.project_repository
         from dvbaros.domain.enums import ResearchProjectStatus
 
-        counts = repository.status_counts()
-        for project_status in ResearchProjectStatus:
-            counts.setdefault(project_status.value, 0)
-        recent = repository.list(limit=10, offset=0)
+        with request.app.state.database.read_transaction():
+            counts = repository.status_counts()
+            for project_status in ResearchProjectStatus:
+                counts.setdefault(project_status.value, 0)
+            recent = repository.list(limit=10, offset=0)
         return ProjectPortfolio(
             total_projects=sum(counts.values()),
             status_counts=counts,
@@ -161,7 +163,8 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         """Return the existing persisted project reporting snapshot."""
         from dvbaros.persistence.errors import RecordNotFoundError
         try:
-            report = request.app.state.project_reporting.build(project_id)
+            with request.app.state.database.read_transaction():
+                report = request.app.state.project_reporting.build(project_id)
         except RecordNotFoundError as exc:
             raise HTTPException(status_code=404, detail="research project or linked record not found") from exc
         return ProjectReport(
@@ -176,7 +179,8 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
     @app.get("/api/v1/projects/{project_id}", response_model=ProjectSummary, tags=["research"])
     def get_project(project_id: str, request: Request) -> ProjectSummary:
         repository: ResearchProjectRepository = request.app.state.project_repository
-        project = repository.get(project_id)
+        with request.app.state.database.read_transaction():
+            project = repository.get(project_id)
         if project is None:
             raise HTTPException(status_code=404, detail="research project not found")
         return ProjectSummary.model_validate(project.model_dump(mode="json"))
