@@ -76,9 +76,11 @@ jobs:
         id: acquire
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_BRANCH: ${{ inputs.base_ref }}
         run: |
           set -euo pipefail
-          python scripts/runner/shared_lock.py acquire --repo "${GITHUB_REPOSITORY}" --task-id "${{ inputs.task_id }}" --base-branch "${{ inputs.base_ref }}"
+          python scripts/runner/shared_lock.py acquire --repo "${GITHUB_REPOSITORY}" --task-id "$TASK_ID" --base-branch "$BASE_BRANCH"
 
   agent:
     name: OpenCode implementation (read-only GitHub access)
