@@ -382,3 +382,28 @@ def test_verify_rechecks_ref_after_reading_owner_record(
     )
     with pytest.raises(SharedLockError, match="changed during verification"):
         make_lease().verify()
+
+def test_local_process_lock_is_exclusive_and_releases(tmp_path) -> None:
+    path = tmp_path / ".dvbaros" / "locks" / "opencode.lock"
+    first = shared_lock.LocalProcessLock(path)
+    second = shared_lock.LocalProcessLock(path)
+
+    first.acquire()
+    with pytest.raises(SharedLockBusy):
+        second.acquire()
+
+    first.release()
+    second.acquire()
+    second.release()
+
+
+def test_local_process_lock_rejects_double_acquire_and_release_is_idempotent(
+    tmp_path,
+) -> None:
+    lock = shared_lock.LocalProcessLock(tmp_path / "opencode.lock")
+    lock.release()
+    lock.acquire()
+    with pytest.raises(SharedLockError, match="already holds"):
+        lock.acquire()
+    lock.release()
+    lock.release()
