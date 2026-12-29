@@ -13,10 +13,12 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any,Callable
-from dvbaros.domain.enums import DatasetIntegrityStatus
-from dvbaros.domain.research_project import DatasetRecord,DatasetVersion
+from dvbaros.domain.enums import AuditActorType,AuditEventType,DatasetIntegrityStatus
+from dvbaros.domain.research_project import DatasetRecord,DatasetVersion,ProjectDatasetLink,QuestionDatasetLink
 from dvbaros.persistence.database import Database
-from dvbaros.persistence.research_asset_repositories import DatasetRecordRepository,DatasetVersionRepository
+from dvbaros.persistence.research_asset_repositories import DatasetRecordRepository,DatasetVersionRepository,ProjectDatasetLinkRepository,QuestionDatasetLinkRepository,ResearchQuestionRepository
+from dvbaros.persistence.research_project_repository import ResearchProjectRepository
+from dvbaros.services.audit_service import AuditService
 
 _MAX_SAFE_INTEGER=2**53-1
 
@@ -71,12 +73,17 @@ def canonical_manifest_digest(manifest:dict[str,Any])->str:
 
 class DatasetRegistryService:
     """Persist immutable dataset versions; never downloads or mutates source data."""
-    def __init__(self,database:Database,records:DatasetRecordRepository,versions:DatasetVersionRepository,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None)->None:
+    def __init__(self,database:Database,records:DatasetRecordRepository,versions:DatasetVersionRepository,*,projects:ResearchProjectRepository|None=None,questions:ResearchQuestionRepository|None=None,project_links:ProjectDatasetLinkRepository|None=None,question_links:QuestionDatasetLinkRepository|None=None,audit:AuditService|None=None,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None)->None:
         from dvbaros.domain.models import utc_now
         self._database=database;self._records=records;self._versions=versions
+        self._projects=projects;self._questions=questions;self._project_links=project_links;self._question_links=question_links;self._audit=audit
         self._id_factory=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create_dataset(self,record:DatasetRecord)->DatasetRecord:
-        return self._records.add(record)
+        with self._database.transaction() as connection:
+            self._records.add(record,connection=connection)
+            if self._audit:
+                self._audit.record(event_type=AuditEventType.DATASET_RECORD_CREATED,actor_id=record.created_by,actor_type=AuditActorType.UNKNOWN,entity_type="dataset_record",entity_id=record.id,metadata={"domain":record.domain},connection=connection)
+        return record
     def register_version(self,*,dataset_id:str,version:str,manifest:dict[str,Any],manifest_schema_version:int,actor_id:str,source_reference:str|None=None,licence:str|None=None,retrieved_at:datetime|None=None)->DatasetVersion:
         if manifest.get("schema_version") not in (None,manifest_schema_version):
             raise ValueError("manifest schema_version does not match registration contract")
@@ -86,8 +93,27 @@ class DatasetRegistryService:
         with self._database.transaction() as connection:
             self._records.get_or_raise(dataset_id,connection=connection)
             self._versions.add(record,connection=connection)
+            if self._audit:
+                self._audit.record(event_type=AuditEventType.DATASET_VERSION_REGISTERED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="dataset_version",entity_id=record.id,metadata={"dataset_id":dataset_id,"version":version,"manifest_digest":digest,"canonicalization":"RFC8785"},connection=connection)
         return record
     def verify_manifest(self,dataset_version_id:str,manifest:dict[str,Any])->dict[str,str|bool]:
         version=self._versions.get_or_raise(dataset_version_id)
         observed=canonical_manifest_digest(manifest)
         return {"dataset_version_id":version.id,"expected_digest":version.manifest_digest,"observed_digest":observed,"matches":observed==version.manifest_digest,"integrity_status":DatasetIntegrityStatus.INTEGRITY_VERIFIED.value if observed==version.manifest_digest else "integrity_mismatch"}
+
+    def link_to_project(self,*,project_id:str,dataset_version_id:str,purpose:str,actor_id:str,provenance:dict|None=None)->ProjectDatasetLink:
+        if not all((self._projects,self._project_links)):raise RuntimeError("project dataset association repositories are not configured")
+        self._projects.get_or_raise(project_id);self._versions.get_or_raise(dataset_version_id)
+        link=ProjectDatasetLink(id=self._id_factory(),project_id=project_id,dataset_version_id=dataset_version_id,purpose=purpose,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
+        with self._database.transaction() as connection:
+            self._project_links.add(link,connection=connection)
+            if self._audit:self._audit.record(event_type=AuditEventType.PROJECT_DATASET_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"dataset_version_id":dataset_version_id,"purpose":purpose},connection=connection)
+        return link
+    def link_to_question(self,*,question_id:str,dataset_version_id:str,purpose:str,actor_id:str,provenance:dict|None=None)->QuestionDatasetLink:
+        if not all((self._questions,self._question_links)):raise RuntimeError("question dataset association repositories are not configured")
+        self._questions.get_or_raise(question_id);self._versions.get_or_raise(dataset_version_id)
+        link=QuestionDatasetLink(id=self._id_factory(),question_id=question_id,dataset_version_id=dataset_version_id,purpose=purpose,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
+        with self._database.transaction() as connection:
+            self._question_links.add(link,connection=connection)
+            if self._audit:self._audit.record(event_type=AuditEventType.QUESTION_DATASET_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"dataset_version_id":dataset_version_id,"purpose":purpose},connection=connection)
+        return link
