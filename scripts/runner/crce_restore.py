@@ -253,6 +253,8 @@ def _validate_candidate(
         patch_sha256 = checkpoint_data.get("patch_sha256")
         patch: bytes | None = None
         if patch_available:
+            if not changed_files:
+                raise CRCERestoreError("Checkpoint marks an empty file set as a durable patch.")
             if not isinstance(patch_sha256, str) or not _SHA256.fullmatch(patch_sha256):
                 raise CRCERestoreError("Checkpoint patch digest is invalid.")
             patch_path = f"{checkpoint_dir}/changes.patch"
