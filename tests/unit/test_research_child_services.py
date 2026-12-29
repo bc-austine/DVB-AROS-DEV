@@ -9,6 +9,8 @@ from dvbaros.persistence.repositories import TaskRepository
 from dvbaros.persistence.evidence_repository import EvidenceRepository
 from dvbaros.services.research_project_service import ResearchProjectService
 from dvbaros.services.research_child_services import ResearchObjectiveService,ResearchQuestionService,ResearchMethodologyService,ResearchMilestoneService,MilestoneCompletionBlockedError
+from dvbaros.services.approval_service import ApprovalDeniedError
+from dvbaros.persistence.research_asset_repositories import ResearchMethodologyRepository
 NOW=datetime(2026,12,29,12,0,tzinfo=timezone.utc)
 
 def _project(h):
@@ -26,19 +28,38 @@ def test_objective_and_question_services_create_and_transition(mvp_harness):
     active=questions.transition(question.id,ResearchQuestionStatus.ACTIVE,actor_id="director",reason="start")
     answered=questions.transition(active.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="evidence reviewed",outcome_summary="Supported conclusion",evidence_references=["evidence-1"])
     assert objective.project_id=="p1" and answered.status is ResearchQuestionStatus.ANSWERED
+    questions.transition(answered.id,ResearchQuestionStatus.ACTIVE,actor_id="director",reason="reopen")
+    questions.transition(answered.id,ResearchQuestionStatus.ANSWERED,actor_id="director",reason="revised answer",outcome_summary="Second supported conclusion",evidence_references=["evidence-2"])
+    events=mvp_harness.audit.list_recent(limit=100)
+    revision_event=next(event for event in events if event.entity_id=="q1" and event.metadata.get("new_outcome_summary")=="Second supported conclusion")
+    assert revision_event.metadata["previous_outcome_summary"]=="Supported conclusion"
 
 def test_methodology_versions_are_monotonic_and_approval_gated(mvp_harness,test_director_principal):
     _project(mvp_harness)
     service=ResearchMethodologyService(mvp_harness.database,ResearchProjectRepository(mvp_harness.database),ResearchMethodologyRepository(mvp_harness.database),mvp_harness.approvals,mvp_harness.audit,id_factory=iter(["method-1","method-2"]).__next__,clock=lambda:NOW)
     first=service.create_version(project_id="p1",title="Method 1",approach="Mixed",planned_methods=["survey"],created_by="director")
     in_review=service.review(first.id,MethodologyReviewStatus.IN_REVIEW,reviewer_id="reviewer",reason="submit")
-    with pytest.raises(Exception):
+    with pytest.raises(ApprovalDeniedError):
         service.review(in_review.id,MethodologyReviewStatus.APPROVED,reviewer_id="director",reason="approve")
     request=mvp_harness.approvals.create_request(action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=first.id,requested_by="director",reason="approve method")
     mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="test")
     approved=service.review(in_review.id,MethodologyReviewStatus.APPROVED,reviewer_id="director",reason="approved",request_id=request.id)
     second=service.create_version(project_id="p1",title="Method 2",approach="Quantitative",planned_methods=["experiment"],created_by="director")
     assert approved.review_status is MethodologyReviewStatus.APPROVED and second.version==2
+    with pytest.raises(ValueError):
+        ResearchMethodologyRepository(mvp_harness.database).update(approved.model_copy(update={"title":"tampered"}))
+    superseded=service.review(approved.id,MethodologyReviewStatus.SUPERSEDED,reviewer_id="director",reason="replace with new version")
+    assert superseded.review_status is MethodologyReviewStatus.SUPERSEDED
+
+def test_methodology_revision_creates_new_version_instead_of_mutating_reviewed_record(mvp_harness):
+    _project(mvp_harness)
+    service=ResearchMethodologyService(mvp_harness.database,ResearchProjectRepository(mvp_harness.database),ResearchMethodologyRepository(mvp_harness.database),mvp_harness.approvals,mvp_harness.audit,id_factory=iter(["method-1","method-2"]).__next__,clock=lambda:NOW)
+    first=service.create_version(project_id="p1",title="Method",approach="Mixed",planned_methods=["survey"],created_by="director")
+    revision=service.review(first.id,MethodologyReviewStatus.IN_REVIEW,reviewer_id="reviewer",reason="submit")
+    rejected=service.review(revision.id,MethodologyReviewStatus.REVISION_REQUIRED,reviewer_id="reviewer",reason="revise")
+    revised=service.review(rejected.id,MethodologyReviewStatus.DRAFT,reviewer_id="director",reason="create revision")
+    assert rejected.review_status is MethodologyReviewStatus.REVISION_REQUIRED
+    assert revised.version==2 and revised.review_status is MethodologyReviewStatus.DRAFT
 
 def test_milestone_dependencies_cycle_and_required_task_completion(mvp_harness):
     _project(mvp_harness);service=_milestones(mvp_harness)
@@ -64,3 +85,19 @@ def test_optional_tasks_do_not_block_but_required_evidence_does(mvp_harness):
     TaskRepository(mvp_harness.database).add(optional);service.link_task(milestone.id,optional.id,actor_id="director",is_required=False)
     service.transition(milestone.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="start")
     with pytest.raises(MilestoneCompletionBlockedError):service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="evidence missing")
+
+    
+def test_milestone_completion_exception_requires_approval_and_records_blockers(mvp_harness,test_director_principal):
+    _project(mvp_harness);service=_milestones(mvp_harness)
+    milestone=service.create(project_id="p1",title="Exception",description="Blocked task",actor_id="director")
+    task=Task(id="blocked",title="Blocked",description="Required",status=TaskStatus.READY,created_at=NOW,updated_at=NOW)
+    TaskRepository(mvp_harness.database).add(task);service.link_task(milestone.id,task.id,actor_id="director")
+    service.transition(milestone.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="start")
+    with pytest.raises(MilestoneCompletionBlockedError):
+        service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="blocked")
+    request=mvp_harness.approvals.create_request(action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone.id,requested_by="director",reason="authorised exception")
+    mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="approved exception")
+    completed=service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="exception authorised",exception_reason="Project Director accepted residual risk",request_id=request.id)
+    assert completed.status is ResearchMilestoneStatus.COMPLETED
+    event=next(event for event in mvp_harness.audit.list_recent(limit=100) if event.entity_id==milestone.id and event.event_type.value=="research_milestone.transitioned" and event.metadata.get("to_status")=="completed")
+    assert event.metadata["blockers"]==["task:blocked"]
