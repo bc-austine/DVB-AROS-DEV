@@ -63,7 +63,7 @@ class ResearchQuestionService:
         with self._transactions.transaction() as tx:
             tx.projects.get_or_raise(project_id)
             tx.questions.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_CREATED,actor_id=actor_id,entity_type="research_question",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_QUESTION_CREATED,actor_id=actor_id,entity_type="research_question",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
     def transition(self,question_id:str,target:ResearchQuestionStatus,*,actor_id:str,reason:str,outcome_summary:str|None=None,evidence_references:list[str]|None=None)->ResearchQuestion:
         with self._transactions.transaction() as tx:
@@ -73,7 +73,7 @@ class ResearchQuestionService:
                 raise ValueError("answering or re-answering a research question requires a new outcome summary")
             updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
             tx.questions.update_governed(updated)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},occurred_at=self._clock())
         return updated
 
 class ResearchMethodologyService:
@@ -88,7 +88,7 @@ class ResearchMethodologyService:
             version=max((item.version for item in versions),default=0)+1
             item=ResearchMethodologyVersion(id=self._id(),project_id=project_id,version=version,title=title,approach=approach,planned_methods=planned_methods,assumptions=assumptions or [],constraints=constraints or [],extension_data=extension_data or {},created_by=created_by,created_at=self._clock())
             tx.methodologies.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},occurred_at=self._clock())
         return item
     def review(self,methodology_id:str,target:MethodologyReviewStatus,*,reviewer_id:str,reason:str,request_id:str|None=None)->ResearchMethodologyVersion:
         current=self._methods.get_or_raise(methodology_id)
@@ -102,7 +102,7 @@ class ResearchMethodologyService:
         updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
         with self._transactions.transaction() as tx:
             tx.methodologies.update(updated)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},occurred_at=self._clock())
         return updated
 
 class ResearchMilestoneService:
@@ -115,7 +115,7 @@ class ResearchMilestoneService:
         with self._transactions.transaction() as tx:
             tx.projects.get_or_raise(project_id)
             tx.milestones.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_CREATED,actor_id=actor_id,entity_type="research_milestone",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_CREATED,actor_id=actor_id,entity_type="research_milestone",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
     def _has_path(self,start_id:str,target_id:str,dependencies)->bool:
         pending=[start_id];seen=set()
@@ -133,14 +133,14 @@ class ResearchMilestoneService:
             if self._has_path(predecessor_id,milestone_id,tx.milestone_dependencies):raise ValueError("milestone dependency would create a cycle")
             item=MilestoneDependency(id=self._id(),milestone_id=milestone_id,depends_on_milestone_id=predecessor_id,created_at=self._clock(),created_by=actor_id)
             tx.milestone_dependencies.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_DEPENDENCY_ADDED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"predecessor_id":predecessor_id},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_DEPENDENCY_ADDED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"predecessor_id":predecessor_id},occurred_at=self._clock())
         return item
     def link_task(self,milestone_id:str,task_id:str,*,actor_id:str,is_required:bool=True)->MilestoneTaskLink:
         item=MilestoneTaskLink(id=self._id(),milestone_id=milestone_id,task_id=task_id,is_required=is_required,created_at=self._clock(),created_by=actor_id)
         with self._transactions.transaction() as tx:
             tx.milestones.get_or_raise(milestone_id);tx.tasks.get_or_raise(task_id)
             tx.milestone_task_links.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_TASK_LINKED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"task_id":task_id,"is_required":is_required},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_TASK_LINKED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"task_id":task_id,"is_required":is_required},occurred_at=self._clock())
         return item
     def _completion_blockers(self,milestone:ResearchMilestone,evidence_reference:str|None,transaction=None)->list[str]:
         dependencies=transaction.milestone_dependencies if transaction else self._dependencies
@@ -179,7 +179,7 @@ class ResearchMilestoneService:
             updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
             tx.milestones.update_lifecycle(updated)
             reopening=current.status is ResearchMilestoneStatus.COMPLETED and target is not ResearchMilestoneStatus.COMPLETED
-            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},occurred_at=self._clock())
         return updated
 
 class ResearchTaskLinkService:
@@ -194,7 +194,7 @@ class ResearchTaskLinkService:
         with self._transactions.transaction() as tx:
             tx.projects.get_or_raise(project_id);tx.tasks.get_or_raise(task_id)
             tx.project_task_links.add(link)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_PROJECT_TASK_LINKED,actor_id=actor_id,entity_type="research_project",entity_id=project_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_PROJECT_TASK_LINKED,actor_id=actor_id,entity_type="research_project",entity_id=project_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
         return link
     def link_task_to_question(self,*,question_id:str,task_id:str,actor_id:str,relationship_type:str="investigates",provenance:dict|None=None):
         from dvbaros.domain.research_project import QuestionTaskLink
@@ -202,5 +202,5 @@ class ResearchTaskLinkService:
         with self._transactions.transaction() as tx:
             tx.questions.get_or_raise(question_id);tx.tasks.get_or_raise(task_id)
             tx.question_task_links.add(link)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_TASK_LINKED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_QUESTION_TASK_LINKED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
         return link
