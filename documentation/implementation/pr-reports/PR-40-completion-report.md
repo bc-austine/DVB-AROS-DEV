@@ -198,7 +198,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 - The local coordinator is activation-gated and has not been run on the HP workstation. No local OpenCode process, provider authentication or model invocation occurred.
 - The GitHub Actions shared-lock workflow has not been manually dispatched. Live GitHub API lock acquisition/release and end-to-end workflow behaviour remain unverified.
 - The local OS lock and process scan have been tested in Linux CI only. Windows and macOS execution remain unverified.
-- A detached, credential-free local supervisor now watches the coordinator process independently and writes crash diagnostics plus a non-durable interrupted fallback if the coordinator exits without its completion marker. It preserves an already durable publisher report. This detects coordinator process termination while the operating system remains running; it cannot write during a power outage, and startup reconciliation of stale run directories after reboot remains outstanding.
+- A detached, credential-free local supervisor now watches the coordinator process independently and writes crash diagnostics plus a non-durable interrupted fallback if the coordinator exits without its completion marker. It preserves an already durable publisher report. This detects coordinator process termination while the operating system remains running; it cannot write during a power outage. A subsequent coordinator startup now scans prior run directories under both locks, distinguishes durable publisher reports from incomplete runs, and records recovery evidence without deleting or overwriting prior work.
 - CRCE restoration is implemented behind the explicit `--resume` option. Under both locks, the coordinator discovers only durable incomplete checkpoints for the exact task and base commit, validates branch ancestry and bundle/report identity, verifies the patch digest and allowed paths, applies the patch to the isolated task worktree, imports the CRCE bundle through `CheckpointSnapshotService.restore_bundle`, and supplies a resume-context file to the agent. Dedicated integration and tamper-detection tests passed in the expanded 252-test matrix.
 - The supervisor is pinned in the same immutable runtime bundle and is launched in a separate process session with a minimal environment. No controlled workstation smoke test has been performed.
 - The local runner requires the workstation checkout to be clean and exactly at the fetched remote MVP base commit. It does not auto-stash, reset, merge or pull the user's checkout.
@@ -208,7 +208,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 Issue #38 remains open. Remaining work includes:
 - Startup reconciliation of stale local run directories after a power loss or reboot;
 - Live GitHub API lock acquisition/release validation;
-- deterministic Windows/macOS/Linux process-lock and process-tree tests;
+- Windows/macOS platform-specific runner tests are now included in CI; the first cross-platform run is pending.
 - controlled Actions workflow smoke test after explicit approval;
 - controlled HP workstation smoke test after remote CI and governance review.
 
@@ -228,3 +228,7 @@ This implementation remains within the existing PR #40. It does not port PR #3 w
 
 PR #40 remains a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
 \n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with integration and deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps, UTC normalisation, CRCE database import and rejection of invalid or out-of-scope restore data. Added `local_supervisor.py` and tests for crash fallback, durable-report preservation, clean completion and process-liveness handling. The CRCE restore suite passed in run 52512827326. The integrated supervisor, immutable bundle pin and fallback tests passed in run 52513275843, with 252 tests passing on Python 3.11, 3.12 and 3.13. The latest PR head has a subsequent CI run pending.\n
+
+## Startup Recovery and Cross-Platform CI (Follow-up)
+
+Added startup reconciliation under the local and shared locks. It scans only run directories with a valid UUID and matching supervisor-start record, skips active or completed runs, preserves durable reports, and writes a local interrupted fallback plus a startup-recovery record for incomplete prior executions. The CI workflow now runs the local lock, coordinator safeguard and supervisor test subset on Windows and macOS in addition to the Python 3.11/3.12/3.13 Linux matrix. Cross-platform results are pending.
