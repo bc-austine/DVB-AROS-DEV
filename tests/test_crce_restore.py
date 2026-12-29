@@ -48,6 +48,7 @@ def valid_records(patch: bytes = PATCH):
             "code_commit": CODE_COMMIT,
             "metadata": {
                 "execution_id": EXECUTION_ID,
+                "execution_status": "partial",
                 "patch_sha256": digest,
                 "changed_files": ["src/example.py"],
             },
@@ -248,7 +249,7 @@ def _make_real_checkpoint_repo(
         context_reference=f"{branch_name}:{checkpoint_path.as_posix()}",
         metadata={
             "execution_id": execution_id,
-            "status": status,
+            "execution_status": status,
             "patch_sha256": stored_digest,
             "changed_files": changed_files,
         },
