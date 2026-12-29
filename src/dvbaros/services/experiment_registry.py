@@ -80,21 +80,28 @@ class ExperimentRegistryService:
         repository.update_result(updated)
         return updated
     def transition(self,experiment_id:str,target:ExperimentStatus,*,actor_id:str,reason:str,request_id:str|None=None,metrics:dict[str,int|float|str]|None=None,evidence_locations:Sequence[str]|None=None,metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentRecord:
-        if target is ExperimentStatus.RUNNING:
-            if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id):
-                raise ApprovalDeniedError("experiment execution requires a matching recorded approval")
+        authorised=True
+        result=None
         with self._unit_of_work.transaction() as tx:
             current=tx.experiments.get_or_raise(experiment_id)
             validate_transition(current.specification.status,target)
-            now=self._now();started=current.started_at;ended=current.ended_at
-            if target is ExperimentStatus.RUNNING and started is None:started=now
-            if target in TERMINAL_EXPERIMENT_STATUSES and ended is None:ended=now
-            tx.experiments.update_status(experiment_id,target,updated_at=now,started_at=started,ended_at=ended)
-            updated=tx.experiments.get_or_raise(experiment_id)
-            if updated.started_at is not None:
-                self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,repository=tx.experiments)
-            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
-            return tx.experiments.get_or_raise(experiment_id)
+            if target is ExperimentStatus.RUNNING:
+                authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id)
+            if authorised:
+                now=self._now();started=current.started_at;ended=current.ended_at
+                if target is ExperimentStatus.RUNNING and started is None:started=now
+                if target in TERMINAL_EXPERIMENT_STATUSES and ended is None:ended=now
+                tx.experiments.update_status(experiment_id,target,updated_at=now,started_at=started,ended_at=ended)
+                updated=tx.experiments.get_or_raise(experiment_id)
+                if updated.started_at is not None:
+                    self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,repository=tx.experiments)
+                self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
+                result=tx.experiments.get_or_raise(experiment_id)
+        if not authorised:
+            raise ApprovalDeniedError("experiment execution requires a matching recorded approval")
+        assert result is not None
+        return result
+
     def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
         with self._unit_of_work.transaction() as tx:
             record=tx.experiments.get_or_raise(experiment_id)
@@ -112,9 +119,16 @@ class ExperimentRegistryService:
     def archive(self,experiment_id:str,*,actor_id:str,reason:str,request_id:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
         if safe_reason=="not provided":raise ValueError("archiving an experiment requires a reason")
-        if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id):
-            raise ApprovalDeniedError("experiment archival requires a matching recorded approval")
+        authorised=False
+        result=None
         with self._unit_of_work.transaction() as tx:
-            tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
-            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id})
-            return tx.experiments.get_or_raise(experiment_id)
+            tx.experiments.get_or_raise(experiment_id)
+            authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id)
+            if authorised:
+                tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
+                self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id})
+                result=tx.experiments.get_or_raise(experiment_id)
+        if not authorised:
+            raise ApprovalDeniedError("experiment archival requires a matching recorded approval")
+        assert result is not None
+        return result
