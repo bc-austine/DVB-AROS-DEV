@@ -98,3 +98,27 @@ jobs:
 
       - name: Run deterministic test suite
         run: python -m pytest
+  runner-platform:
+    name: Local runner platform tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and development dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
+
+      - name: Compile runner and platform tests
+        run: python -m compileall -q scripts/runner tests/test_shared_lock.py tests/test_local_runner.py tests/test_local_supervisor.py
+
+      - name: Test local locks, coordinator safeguards and supervisor
+        run: python -m pytest tests/test_shared_lock.py tests/test_local_runner.py tests/test_local_supervisor.py
