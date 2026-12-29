@@ -111,49 +111,55 @@ class ResearchMilestoneService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,milestones:ResearchMilestoneRepositoryPort,dependencies:MilestoneDependencyRepositoryPort,links:MilestoneTaskLinkRepositoryPort,tasks:TaskRepositoryPort,evidence:EvidenceRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._milestones=milestones;self._dependencies=dependencies;self._links=links;self._tasks=tasks;self._evidence=evidence;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,milestones=milestones,milestone_dependencies=dependencies,milestone_task_links=links,tasks=tasks,evidence=evidence,audit_events=AuditEventRepository(database))
     def create(self,*,project_id:str,title:str,description:str,actor_id:str,target_date=None,acceptance_criteria:list[str]|None=None,completion_evidence_required:bool=False)->ResearchMilestone:
-        self._projects.get_or_raise(project_id)
         item=ResearchMilestone(id=self._id(),project_id=project_id,title=title,description=description,target_date=target_date,acceptance_criteria=acceptance_criteria or [],completion_evidence_required=completion_evidence_required,created_at=self._clock(),updated_at=self._clock())
-        with self._database.transaction() as c:
-            self._milestones.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=item.id,metadata={"project_id":project_id},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.projects.get_or_raise(project_id)
+            tx.milestones.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_CREATED,actor_id=actor_id,entity_type="research_milestone",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
-    def _has_path(self,start_id:str,target_id:str,connection=None)->bool:
+    def _has_path(self,start_id:str,target_id:str,dependencies)->bool:
         pending=[start_id];seen=set()
         while pending:
             current=pending.pop()
             if current==target_id:return True
             if current in seen:continue
             seen.add(current)
-            pending.extend(link.depends_on_milestone_id for link in self._dependencies.list_for_parent(current,connection=connection))
+            pending.extend(link.depends_on_milestone_id for link in dependencies.list_for_parent(current))
         return False
     def add_dependency(self,milestone_id:str,predecessor_id:str,*,actor_id:str)->MilestoneDependency:
-        with self._database.transaction() as c:
-            milestone=self._milestones.get_or_raise(milestone_id,connection=c);predecessor=self._milestones.get_or_raise(predecessor_id,connection=c)
+        with self._transactions.transaction() as tx:
+            milestone=tx.milestones.get_or_raise(milestone_id);predecessor=tx.milestones.get_or_raise(predecessor_id)
             if milestone.project_id!=predecessor.project_id:raise ValueError("milestone dependencies must remain within one project")
-            if self._has_path(predecessor_id,milestone_id,connection=c):raise ValueError("milestone dependency would create a cycle")
+            if self._has_path(predecessor_id,milestone_id,tx.milestone_dependencies):raise ValueError("milestone dependency would create a cycle")
             item=MilestoneDependency(id=self._id(),milestone_id=milestone_id,depends_on_milestone_id=predecessor_id,created_at=self._clock(),created_by=actor_id)
-            self._dependencies.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_DEPENDENCY_ADDED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"predecessor_id":predecessor_id},connection=c)
+            tx.milestone_dependencies.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_DEPENDENCY_ADDED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"predecessor_id":predecessor_id},occurred_at=self._clock())
         return item
     def link_task(self,milestone_id:str,task_id:str,*,actor_id:str,is_required:bool=True)->MilestoneTaskLink:
         item=MilestoneTaskLink(id=self._id(),milestone_id=milestone_id,task_id=task_id,is_required=is_required,created_at=self._clock(),created_by=actor_id)
-        with self._database.transaction() as c:
-            self._milestones.get_or_raise(milestone_id,connection=c);self._tasks.get_or_raise(task_id,connection=c)
-            self._links.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TASK_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"task_id":task_id,"is_required":is_required},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.milestones.get_or_raise(milestone_id);tx.tasks.get_or_raise(task_id)
+            tx.milestone_task_links.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_TASK_LINKED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"task_id":task_id,"is_required":is_required},occurred_at=self._clock())
         return item
-    def _completion_blockers(self,milestone:ResearchMilestone,evidence_reference:str|None,connection=None)->list[str]:
+    def _completion_blockers(self,milestone:ResearchMilestone,evidence_reference:str|None,transaction=None)->list[str]:
+        dependencies=transaction.milestone_dependencies if transaction else self._dependencies
+        milestones=transaction.milestones if transaction else self._milestones
+        links=transaction.milestone_task_links if transaction else self._links
+        tasks=transaction.tasks if transaction else self._tasks
+        evidence=transaction.evidence if transaction else self._evidence
         blockers=[]
-        for dep in self._dependencies.list_for_parent(milestone.id,connection=connection):
-            predecessor=self._milestones.get_or_raise(dep.depends_on_milestone_id,connection=connection)
+        for dep in dependencies.list_for_parent(milestone.id):
+            predecessor=milestones.get_or_raise(dep.depends_on_milestone_id)
             if predecessor.status is not ResearchMilestoneStatus.COMPLETED:blockers.append(f"predecessor:{predecessor.id}")
-        required=[link for link in self._links.list_for_parent(milestone.id,connection=connection) if link.is_required]
+        required=[link for link in links.list_for_parent(milestone.id) if link.is_required]
         for link in required:
-            if self._tasks.get_or_raise(link.task_id,connection=connection).status is not TaskStatus.COMPLETED:blockers.append(f"task:{link.task_id}")
+            if tasks.get_or_raise(link.task_id).status is not TaskStatus.COMPLETED:blockers.append(f"task:{link.task_id}")
         if milestone.completion_evidence_required:
             if not evidence_reference:blockers.append("completion_evidence:missing_reference")
-            elif not any(record.id==evidence_reference and record.status is EvidenceStatus.PASSED for link in required for record in self._evidence.list_for_task(link.task_id,connection=connection)):
+            elif not any(record.id==evidence_reference and record.status is EvidenceStatus.PASSED for link in required for record in evidence.list_for_task(link.task_id)):
                 blockers.append("completion_evidence:not_validated")
         return blockers
     def transition(self,milestone_id:str,target:ResearchMilestoneStatus,*,actor_id:str,reason:str,evidence_reference:str|None=None,exception_reason:str|None=None,request_id:str|None=None)->ResearchMilestone:
@@ -166,16 +172,16 @@ class ResearchMilestoneService:
                 raise MilestoneCompletionBlockedError("milestone completion conditions are not satisfied")
             authorised_exception=self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id)
             if not authorised_exception:raise MilestoneCompletionBlockedError("milestone completion exception approval was denied")
-        with self._database.transaction() as c:
-            current=self._milestones.get_or_raise(milestone_id,connection=c)
+        with self._transactions.transaction() as tx:
+            current=tx.milestones.get_or_raise(milestone_id)
             if not transition_allowed(MILESTONE_TRANSITIONS,current.status,target):raise ValueError("invalid milestone transition")
-            blockers=self._completion_blockers(current,evidence_reference,connection=c) if target is ResearchMilestoneStatus.COMPLETED else []
+            blockers=self._completion_blockers(current,evidence_reference,transaction=tx) if target is ResearchMilestoneStatus.COMPLETED else []
             if blockers and not authorised_exception:raise MilestoneCompletionBlockedError("milestone completion conditions changed and are not satisfied")
             completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
             updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
-            self._milestones._update_lifecycle(updated,connection=c)
+            tx.milestones.update_lifecycle(updated)
             reopening=current.status is ResearchMilestoneStatus.COMPLETED and target is not ResearchMilestoneStatus.COMPLETED
-            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},connection=c)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},occurred_at=self._clock())
         return updated
 
 class ResearchTaskLinkService:
@@ -183,19 +189,20 @@ class ResearchTaskLinkService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,tasks:TaskRepositoryPort,project_links:ProjectTaskLinkRepositoryPort,question_links:QuestionTaskLinkRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._tasks=tasks;self._project_links=project_links;self._question_links=question_links;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,tasks=tasks,project_task_links=project_links,question_task_links=question_links,audit_events=AuditEventRepository(database))
     def link_task_to_project(self,*,project_id:str,task_id:str,actor_id:str,relationship_type:str="supports",provenance:dict|None=None):
         from dvbaros.domain.research_project import ProjectTaskLink
         link=ProjectTaskLink(id=self._id(),project_id=project_id,task_id=task_id,relationship_type=relationship_type,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
-        with self._database.transaction() as c:
-            self._projects.get_or_raise(project_id,connection=c);self._tasks.get_or_raise(task_id,connection=c)
-            self._project_links.add(link,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_TASK_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"task_id":task_id,"relationship_type":relationship_type},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.projects.get_or_raise(project_id);tx.tasks.get_or_raise(task_id)
+            tx.project_task_links.add(link)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_PROJECT_TASK_LINKED,actor_id=actor_id,entity_type="research_project",entity_id=project_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
         return link
     def link_task_to_question(self,*,question_id:str,task_id:str,actor_id:str,relationship_type:str="investigates",provenance:dict|None=None):
         from dvbaros.domain.research_project import QuestionTaskLink
         link=QuestionTaskLink(id=self._id(),question_id=question_id,task_id=task_id,relationship_type=relationship_type,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
-        with self._database.transaction() as c:
-            self._questions.get_or_raise(question_id,connection=c);self._tasks.get_or_raise(task_id,connection=c)
-            self._question_links.add(link,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TASK_LINKED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"task_id":task_id,"relationship_type":relationship_type},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.questions.get_or_raise(question_id);tx.tasks.get_or_raise(task_id)
+            tx.question_task_links.add(link)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_TASK_LINKED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"task_id":task_id,"relationship_type":relationship_type},occurred_at=self._clock())
         return link
