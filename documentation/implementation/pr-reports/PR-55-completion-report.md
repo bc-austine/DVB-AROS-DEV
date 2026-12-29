@@ -55,9 +55,11 @@ The source stack preserves approval gates, audit handling, immutable dataset ver
 - The stack is not a fully deployed research orchestration product.
 
 ## Outstanding Issues and Blockers
-- Fresh integration PR CI and completion-report validation must pass.
-- The combined source requires focused independent technical review.
-- The API's SQLite concurrency/threading model requires further engineering validation before multi-user operation.
+- Latest-head CI after review remediations is pending; the review and CRCE execution report are recorded in `documentation/implementation/execution-reports/DVB-AROS-PR55-TECHNICAL-REVIEW-20261230-001.md`.
+- A fresh assistant-led technical review found and remediated API blocking, audit-provider bypass and dataset registration race issues, with regression tests added. This is not an external reviewer approval.
+- The API remains unauthenticated and read-only; it is not approved for shared or production exposure.
+- The persistence portability boundary remains transitional: public contracts still expose session/connection details, and no PostgreSQL adapter exists.
+- Approval expiry is checked before some mutation transactions; a follow-up transaction-bound authorisation review is required before multi-user or externally consequential execution.
 - External reviewer approval is not recorded.
 - Project Director merge approval is outstanding.
 - No merge, release, deployment, PostgreSQL provisioning, data migration or PROD change is authorised.
@@ -66,10 +68,10 @@ The source stack preserves approval gates, audit handling, immutable dataset ver
 PR #46 was integrated by copying its accepted ADR and execution report into the consolidation branch rather than merging its separate documentation branch. This preserves the implementation stack's ancestry and includes the accepted decision content. No original PR was closed, retargeted or merged.
 
 ## Handover and Recommended Next Steps
-1. Confirm the new integration workflow passes on the latest head.
-2. Conduct a fresh independent review of the combined stack and its outstanding limitations.
-3. Review the complete 101-file diff against the MVP base.
-4. Present a dependency-aware merge sequence for explicit Project Director approval.
+1. Confirm the full Python 3.11/3.12/3.13 matrix and report validator pass on the corrected latest head.
+2. Obtain an external technical review before treating the candidate as independently approved.
+3. Decide whether the transitional persistence-port contract and approval-timing follow-up are acceptable for a DEV MVP integration.
+4. Review the complete integration diff and present a dependency-aware merge sequence for explicit Project Director approval.
 5. Retain all original PRs until the integration candidate is accepted.
 
 ## Approval Required
