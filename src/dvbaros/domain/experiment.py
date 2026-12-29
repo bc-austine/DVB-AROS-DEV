@@ -98,13 +98,12 @@ class ExperimentRecord(FoundationModel):
             raise ValueError("updated_at must not precede created_at")
         if self.started_at is not None and self.started_at < created:
             raise ValueError("started_at must not precede created_at")
-        if self.ended_at is not None:
-            if self.started_at is None:
-                raise ValueError("ended_at requires started_at")
-            if self.ended_at < self.started_at:
-                raise ValueError("ended_at must not precede started_at")
-
         status = self.specification.status
+        if self.ended_at is not None:
+            if self.started_at is None and status is not ExperimentStatus.CANCELLED:
+                raise ValueError("ended_at requires started_at except for cancellation before execution")
+            if self.started_at is not None and self.ended_at < self.started_at:
+                raise ValueError("ended_at must not precede started_at")
         if status is ExperimentStatus.PLANNED:
             if self.started_at is not None or self.ended_at is not None:
                 raise ValueError("planned experiments must not have run timestamps")
