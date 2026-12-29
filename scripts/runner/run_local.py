@@ -238,12 +238,15 @@ def terminate_process_tree(child: subprocess.Popen[Any]) -> None:
     if child.poll() is not None:
         return
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(child.pid), "/T", "/F"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(child.pid), "/T", "/F"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        except OSError:
+            child.kill()
         try:
             child.wait(timeout=10)
         except subprocess.TimeoutExpired:
