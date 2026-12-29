@@ -108,3 +108,52 @@ def test_executor_refuses_unsandboxed_fallback_when_sandbox_validation_fails(
             workspace=tmp_path,
             output_dir=tmp_path / "logs",
         )
+
+
+def test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts(
+    tmp_path: Path,
+) -> None:
+    import shutil
+    import sys
+
+    if sys.platform != "linux":
+        pytest.skip("bubblewrap integration is Linux-only")
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        pytest.skip("bubblewrap is not installed")
+
+    host_sentinel = Path.home() / ".dvbaros-host-home-sentinel"
+    workspace = tmp_path / "workspace"
+    isolated_home = tmp_path / "isolated-home"
+    workspace.mkdir()
+    isolated_home.mkdir()
+    host_sentinel.write_text("must-not-be-visible", encoding="utf-8")
+    try:
+        probe = (
+            "from pathlib import Path; "
+            "assert not Path('/home/runner/.dvbaros-host-home-sentinel').exists(); "
+            "assert Path('/home/runner').is_dir(); "
+            "assert Path('/workspace').is_dir(); "
+            "Path('/workspace/sandbox-write-probe').write_text('ok'); "
+            "assert Path('/workspace/sandbox-write-probe').read_text() == 'ok'; "
+            "print('bubblewrap namespace checks passed')"
+        )
+        command = linux_sandbox.build_sandbox_command(
+            ["opencode", "-c", probe],
+            workspace=workspace,
+            isolated_home=isolated_home,
+            bwrap_path=bwrap,
+            opencode_path=sys.executable,
+        )
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr or result.stdout
+        assert "bubblewrap namespace checks passed" in result.stdout
+        assert (workspace / "sandbox-write-probe").read_text(encoding="utf-8") == "ok"
+    finally:
+        host_sentinel.unlink(missing_ok=True)
