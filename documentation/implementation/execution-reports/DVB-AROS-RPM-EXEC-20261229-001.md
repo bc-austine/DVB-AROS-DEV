@@ -40,7 +40,7 @@
 
 ## Validation evidence
 
-GitHub Actions PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) completed successfully on PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`; PR completion-report validation also passed. The preceding push run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) also passed on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
+GitHub Actions PR run [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) completed successfully on PR head `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1`; PR completion-report validation also passed. The preceding push run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) also passed on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
 
 | Validation | Python 3.11 | Python 3.12 | Python 3.13 |
 |---|---:|---:|---:|
@@ -74,7 +74,7 @@ No local test execution is claimed. The PR-completion-report job was skipped bec
 
 ## Recovery and checkpoint
 
-- **Last CI-validated implementation checkpoint:** `23636efc065d1806da9cea5feed2fe9f44faac8e` (PR #43 head).
+- **Last CI-validated implementation checkpoint:** `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1` (PR #43 head).
 - This execution report and the implementation documentation are committed on the same DEV branch. PR #43 is open, draft and unmerged for independent technical review.
 - Resume from `feat/rpm-v4-implementation`; do not merge, release, deploy or modify PROD without separate Project Director approval.
 - Current outcome remains **partial**, not production-ready.
@@ -92,6 +92,23 @@ Execution ID: **DVB-AROS-RPM-REMED-20261229-001**. Five review findings were rem
 
 Regression tests cover these boundaries. The first remediation test run failed because the milestone-history assertion selected the earlier start event; the selector was corrected to identify the reopening event.
 
-Final CI on head 23636efc065d1806da9cea5feed2fe9f44faac8e: PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) and push run [52551902071](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551902071) passed. Python 3.11, 3.12 and 3.13 each reported 268 passed. PR completion-report validation passed.
+Final CI on head b494c7507be28d4d8a6c73f1c24ea527abf3aeb1: PR run [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) and push run [52557404279](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557404279) passed. Python 3.11, 3.12 and 3.13 each reported 268 passed. PR completion-report validation passed.
 
 Independent verification against the complete official RFC 8785 conformance vector set remains outstanding; selected deterministic tests are not full conformance certification.
+
+
+## RFC 8785 interoperability and second review checkpoint — 2026-12-29
+
+Execution ID: **DVB-AROS-RPM-CONFORMANCE-20261229-001**.
+
+The branch now contains six upstream JSON input/output fixture pairs from the cyberphone/json-canonicalization test corpus and a separate test for all 24 finite IEEE-754 numeric samples in RFC 8785 Appendix B. The tests compare exact canonical output against externally authored expected values. Existing tests reject NaN and Infinity. Third-party fixture attribution and Apache-2.0 licensing information are recorded in the fixture README.
+
+A fresh review of the research services identified two additional correctness/governance defects, both corrected on this branch:
+- Re-answering a question after reopening it now requires an explicitly supplied new outcome summary, preventing a stale previous answer from being silently reused.
+- The milestone repository now rejects direct mutation of completion timestamp or completion-evidence reference; those changes must use the audited milestone transition service.
+
+**Final code head:** `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1).
+
+**Final CI:** PR workflow [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) and push workflow [52557404279](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557404279) passed. Each of Python 3.11, 3.12 and 3.13 reported **298 passed**. The PR completion-report validation job passed.
+
+**Conformance boundary:** this establishes passing interoperability against the six upstream JSON fixtures and RFC 8785 Appendix B's 24 finite numeric samples, not exhaustive formal certification. The upstream 100-million-value ES6 floating-point stress corpus has not been downloaded or executed. Full independent number-serialization review and that extended stress run remain future work.

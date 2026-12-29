@@ -105,15 +105,15 @@ The implementation changes the domain models and enums, central database migrati
 
 ## Tests Executed
 
-GitHub Actions PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) completed successfully on PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database scanning and PR completion-report validation passed. No local test execution is claimed.
+GitHub Actions PR run [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) completed successfully on PR head `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1`. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database scanning and PR completion-report validation passed. No local test execution is claimed.
 
 ## Test Results
 
 | Python | Result |
 |---|---:|
-| 3.11 | 268 passed |
-| 3.12 | 268 passed |
-| 3.13 | 268 passed |
+| 3.11 | 298 passed |
+| 3.12 | 298 passed |
+| 3.13 | 298 passed |
 
 Coverage includes:
 - v1/v2/v3 to v4 migration, rollback and foreign-key behaviour.
@@ -137,8 +137,8 @@ Test-only approval principals are test fixtures, not production authentication. 
 
 ## CI/CD Evidence
 
-- Successful push validation: [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252), implementation checkpoint `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`, 268 passed on each Python version.
-- Successful PR validation: [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400), PR head `23636efc065d1806da9cea5feed2fe9f44faac8e`, 268 passed on each Python version.
+- Successful push validation: [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252), implementation checkpoint `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`, 298 passed on each Python version.
+- Successful PR validation: [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942), PR head `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1`, 298 passed on each Python version.
 - The PR completion-report validation job passed on the same run.
 
 ## Known Limitations
@@ -183,6 +183,19 @@ Five findings were remediated on this PR branch: (1) direct project content/scop
 
 Regression tests were added. An initial milestone-history assertion selected the initial IN_PROGRESS event rather than the reopening event; the test was corrected to select the event containing the previous completion timestamp.
 
-Final CI on 23636efc065d1806da9cea5feed2fe9f44faac8e: PR run [52551913400](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551913400) passed with 268 tests on Python 3.11, 3.12 and 3.13. The PR completion-report job passed. Push run [52551902071](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52551902071) also passed all three Python versions.
+Final CI on b494c7507be28d4d8a6c73f1c24ea527abf3aeb1: PR run [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) passed with 268 tests on Python 3.11, 3.12 and 3.13. The PR completion-report job passed. Push run [52557404279](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557404279) also passed all three Python versions.
 
 Full independent RFC 8785 conformance-vector verification remains outstanding.
+
+
+## RFC 8785 and fresh review checkpoint — 2026-12-29
+
+Added six upstream JCS input/output fixture pairs and all 24 finite numeric samples from RFC 8785 Appendix B. The exact-output comparisons pass on all supported CI Python versions. Existing unit tests cover rejection of NaN and Infinity. See `documentation/implementation/RFC8785_CONFORMANCE.md` and `tests/fixtures/rfc8785/README.md` for test scope and third-party attribution.
+
+The fresh review also identified and corrected two additional issues:
+- Re-answering an already answered question after reopening it now requires a new outcome summary, preventing silent reuse of an old conclusion.
+- Direct repository updates can no longer alter milestone completion timestamp or completion-evidence reference outside the audited transition service.
+
+Final validated code head: `b494c7507be28d4d8a6c73f1c24ea527abf3aeb1`. PR workflow [52557412942](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557412942) and push workflow [52557404279](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52557404279) passed with 298 tests on Python 3.11, 3.12 and 3.13; PR completion-report validation passed.
+
+The separate 100-million-value ES6 floating-point stress corpus has not been executed. These results are strong interoperability evidence, not a claim of exhaustive formal RFC 8785 certification.
