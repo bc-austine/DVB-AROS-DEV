@@ -7,13 +7,13 @@
 
 ## Context
 
-DVB-AROS requires a repeatable, auditable coding-agent execution environment that is independent of personal devices and consistent across tasks. The Project Director has directed that OpenCode run only in GitHub Actions, not Codespaces, and that the environment remain zero-budget. The Project Director has also approved a mandatory Execution Report and Recovery Protocol and confirmed that successful OpenCode work must be submitted as a PR for independent review and approval before merge.
+DVB-AROS requires a repeatable, auditable coding-agent execution environment that remains zero-budget and independent of the Operations Plane. The original Actions-only boundary is retained as the baseline; the Project Director subsequently approved an extension to authorised local Windows, macOS and Linux Development Plane workstations. ADR-0007 defines that extension and supersedes this ADR only on execution-target scope. The mandatory Execution Report and Recovery Protocol and PR-based independent review remain in force.
 
 The existing DEV repository contains a local SQLite-backed CRCE checkpoint foundation, a provider-independent coding-agent contract with a dry-run adapter, a task orchestrator, audit/evidence repositories, PR completion-report requirements and initial CI. The DEV branch now contains the OpenCode runner wrapper, isolated publisher, structured reporting, portable CRCE checkpoint export/import/restore and PR completion-report generation. Live workflow activation, automatic AROS workflow-run reconciliation and AFNB notification integration remain pending.
 
 ## Decision
 
-1. OpenCode runs on ephemeral GitHub-hosted `ubuntu-latest` runners only.
+1. OpenCode runs on ephemeral GitHub-hosted `ubuntu-latest` runners as the baseline execution target. Authorised local Windows, macOS and Linux runners are additionally permitted only under the shared-coordination and security requirements in ADR-0007.
 2. The runner installs OpenCode afresh for each run. The CLI is pinned to version 2.6.4; restricted file-write and test-command execution have been validated.
 3. Only free model inference and existing free GitHub Actions allowances are permitted. No paid fallback, paid service, credit purchase or quota circumvention.
 4. Every task receives an execution ID and produces structured progress, completion/failure reporting, Git change evidence, test evidence, diagnostics and a recoverable CRCE checkpoint.
