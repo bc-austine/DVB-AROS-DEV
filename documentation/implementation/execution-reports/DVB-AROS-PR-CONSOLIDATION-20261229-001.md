@@ -97,5 +97,30 @@ The consolidation branch incorporates the accepted #46 architecture documentatio
 - If the integration candidate is rejected, leave the original PRs intact and close only the new integration PR after explicit Project Director instruction.
 - PROD recovery is not applicable; PROD was not accessed or changed.
 
+## Additional PR Portfolio Audit
+
+### AFNB notifications and runner-event chain (#22–#31)
+- PRs #22–#26 and #28–#31 are open/draft and form a related notification and runner-event workstream.
+- #22 → #23 ancestry is linear. #24 starts from an earlier #23 ancestor and its head diverges from the latest #23 head by two commits; #25 and #26 then stack on #24/#25.
+- PR #28 starts from a base that is two commits behind PR #26 head. PRs #29 → #30 → #31 stack linearly on #28, so the current #31 chain omits two commits from #26 head. This is a genuine content gap requiring a focused diff/reconciliation before consolidation; do not simply merge #31 as if it contained all of #26.
+- Latest observed PR CI: #22, #23, #24, #25, #26, #28, #29, #30 and #31 succeeded. PR #25's current head run is `50651417358`.
+- Recommendation: build a separate notification integration candidate only after the two omitted #26 commits and the earlier #23 delta have been reviewed for overlap and intended inclusion. Keep provider delivery optional and preserve fail-closed/disabled-by-default policy.
+
+### Project Director approval attestation (#34)
+- PR #34 is an independent security/governance change, not a dependency of the research/persistence stack.
+- Its diff adds `.github/workflows/director-approval-attestation.yml` only.
+- Workflow `50659484782`: all three Python test jobs passed; PR completion-report validation failed. A PR #34 completion report is missing and must be added before readiness.
+- Keep #34 separate for security review; do not fold it into #55 without a dedicated threat-model and workflow-permission review.
+
+### OpenCode architecture and local runner (#37, #39, #40)
+- #37 (architecture documentation), #39 (gated workstation execution governance) and #40 (local runner coordinator/platform implementation) each branch independently from the MVP base.
+- Commit comparisons show #40 diverges from both #37 and #39; they are not a simple linear stack. #39 has 7 commits and a successful latest PR workflow (`52503143353`). #37 has 6 commits and a successful latest PR workflow (`52499801334`).
+- #40 has 180 commits. Workflow `52525418323` passed the Python 3.11/3.12/3.13 matrix, Windows runner tests, real Linux bubblewrap integration, PR report validation and pinned OpenCode CLI verification, but its macOS platform test job was cancelled; the overall workflow concluded failure. This is not a fully green cross-platform result.
+- Recommendation: keep #37/#39/#40 separate pending an explicit ancestry/diff reconciliation and platform-test decision. Do not conflate local OpenCode execution infrastructure with DVB-AROS's research-orchestration product purpose.
+
+### Other older MVP PRs
+- The remaining open PRs (#2, #3, #7, #8, #12, #13, #17–#21 and related entries) have not yet received the same current-head ancestry, CI, review-thread and diff audit in this execution.
+- PR #7 remains explicitly protected and untouched.
+
 ## Outcome
 Non-destructive audit completed and a documentation-reconciled integration branch prepared. Final integration CI, independent technical review and Project Director merge approval remain outstanding. No merge, release, deployment, production access, PostgreSQL provisioning or data migration occurred.
