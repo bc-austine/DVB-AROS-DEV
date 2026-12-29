@@ -216,8 +216,6 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         changes must go through :meth:`update_status`, which validates them, or
         the service's ``transition()`` method.
         """
-        record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
-        record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
         experiment_id = record.specification.id
         with self._transaction(connection) as active:
             row = active.execute(
@@ -237,6 +235,8 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
                     "update() cannot change experiment identity, creation metadata "
                     "or lifecycle fields"
                 )
+            record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
+            proposed=self._params(record)
             assignments = ", ".join(
                 f"{column} = :{column}" for column in self._DETAIL_COLUMNS
             )
