@@ -60,8 +60,9 @@ def _git_text(workspace: Path, *args: str) -> str:
             check=True,
             capture_output=True,
             text=True,
+            timeout=60,
         )
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise CRCERestoreError("Git checkpoint inspection or fetch failed.") from exc
     return result.stdout.strip()
 
@@ -73,8 +74,9 @@ def _git_bytes(workspace: Path, *args: str) -> bytes:
             cwd=workspace,
             check=True,
             capture_output=True,
+            timeout=60,
         )
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise CRCERestoreError("Could not read a checkpoint object from Git.") from exc
     return result.stdout
 
@@ -88,9 +90,15 @@ def list_checkpoint_refs(task_slug: str) -> tuple[tuple[str, str], ...]:
             check=True,
             capture_output=True,
             text=True,
+            timeout=60,
         )
         pages = json.loads(result.stdout or "[]")
-    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        json.JSONDecodeError,
+    ) as exc:
         raise CRCERestoreError("Could not list durable checkpoint branches through GitHub CLI.") from exc
 
     if not isinstance(pages, list):
@@ -115,6 +123,8 @@ def list_checkpoint_refs(task_slug: str) -> tuple[tuple[str, str], ...]:
                 and _FULL_SHA.fullmatch(sha)
             ):
                 refs.append((ref, sha))
+    if len(refs) > 100:
+        raise CRCERestoreError("More than 100 checkpoint branches exist for this task; reconcile them before resume.")
     return tuple(sorted(set(refs)))
 
 
@@ -324,6 +334,7 @@ def _apply_patch(
             input=patch,
             capture_output=True,
             check=True,
+            timeout=30,
         )
         subprocess.run(
             ["git", "apply", "--binary", "-"],
@@ -331,8 +342,9 @@ def _apply_patch(
             input=patch,
             capture_output=True,
             check=True,
+            timeout=30,
         )
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         raise CRCERestoreError("Checkpoint patch does not apply cleanly to the authorised base.") from exc
 
     tracked = _git_text(task_workspace, "diff", "--name-only", "HEAD").splitlines()
