@@ -1,11 +1,11 @@
 # Execution Report — Project Director API Slice 1A/1B
 
 - Execution ID: `DVB-AROS-PD-SLICE1-20261229-001`
-- CRCE checkpoints: `DVB-AROS-PD-SLICE1-CRCE-001`, `DVB-AROS-PD-SLICE1-CRCE-002`, `DVB-AROS-PD-SLICE1-CRCE-003`
+- CRCE checkpoints: `DVB-AROS-PD-SLICE1-CRCE-001`, `DVB-AROS-PD-SLICE1-CRCE-002`, `DVB-AROS-PD-SLICE1-CRCE-003`, `DVB-AROS-PD-SLICE1-CRCE-004`
 - Repository: `bc-austine/DVB-AROS-DEV`
 - Branch: `feat/project-director-api-slice-1`
 - Base: PR #43 head `07270475daa69ed77c25bd909ecc21da08c27b38`
-- Latest implementation commit: `fdfcbccb092a4929925f84ed5c8534de09d2e865`
+- Latest implementation commit: `3eb2fa482b51e03afa40617be7cdb1809c22a5c1`
 - Environment: GitHub repository operations only; no local workstation execution claimed.
 
 ## Authority and scope
@@ -20,6 +20,7 @@ The Project Director authorised Slice 1A/1B implementation on DEV, including a d
 - Read-only project detail endpoint and typed response contracts.
 - Read-only portfolio snapshot with persisted project total, lifecycle-status counts and ten most recently created projects.
 - Repository-level status aggregation; no synthetic progress or activity score.
+- Read-only project reporting endpoint composed from the existing `ResearchProjectReportingService`, exposing objective/question/milestone/task counts, linked dataset version IDs and methodology versions.
 - API tests for health/readiness, list/detail, not-found, invalid status and portfolio aggregation.
 - Test fixture seeds a file-backed SQLite database through a separate connection before TestClient starts.
 - No request-supplied actor identity and no write/approval routes.
@@ -27,7 +28,7 @@ The Project Director authorised Slice 1A/1B implementation on DEV, including a d
 ## Deliberate limitations
 
 - Portfolio is limited to project totals by lifecycle status and ten recent projects.
-- Project reporting DTO integration, activity feed, blockers, attention queue and approval inbox are not implemented.
+- Activity feed, blockers, attention queue and approval inbox are not implemented.
 - Existing repository pagination is offset-based.
 - Authentication is not implemented; API is development-only and must not be exposed beyond trusted local development.
 - Readiness reflects application lifespan initialisation, not an external dependency probe.
@@ -51,7 +52,7 @@ Initial run `52564968429` failed with an SQLite cross-thread fixture defect and 
 - Source compilation, workflow YAML validation and tracked-secret/local-database check: passed.
 - Push workflow run `52586955792`: passed on the remediation commit.
 
-The portfolio extension was added after that green run. A fresh CI run is required for the latest portfolio code; no passing result is claimed for that later code until observed.
+The portfolio and project-report extensions were added after that green run. Fresh CI evidence for the latest head (`3eb2fa482b51e03afa40617be7cdb1809c22a5c1`) has not been returned by the available workflow lookup. The latest changes therefore remain unverified by CI; no passing result is claimed.
 
 ## Failure diagnostics
 
@@ -62,7 +63,7 @@ The original SQLite test accessed the application-owned connection from a differ
 - The branch is additive and isolated from PR #43's branch.
 - To abandon this slice, close its draft PR and delete only `feat/project-director-api-slice-1`; PR #43 and its branch remain unchanged.
 - No database migration was added.
-- If fresh CI fails, inspect logs, repair only this branch, and record a new checkpoint before extending the API.
+- If fresh CI fails, inspect logs, repair only this branch, and record a new checkpoint before extending the API. If no workflow run is created for the latest head, treat the slice as unverified and do not infer success from earlier commits.
 
 ## Approval required
 
