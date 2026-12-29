@@ -1,8 +1,5 @@
-"""Verify runner coordinator, executor and publisher source from one immutable checkout.
+"""Verify all trusted local runner sources come from one immutable checkout."""
 
-The coordinator must create this checkout from a reviewed commit and keep it
-separate from the task worktree that OpenCode is allowed to modify.
-"""
 from __future__ import annotations
 
 import re
@@ -14,6 +11,8 @@ from pathlib import Path, PurePosixPath
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
 _REQUIRED_RUNTIME_FILES = (
     "scripts/runner/run_local.py",
+    "scripts/runner/local_runtime_policy.py",
+    "scripts/runner/shared_lock.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
 )
@@ -30,6 +29,8 @@ class RuntimeBundle:
     root: Path
     commit: str
     coordinator: Path
+    policy: Path
+    lock: Path
     executor: Path
     publisher: Path
 
@@ -75,10 +76,12 @@ def verify_runtime_bundle(
     expected_commit: str,
     *,
     coordinator_path: str = _REQUIRED_RUNTIME_FILES[0],
-    executor_path: str = _REQUIRED_RUNTIME_FILES[1],
-    publisher_path: str = _REQUIRED_RUNTIME_FILES[2],
+    policy_path: str = _REQUIRED_RUNTIME_FILES[1],
+    lock_path: str = _REQUIRED_RUNTIME_FILES[2],
+    executor_path: str = _REQUIRED_RUNTIME_FILES[3],
+    publisher_path: str = _REQUIRED_RUNTIME_FILES[4],
 ) -> RuntimeBundle:
-    """Require a clean checkout and byte-exact tracked runner files at one full commit SHA."""
+    """Require a clean checkout and byte-exact trusted runner files at one full commit SHA."""
     if not isinstance(expected_commit, str) or not _COMMIT_SHA.fullmatch(expected_commit):
         raise RuntimeBundleError("Runtime pin must be a full 40-character Git commit SHA.")
 
@@ -94,7 +97,7 @@ def verify_runtime_bundle(
         raise RuntimeBundleError("Pinned runner checkout is dirty; refusing mixed runtime sources.")
 
     resolved: list[Path] = []
-    for raw_path in (coordinator_path, executor_path, publisher_path):
+    for raw_path in (coordinator_path, policy_path, lock_path, executor_path, publisher_path):
         relative = _safe_relative_path(raw_path)
         candidate = root.joinpath(*relative.parts)
         if candidate.is_symlink() or not candidate.is_file():
@@ -114,12 +117,14 @@ def verify_runtime_bundle(
         resolved.append(actual_path)
 
     if len(set(resolved)) != len(resolved):
-        raise RuntimeBundleError("Coordinator, executor and publisher must be distinct scripts.")
+        raise RuntimeBundleError("Trusted coordinator, policy, lock, executor and publisher files must be distinct.")
 
     return RuntimeBundle(
         root=root,
         commit=actual_commit.lower(),
         coordinator=resolved[0],
-        executor=resolved[1],
-        publisher=resolved[2],
+        policy=resolved[1],
+        lock=resolved[2],
+        executor=resolved[3],
+        publisher=resolved[4],
     )
