@@ -218,6 +218,37 @@ This PR must not be merged until independent technical review is complete, all r
 """
 
 
+def validate_restore_record(
+    record: object,
+    *,
+    task_id: str,
+    base_commit: str,
+) -> dict[str, Any]:
+    """Validate restore provenance before it is copied into a durable checkpoint."""
+    if not isinstance(record, dict):
+        raise ValueError("CRCE restore record must be a JSON object.")
+    source_commit = record.get("source_code_commit")
+    source_branch = record.get("source_branch")
+    changed_files = record.get("changed_files")
+    expected_prefix = f"aros/checkpoint/{safe_task_slug(task_id)}-"
+    if (
+        record.get("schema_version") != 1
+        or record.get("status") != "restored"
+        or record.get("task_id") != task_id
+        or record.get("base_commit") != base_commit
+        or not isinstance(record.get("checkpoint_id"), str)
+        or not record.get("checkpoint_id")
+        or not isinstance(source_commit, str)
+        or not re.fullmatch(r"[0-9a-f]{40}", source_commit)
+        or not isinstance(source_branch, str)
+        or not source_branch.startswith(expected_prefix)
+        or not isinstance(changed_files, list)
+        or any(not isinstance(path, str) for path in changed_files)
+    ):
+        raise ValueError("CRCE restore record identity or provenance is invalid.")
+    return record
+
+
 def fallback_execution_status(agent_job_result: str, requested_status: str) -> ExecutionStatus:
     """Preserve interrupted as a first-class outcome when no valid report exists."""
     if agent_job_result == "cancelled" or requested_status == ExecutionStatus.INTERRUPTED.value:
@@ -420,16 +451,14 @@ def main() -> int:
             restore_record = json.loads(restore_record_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise SystemExit("CRCE restore record is unreadable; refusing publication.") from exc
-        if (
-            not isinstance(restore_record, dict)
-            or restore_record.get("schema_version") != 1
-            or restore_record.get("status") != "restored"
-            or restore_record.get("task_id") != args.task_id
-            or restore_record.get("base_commit") != checkpoint_data.get("base_commit")
-            or not restore_record.get("checkpoint_id")
-            or not restore_record.get("source_code_commit")
-        ):
-            raise SystemExit("CRCE restore record identity is invalid; refusing publication.")
+        try:
+            restore_record = validate_restore_record(
+                restore_record,
+                task_id=args.task_id,
+                base_commit=checkpoint_data.get("base_commit", ""),
+            )
+        except ValueError as exc:
+            raise SystemExit("CRCE restore record identity is invalid; refusing publication.") from exc
         restore_relative = checkpoint_dir / "restore-record.json"
         checkpoint_data["restored_from_checkpoint_id"] = restore_record["checkpoint_id"]
         checkpoint_data["restore_reference"] = f"{branch}:{restore_relative.as_posix()}"
