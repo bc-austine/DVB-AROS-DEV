@@ -362,3 +362,19 @@ def test_restore_real_checkpoint_rejects_out_of_scope_changes(tmp_path: Path) ->
     repo = _make_real_checkpoint_repo(tmp_path)
     with pytest.raises(crce_restore.CRCERestoreError, match="file scope"):
         _restore_real_checkpoint(repo, tmp_path, allowed_paths=("docs/**",))
+
+def test_list_checkpoint_refs_filters_exact_task_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    expected_ref = f"refs/heads/aros/checkpoint/{TASK_SLUG}-abcdef12"
+    pages = [[
+        {"ref": expected_ref, "object": {"sha": "a" * 40}},
+        {"ref": "refs/heads/aros/checkpoint/another-task-abcdef12", "object": {"sha": "b" * 40}},
+        {"ref": f"refs/heads/aros/checkpoint/{TASK_SLUG}-invalid", "object": {"sha": "not-a-sha"}},
+    ]]
+    monkeypatch.setattr(
+        crce_restore.subprocess,
+        "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, json.dumps(pages), ""
+        ),
+    )
+    assert crce_restore.list_checkpoint_refs(TASK_SLUG) == ((expected_ref, "a" * 40),)
