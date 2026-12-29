@@ -4,7 +4,23 @@ from __future__ import annotations
 
 from dvbaros.persistence.contracts import PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database
-from dvbaros.persistence.ports import ResearchProjectRepositoryPort
+from dvbaros.persistence.ports import (
+    ApprovalDecisionRepositoryPort,
+    ApprovalRequestRepositoryPort,
+    AuditEventRepositoryPort,
+    EvidenceRepositoryPort,
+    ResearchProjectRepositoryPort,
+    TaskDependencyRepositoryPort,
+    TaskRepositoryPort,
+)
+from dvbaros.persistence.dependency_repository import TaskDependencyRepository
+from dvbaros.persistence.evidence_repository import EvidenceRepository
+from dvbaros.persistence.repositories import (
+    ApprovalDecisionRepository,
+    ApprovalRequestRepository,
+    AuditEventRepository,
+    TaskRepository,
+)
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 
 
@@ -61,5 +77,20 @@ def test_sqlite_research_project_repository_satisfies_application_port() -> None
         database.initialize()
         repository = ResearchProjectRepository(database)
         assert isinstance(repository, ResearchProjectRepositoryPort)
+    finally:
+        database.close()
+
+
+
+def test_sqlite_core_repositories_satisfy_capability_ports() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        assert isinstance(TaskRepository(database), TaskRepositoryPort)
+        assert isinstance(ApprovalRequestRepository(database), ApprovalRequestRepositoryPort)
+        assert isinstance(ApprovalDecisionRepository(database), ApprovalDecisionRepositoryPort)
+        assert isinstance(AuditEventRepository(database), AuditEventRepositoryPort)
+        assert isinstance(TaskDependencyRepository(database), TaskDependencyRepositoryPort)
+        assert isinstance(EvidenceRepository(database), EvidenceRepositoryPort)
     finally:
         database.close()
