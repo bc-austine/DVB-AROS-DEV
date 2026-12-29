@@ -500,7 +500,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             )
             if any(source.read_bytes() != pinned.read_bytes() for source, pinned in running_sources):
                 raise RuntimeBundleError(
-                    "Running coordinator, policy or lock code differs from the immutable runtime bundle."
+                    "A running trusted runner module differs from the immutable runtime bundle."
                 )
 
             _add_worktree(workspace, task_worktree, base_commit)
@@ -541,7 +541,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 resume_context = restore_result.resume_context_path.read_text(encoding="utf-8")
                 effective_instruction_path = output_dir / "effective-instruction.md"
                 effective_instruction_path.write_text(
-                    instruction + "\\n\\n" + resume_context,
+                    instruction + "\n\n" + resume_context,
                     encoding="utf-8",
                 )
             write_json(
@@ -772,6 +772,7 @@ def main() -> int:
                         "timeout_seconds": args.timeout_seconds,
                         "model": FREE_MODEL,
                         "opencode_version": PINNED_OPENCODE_VERSION,
+                        "resume_requested": args.resume,
                         "activation_authorised": False,
                         "required_gate": "--activate plus --approval-reference",
                         "repository_sync": False,
