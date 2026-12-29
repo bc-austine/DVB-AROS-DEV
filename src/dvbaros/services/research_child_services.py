@@ -158,7 +158,7 @@ class ResearchMilestoneService:
             if blockers and not authorised_exception:raise MilestoneCompletionBlockedError("milestone completion conditions changed and are not satisfied")
             completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
             updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
-            self._milestones.update(updated,connection=c)
+            self._milestones._update_lifecycle(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None},connection=c)
         return updated
 
