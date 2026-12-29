@@ -1,4 +1,4 @@
-"""Verify that runner executor and publisher come from one immutable checkout.
+"""Verify runner coordinator, executor and publisher source from one immutable checkout.
 
 The coordinator must create this checkout from a reviewed commit and keep it
 separate from the task worktree that OpenCode is allowed to modify.
@@ -13,13 +13,14 @@ from pathlib import Path, PurePosixPath
 
 _COMMIT_SHA = re.compile(r"^[0-9a-fA-F]{40}$")
 _REQUIRED_RUNTIME_FILES = (
+    "scripts/runner/run_local.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
 )
 
 
 class RuntimeBundleError(ValueError):
-    """Raised when the pinned executor/publisher source cannot be verified."""
+    """Raised when the pinned runner checkout cannot be verified."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +29,7 @@ class RuntimeBundle:
 
     root: Path
     commit: str
+    coordinator: Path
     executor: Path
     publisher: Path
 
@@ -46,14 +48,37 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def _git_bytes(root: Path, *args: str) -> bytes:
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            check=True,
+            capture_output=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RuntimeBundleError("Could not verify pinned runner file contents.") from exc
+    return result.stdout
+
+
+def _safe_relative_path(raw_path: str) -> PurePosixPath:
+    if not isinstance(raw_path, str) or not raw_path or "\\" in raw_path:
+        raise RuntimeBundleError("Runtime script paths must be non-empty repository-relative paths.")
+    relative = PurePosixPath(raw_path)
+    if relative.is_absolute() or ".." in relative.parts or relative.as_posix() in {".", ""}:
+        raise RuntimeBundleError("Runtime script path escapes the pinned checkout.")
+    return relative
+
+
 def verify_runtime_bundle(
     checkout: Path,
     expected_commit: str,
     *,
-    executor_path: str = _REQUIRED_RUNTIME_FILES[0],
-    publisher_path: str = _REQUIRED_RUNTIME_FILES[1],
+    coordinator_path: str = _REQUIRED_RUNTIME_FILES[0],
+    executor_path: str = _REQUIRED_RUNTIME_FILES[1],
+    publisher_path: str = _REQUIRED_RUNTIME_FILES[2],
 ) -> RuntimeBundle:
-    """Require a clean checkout at the expected full commit with both scripts tracked."""
+    """Require a clean checkout and byte-exact tracked runner files at one full commit SHA."""
     if not isinstance(expected_commit, str) or not _COMMIT_SHA.fullmatch(expected_commit):
         raise RuntimeBundleError("Runtime pin must be a full 40-character Git commit SHA.")
 
@@ -69,13 +94,8 @@ def verify_runtime_bundle(
         raise RuntimeBundleError("Pinned runner checkout is dirty; refusing mixed runtime sources.")
 
     resolved: list[Path] = []
-    for raw_path in (executor_path, publisher_path):
-        if not isinstance(raw_path, str) or not raw_path or "\\" in raw_path:
-            raise RuntimeBundleError("Runtime script paths must be non-empty repository-relative paths.")
-        relative = PurePosixPath(raw_path)
-        if relative.is_absolute() or ".." in relative.parts or relative.as_posix() in {".", ""}:
-            raise RuntimeBundleError("Runtime script path escapes the pinned checkout.")
-
+    for raw_path in (coordinator_path, executor_path, publisher_path):
+        relative = _safe_relative_path(raw_path)
         candidate = root.joinpath(*relative.parts)
         if candidate.is_symlink() or not candidate.is_file():
             raise RuntimeBundleError("Pinned runtime script is missing or is a symlink.")
@@ -88,9 +108,18 @@ def verify_runtime_bundle(
         tracked = _git(root, "ls-files", "--error-unmatch", "--", relative.as_posix())
         if tracked != relative.as_posix():
             raise RuntimeBundleError("Runtime script is not tracked at the pinned commit.")
+        committed_bytes = _git_bytes(root, "show", f"HEAD:{relative.as_posix()}")
+        if candidate.read_bytes() != committed_bytes:
+            raise RuntimeBundleError("Runtime script contents differ from the pinned commit.")
         resolved.append(actual_path)
 
-    if resolved[0] == resolved[1]:
-        raise RuntimeBundleError("Executor and publisher must be distinct runtime scripts.")
+    if len(set(resolved)) != len(resolved):
+        raise RuntimeBundleError("Coordinator, executor and publisher must be distinct scripts.")
 
-    return RuntimeBundle(root=root, commit=actual_commit.lower(), executor=resolved[0], publisher=resolved[1])
+    return RuntimeBundle(
+        root=root,
+        commit=actual_commit.lower(),
+        coordinator=resolved[0],
+        executor=resolved[1],
+        publisher=resolved[2],
+    )
