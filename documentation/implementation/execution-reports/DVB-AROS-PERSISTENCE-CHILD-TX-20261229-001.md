@@ -30,7 +30,11 @@ Migrate research child entities and task association operations to transaction-b
 - No schema migration or persisted-data changes.
 
 ## Validation Evidence
-Final-head GitHub Actions validation is pending. Required evidence is the Python 3.11, 3.12 and 3.13 matrix, plus PR completion-report validation. No local workstation tests are claimed. Earlier PR #51 CI does not validate this slice.
+- Pull-request workflow [52627432082](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627432082) passed on code/documentation head `e03066237cc0b87eec88189dc3c1eae82a27a401`: Python 3.11, 3.12 and 3.13 each passed 318 tests; PR completion-report validation passed.
+- Push workflow [52627418238](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627418238) passed on the same head: Python 3.11, 3.12 and 3.13 each passed 318 tests. PR completion-report validation was correctly skipped for the push event.
+- Each Python test job emitted one warning; no test failures.
+- Source compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed in the CI matrix.
+- No local workstation tests are claimed.
 
 ## Failure Diagnostics
 If CI fails, inspect the exact failed job logs. Prioritise transaction-view capability mismatches, optional view construction, service regression failures, SQLite foreign-key behaviour and audit event model validation. Correct root causes on this branch and rerun both push and PR workflows. Do not change schema or weaken governance to make tests pass.
