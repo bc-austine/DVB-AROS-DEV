@@ -33,6 +33,8 @@ def test_objective_and_question_services_create_and_transition(mvp_harness):
     events=mvp_harness.audit.list_recent(limit=100)
     revision_event=next(event for event in events if event.entity_id=="q1" and event.metadata.get("new_outcome_summary")=="Second supported conclusion")
     assert revision_event.metadata["previous_outcome_summary"]=="Supported conclusion"
+    with pytest.raises(ValueError):
+        ResearchQuestionRepository(mvp_harness.database).update(answered.model_copy(update={"outcome_summary":"Unaudited overwrite"}))
 
 def test_methodology_versions_are_monotonic_and_approval_gated(mvp_harness,test_director_principal):
     _project(mvp_harness)
@@ -78,6 +80,11 @@ def test_milestone_dependencies_cycle_and_required_task_completion(mvp_harness):
     service.transition(first.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="done")
     completed=service.transition(second.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="all conditions met")
     assert completed.status is ResearchMilestoneStatus.COMPLETED
+    reopened=service.transition(second.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="reopen for correction")
+    event=next(event for event in mvp_harness.audit.list_recent(limit=100) if event.entity_id==second.id and event.event_type.value=="research_milestone.transitioned" and event.metadata.get("to_status")=="in_progress")
+    assert event.metadata["previous_completed_at"]==completed.completed_at.isoformat()
+    assert event.metadata["previous_completion_evidence_reference"] is None
+    assert reopened.completed_at is None
 
 def test_optional_tasks_do_not_block_but_required_evidence_does(mvp_harness):
     _project(mvp_harness);service=_milestones(mvp_harness)

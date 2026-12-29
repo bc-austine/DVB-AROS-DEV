@@ -33,7 +33,11 @@ def test_experiment_execution_requires_approval_and_history_is_archived_not_dele
     service.record_evidence("exp-1",actor_id="director",metrics={"accuracy":0.9},evidence_locations=["evidence://local/result"],metadata={"review_note":"offline"})
     completed=service.transition("exp-1",ExperimentStatus.COMPLETED,actor_id="director",reason="run completed")
     assert completed.specification.status is ExperimentStatus.COMPLETED
-    archived=service.archive("exp-1",actor_id="director",reason="retained for audit")
+    with pytest.raises(ApprovalDeniedError):
+        service.archive("exp-1",actor_id="director",reason="retained for audit",request_id="missing-approval")
+    archive_request=mvp_harness.approvals.create_request(action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference="exp-1",requested_by="director",reason="archive terminal experiment")
+    mvp_harness.approvals.record_decision(request_id=archive_request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="test-only archival approval")
+    archived=service.archive("exp-1",actor_id="director",reason="retained for audit",request_id=archive_request.id)
     assert archived.archived_by=="director"
     assert service.get_or_raise("exp-1").archived_at is not None
     assert service.repository.get_result("exp-1") is not None

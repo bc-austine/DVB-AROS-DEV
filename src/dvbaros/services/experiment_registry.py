@@ -95,10 +95,12 @@ class ExperimentRegistryService:
                 self._repository.update_evidence_metadata(experiment_id,evidence_metadata,connection=connection)
             self._audit.record(event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value},connection=connection)
             return result
-    def archive(self,experiment_id:str,*,actor_id:str,reason:str)->ExperimentRecord:
+    def archive(self,experiment_id:str,*,actor_id:str,reason:str,request_id:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
         if safe_reason=="not provided":raise ValueError("archiving an experiment requires a reason")
+        if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id):
+            raise ApprovalDeniedError("experiment archival requires a matching recorded approval")
         with self._database.transaction() as connection:
             record=self._repository.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"reason":safe_reason},connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id},connection=connection)
             return self._repository.get_or_raise(experiment_id,connection=connection)

@@ -104,6 +104,7 @@ class GatedActionType(StrEnum):
     RESEARCH_METHODOLOGY_APPROVAL = "research_methodology_approval"
     MILESTONE_COMPLETION_EXCEPTION = "milestone_completion_exception"
     EXPERIMENT_EXECUTION = "experiment_execution"
+    EXPERIMENT_ARCHIVAL = "experiment_archival"
 
 
 class EvidenceStatus(StrEnum):
