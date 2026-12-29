@@ -141,3 +141,18 @@ def test_output_and_worktree_paths_must_be_outside_checkout(tmp_path: Path) -> N
     )
     with pytest.raises(run_local.LocalRunnerError, match="outside"):
         run_local.ensure_outside_workspace(workspace / ".state", workspace)
+
+def test_state_roots_must_not_overlap(tmp_path: Path) -> None:
+    assert len(
+        run_local.validate_state_roots(
+            tmp_path / "runs",
+            tmp_path / "worktrees",
+            tmp_path / "homes",
+        )
+    ) == 3
+    with pytest.raises(run_local.LocalRunnerError, match="separate"):
+        run_local.validate_state_roots(
+            tmp_path / "state",
+            tmp_path / "state" / "worktrees",
+            tmp_path / "homes",
+        )
