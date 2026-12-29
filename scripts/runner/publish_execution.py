@@ -223,6 +223,8 @@ def validate_restore_record(
     *,
     task_id: str,
     base_commit: str,
+    allowed_paths: tuple[str, ...],
+    max_files: int,
 ) -> dict[str, Any]:
     """Validate restore provenance before it is copied into a durable checkpoint."""
     if not isinstance(record, dict):
@@ -246,6 +248,14 @@ def validate_restore_record(
         or any(not isinstance(path, str) for path in changed_files)
     ):
         raise ValueError("CRCE restore record identity or provenance is invalid.")
+    try:
+        validate_changed_paths(
+            changed_files,
+            allowed_paths=allowed_paths,
+            max_files=max_files,
+        )
+    except ExecutionReportingError as exc:
+        raise ValueError("CRCE restore record contains out-of-scope paths.") from exc
     return record
 
 
@@ -456,6 +466,8 @@ def main() -> int:
                 restore_record,
                 task_id=args.task_id,
                 base_commit=checkpoint_data.get("base_commit", ""),
+                allowed_paths=tuple(args.allowed_path),
+                max_files=args.max_files,
             )
         except ValueError as exc:
             raise SystemExit("CRCE restore record identity is invalid; refusing publication.") from exc
