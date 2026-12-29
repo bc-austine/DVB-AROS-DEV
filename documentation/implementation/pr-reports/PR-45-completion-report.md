@@ -15,6 +15,7 @@ Authorised scope is Slice 1A/1B API composition and initial read-only portfolio/
 - Read-only research project list with bounded page size and status/owner/domain filters.
 - Read-only project detail and not-found handling.
 - Read-only portfolio totals, lifecycle-status counts and ten recent projects.
+- Read-only project report backed by the existing `ResearchProjectReportingService`, including objective, question, milestone and linked-task counts, dataset-version references and methodology-version summaries.
 - Typed response contracts and API tests.
 - No request-supplied actor identity and no write/approval routes.
 
@@ -42,7 +43,7 @@ GitHub Actions executed the deterministic test suite on Python 3.11, 3.12 and 3.
 
 ## Test Results
 
-Remediation PR workflow run `52586965279` passed on Python 3.11, 3.12 and 3.13, and the PR completion-report validator passed. Push workflow run `52586955792` also passed on the remediation commit. These runs validated the SQLite fixture and report-template corrections. The portfolio extension was committed afterwards; a fresh CI run is still required before claiming that the latest portfolio code passes.
+Remediation PR workflow run `52586965279` passed on Python 3.11, 3.12 and 3.13, and the PR completion-report validator passed. Push workflow run `52586955792` also passed on the remediation commit. These runs validated the SQLite fixture and report-template corrections. The portfolio and project-report extensions were committed afterwards. Fresh CI evidence for the latest head has not been returned by the available workflow lookup, so the latest changes remain unverified. No passing claim is made for those extensions.
 
 ## Static Analysis and Quality Checks
 
@@ -62,7 +63,7 @@ The tracked-secret/local-database check passed in the remediation runs. No secre
 ## Known Limitations
 
 - Portfolio reports persisted project counts by lifecycle status and ten recent projects only.
-- Project-level reporting DTO integration is not implemented.
+- Activity feed, blockers, attention queue and approval inbox are not implemented.
 - Activity feed, blockers and attention queue are not implemented.
 - Approval inbox read model is not implemented.
 - Uniform request correlation and idempotency are not implemented.
@@ -78,11 +79,11 @@ A fresh CI run must validate the portfolio extension. Authentication remains a b
 
 ## Deviations from the Approved Task
 
-The API foundation and portfolio summary are implemented. Richer project reporting, activity, blockers and approval inbox remain deferred. No write or approval routes were added.
+The API foundation, portfolio summary and persisted project-report endpoint are implemented. Activity, blockers and approval inbox remain deferred. No write or approval routes were added.
 
 ## Handover and Recommended Next Steps
 
-1. Confirm fresh CI passes for the portfolio extension on Python 3.11, 3.12 and 3.13.
+1. Confirm fresh CI passes for the portfolio and project-report extensions on Python 3.11, 3.12 and 3.13.
 2. Independently review API composition, database lifecycle and response contracts.
 3. Add project reporting and additional read models only after the current checkpoint is green.
 4. Design trusted local authentication before any network exposure or governed command endpoints.
