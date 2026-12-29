@@ -150,3 +150,36 @@ def test_dataset_registry_uses_injected_audit_repository_and_providers(memory_da
     assert len(events) == 1
     assert events[0].id == "deterministic-dataset-audit"
     assert events[0].occurred_at == NOW
+
+
+def test_register_manifest_rechecks_existing_dataset_identity_inside_transaction(memory_database, monkeypatch):
+    records = DatasetRecordRepository(memory_database)
+    versions = DatasetVersionRepository(memory_database)
+    existing = DatasetRecord(
+        id="DS-RACE-001", title="Existing title", description="Existing",
+        domain="research", created_by="owner", created_at=NOW,
+    )
+    records.add(existing)
+    original_get = records.get
+
+    def simulate_concurrent_registration(dataset_id, *, connection=None):
+        if connection is None:
+            # The pre-transaction observation misses the concurrently inserted record.
+            return None
+        return original_get(dataset_id, connection=connection)
+
+    monkeypatch.setattr(records, "get", simulate_concurrent_registration)
+    service = DatasetRegistryService(
+        memory_database, records, versions, clock=lambda: NOW,
+    )
+    manifest = DatasetManifest.model_validate(make_payload(dataset_id="DS-RACE-001"))
+    conflicting = DatasetRecord(
+        id=manifest.dataset_id, title="Different title",
+        description=manifest.provenance, domain="research",
+        created_by="director", created_at=NOW,
+    )
+
+    with pytest.raises(ValueError, match="registered dataset identity"):
+        service.register_manifest(record=conflicting, manifest=manifest, actor_id="director")
+
+    assert versions.list_for_parent("DS-RACE-001") == []
