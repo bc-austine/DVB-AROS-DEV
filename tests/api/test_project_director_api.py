@@ -80,6 +80,30 @@ def test_portfolio_reports_persisted_status_counts_and_recent_projects(tmp_path)
         assert portfolio["recent_limit"] == 10
 
 
+
+def test_project_report_uses_persisted_reporting_service(tmp_path):
+    database_path = tmp_path / "api-project-report.db"
+    seed_database = Database(database_path)
+    seed_database.initialize()
+    ResearchProjectRepository(seed_database).add(ResearchProject(
+        id="p-report", title="Report project", summary="A reportable project",
+        domain="general", owner_id="director", scope="Report scope",
+    ))
+    seed_database.close()
+
+    with TestClient(create_app(database_path=database_path)) as client:
+        response = client.get("/api/v1/projects/p-report/report")
+        assert response.status_code == 200
+        report = response.json()
+        assert report["project_id"] == "p-report"
+        assert report["linked_task_total"] == 0
+        assert report["dataset_version_ids"] == []
+        assert report["methodology_versions"] == []
+
+        missing = client.get("/api/v1/projects/missing/report")
+        assert missing.status_code == 404
+
+
 def test_invalid_status_is_rejected(tmp_path):
     with TestClient(create_app(database_path=tmp_path / "api-invalid-status.db")) as client:
         response = client.get("/api/v1/projects?status=not-a-status")
