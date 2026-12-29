@@ -61,7 +61,7 @@ class ResearchQuestionService:
         updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
         with self._database.transaction() as c:
             self._questions.update(updated,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason)},connection=c)
+            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},connection=c)
         return updated
 
 class ResearchMethodologyService:
@@ -70,16 +70,18 @@ class ResearchMethodologyService:
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create_version(self,*,project_id:str,title:str,approach:str,planned_methods:list[str],created_by:str,assumptions:list[str]|None=None,constraints:list[str]|None=None,extension_data:dict|None=None)->ResearchMethodologyVersion:
         self._projects.get_or_raise(project_id)
-        versions=self._methods.list_for_parent(project_id)
-        version=max((item.version for item in versions),default=0)+1
-        item=ResearchMethodologyVersion(id=self._id(),project_id=project_id,version=version,title=title,approach=approach,planned_methods=planned_methods,assumptions=assumptions or [],constraints=constraints or [],extension_data=extension_data or {},created_by=created_by,created_at=self._clock())
         with self._database.transaction() as c:
+            versions=self._methods.list_for_parent(project_id,connection=c)
+            version=max((item.version for item in versions),default=0)+1
+            item=ResearchMethodologyVersion(id=self._id(),project_id=project_id,version=version,title=title,approach=approach,planned_methods=planned_methods,assumptions=assumptions or [],constraints=constraints or [],extension_data=extension_data or {},created_by=created_by,created_at=self._clock())
             self._methods.add(item,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,actor_type=AuditActorType.UNKNOWN,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},connection=c)
         return item
     def review(self,methodology_id:str,target:MethodologyReviewStatus,*,reviewer_id:str,reason:str,request_id:str|None=None)->ResearchMethodologyVersion:
         current=self._methods.get_or_raise(methodology_id)
         if not transition_allowed(METHODOLOGY_TRANSITIONS,current.review_status,target):raise ValueError("invalid methodology review transition")
+        if current.review_status is MethodologyReviewStatus.REVISION_REQUIRED and target is MethodologyReviewStatus.DRAFT:
+            return self.create_version(project_id=current.project_id,title=current.title,approach=current.approach,planned_methods=current.planned_methods,created_by=reviewer_id,assumptions=current.assumptions,constraints=current.constraints,extension_data=current.extension_data)
         if target is MethodologyReviewStatus.APPROVED:
             if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id):
                 raise ApprovalDeniedError("methodology approval requires a matching recorded approval")
