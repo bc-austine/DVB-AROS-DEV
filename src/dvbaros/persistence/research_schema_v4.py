@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS dataset_records (
 CREATE TABLE IF NOT EXISTS dataset_versions (
  id TEXT PRIMARY KEY, dataset_id TEXT NOT NULL REFERENCES dataset_records(id) ON DELETE RESTRICT,
  version TEXT NOT NULL, manifest_schema_version INTEGER NOT NULL CHECK(manifest_schema_version > 0),
- manifest_digest TEXT NOT NULL, manifest_json TEXT NOT NULL, source_reference TEXT,
+ manifest_digest TEXT NOT NULL, manifest_canonicalization TEXT NOT NULL DEFAULT 'RFC8785', manifest_json TEXT NOT NULL, source_reference TEXT,
  licence TEXT, retrieved_at TEXT, integrity_status TEXT NOT NULL, created_at TEXT NOT NULL,
  created_by TEXT NOT NULL, metadata TEXT NOT NULL,
  UNIQUE(dataset_id, version), UNIQUE(dataset_id, manifest_digest)
