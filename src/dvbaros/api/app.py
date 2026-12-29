@@ -77,7 +77,7 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         return {"status": "ready"}
 
     @app.get("/api/v1/projects", response_model=ProjectPage, tags=["research"])
-    def list_projects(
+    async def list_projects(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=100)] = 25,
         offset: Annotated[int, Query(ge=0)] = 0,
@@ -109,7 +109,7 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         )
 
     @app.get("/api/v1/projects/{project_id}", response_model=ProjectSummary, tags=["research"])
-    def get_project(project_id: str, request: Request) -> ProjectSummary:
+    async def get_project(project_id: str, request: Request) -> ProjectSummary:
         repository: ResearchProjectRepository = request.app.state.project_repository
         project = repository.get(project_id)
         if project is None:
