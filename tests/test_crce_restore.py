@@ -59,7 +59,7 @@ def valid_records(patch: bytes = PATCH):
 
 
 def prepare_candidate_mocks(monkeypatch: pytest.MonkeyPatch, *, patch: bytes = PATCH):
-    checkpoint_data, bundle, report, agent_result, _ = valid_records(patch)
+    checkpoint_data, bundle, report, agent_result, _ = valid_records()
     paths = [
         CHECKPOINT_PATH,
         CHECKPOINT_PATH.replace("checkpoint.json", "crce-bundle.json"),
