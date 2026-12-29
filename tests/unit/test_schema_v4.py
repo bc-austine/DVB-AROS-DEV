@@ -31,6 +31,8 @@ def test_fresh_schema_is_v4_and_has_restrictive_dataset_links():
     assert c.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0]=="4"
     fks=c.execute("PRAGMA foreign_key_list(project_dataset_links)").fetchall()
     assert any(row[2]=="dataset_versions" and row[6]=="RESTRICT" for row in fks)
+    experiment_fks=c.execute("PRAGMA foreign_key_list(experiment_records)").fetchall()
+    assert any(row[2]=="dataset_versions" and row[6]=="RESTRICT" for row in experiment_fks)
     db.close()
 
 def test_v4_migration_failure_rolls_back_ddl_and_version(tmp_path,monkeypatch):
