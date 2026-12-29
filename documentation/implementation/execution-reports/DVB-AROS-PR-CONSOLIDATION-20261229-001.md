@@ -67,7 +67,7 @@ Latest observed PR workflows for source PR heads:
 - #53: `52629130255` success.
 - #54: `52631889619` failure: Python 3.11, 3.12 and 3.13 test jobs passed; completion-report validator rejected four missing required headings. The integration copy corrects those headings.
 
-The original #46 and #54 failures are documentation/validator failures, not failed Python test matrices. The integration branch must pass its own fresh PR CI; parent and source-branch CI are not substituted for integration-branch evidence.
+The original #46 and #54 failures are documentation/validator failures, not failed Python test matrices. The first PR #55 workflow `52633022366` passed all three Python test jobs but failed because the PR #55 completion report had not yet been added. After adding the required report, follow-up PR workflow `52633602422` completed successfully on checkpoint `44174a3e7e43b114c93942ff8192aae29ed709ec`: report validator passed and Python 3.11, 3.12 and 3.13 each passed 326 tests (one non-failing Starlette/httpx deprecation warning per matrix job). The PR #55 completion report and this execution record were then updated to capture that evidence; those follow-up changes are documentation-only. Parent and source-branch CI are not substituted for integration-branch evidence.
 
 ## Review Status
 - PR #43 has five inline technical review threads; all five are marked resolved. The submitted review was COMMENTED, not APPROVED.
@@ -123,4 +123,4 @@ The consolidation branch incorporates the accepted #46 architecture documentatio
 - PR #7 remains explicitly protected and untouched.
 
 ## Outcome
-Non-destructive audit completed and a documentation-reconciled integration branch prepared. Final integration CI, independent technical review and Project Director merge approval remain outstanding. No merge, release, deployment, production access, PostgreSQL provisioning or data migration occurred.
+Non-destructive audit completed and a documentation-reconciled integration branch prepared. PR #55 is open/draft/unmerged. The integration CI passed on the recorded code checkpoint; the later report-only evidence update does not alter application source or tests. Merge approval remains outstanding. Final integration CI, independent technical review and Project Director merge approval remain outstanding. No merge, release, deployment, production access, PostgreSQL provisioning or data migration occurred.
