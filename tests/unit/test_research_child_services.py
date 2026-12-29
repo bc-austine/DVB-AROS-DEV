@@ -127,3 +127,24 @@ def test_research_project_and_question_task_links_are_explicit_and_audited(mvp_h
     question_link=service.link_task_to_question(question_id=question.id,task_id=task.id,actor_id="director")
     assert ProjectTaskLinkRepository(mvp_harness.database).list_for_parent("p1")==[project_link]
     assert QuestionTaskLinkRepository(mvp_harness.database).list_for_parent("q1")==[question_link]
+
+
+def test_research_child_service_uses_injected_audit_repository_and_providers(mvp_harness):
+    from dvbaros.persistence.repositories import AuditEventRepository
+    from dvbaros.services.audit_service import AuditService
+
+    _project(mvp_harness)
+    audit_repository = AuditEventRepository(mvp_harness.database)
+    audit = AuditService(mvp_harness.database, repository=audit_repository,
+        id_factory=lambda: "deterministic-objective-audit", clock=lambda: NOW)
+    service = ResearchObjectiveService(mvp_harness.database,
+        ResearchProjectRepository(mvp_harness.database),
+        ResearchObjectiveRepository(mvp_harness.database), audit,
+        id_factory=lambda: "objective-audit-test", clock=lambda: NOW)
+    objective = service.create(project_id="p1", title="Audit provider check",
+        description="Check configured audit service", success_criteria=["provider honoured"],
+        actor_id="director")
+    events = audit_repository.list(entity_type="research_objective", entity_id=objective.id)
+    assert len(events) == 1
+    assert events[0].id == "deterministic-objective-audit"
+    assert events[0].occurred_at == NOW
