@@ -61,6 +61,13 @@ class ResearchProjectRepository:
             with self._database.transaction() as active:return self.update(project,connection=active)
         current=self.get_or_raise(project.id,connection=connection)
         if current.status is not project.status:raise ValueError("project lifecycle changes must use ResearchProjectService.transition")
+        protected=("title","summary","domain","owner_id","scope","metadata","created_at","id")
+        if any(getattr(current,key)!=getattr(project,key) for key in protected):
+            raise ValueError("project content changes must use a governed ResearchProjectService operation")
+        return self._write_update(project,connection)
+    def _update_governed(self,project:ResearchProject,*,connection:sqlite3.Connection)->ResearchProject:
+        """Internal service-only write after approval and audit policy checks."""
+        project=ResearchProject.model_validate(project.model_dump(mode="python"))
         return self._write_update(project,connection)
     def _update_lifecycle(self,project:ResearchProject,*,connection:sqlite3.Connection)->ResearchProject:
         project=ResearchProject.model_validate(project.model_dump(mode="python"))

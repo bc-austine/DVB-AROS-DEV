@@ -60,7 +60,7 @@ class ResearchQuestionService:
             current=self._questions.get_or_raise(question_id,connection=c)
             if not transition_allowed(QUESTION_TRANSITIONS,current.status,target):raise ValueError("invalid research question transition")
             updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
-            self._questions.update(updated,connection=c)
+            self._questions._update_governed(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},connection=c)
         return updated
 
@@ -159,7 +159,8 @@ class ResearchMilestoneService:
             completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
             updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
             self._milestones._update_lifecycle(updated,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None},connection=c)
+            reopening=current.status is ResearchMilestoneStatus.COMPLETED and target is not ResearchMilestoneStatus.COMPLETED
+            self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},connection=c)
         return updated
 
 class ResearchTaskLinkService:

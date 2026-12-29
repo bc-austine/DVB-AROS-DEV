@@ -52,6 +52,6 @@ class ResearchProjectService:
         with self._database.transaction() as connection:
             project=self._projects.get_or_raise(project_id,connection=connection)
             updated=ResearchProject.model_validate({**project.model_dump(),"scope":new_scope,"updated_at":self._clock()})
-            self._projects.update(updated,connection=connection)
-            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"reason":_safe_reason(reason)},correlation_id=correlation_id,connection=connection)
+            self._projects._update_governed(updated,connection=connection)
+            self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"reason":_safe_reason(reason),"previous_scope":redact_sensitive_text(project.scope)[:200],"new_scope":redact_sensitive_text(updated.scope)[:200]},correlation_id=correlation_id,connection=connection)
         return updated

@@ -71,6 +71,10 @@ class ResearchQuestionRepository(_JsonEntityRepository[ResearchQuestion]):
         current=self.get_or_raise(record.id,connection=connection)
         if current.status is not record.status and not transition_allowed(QUESTION_TRANSITIONS,current.status,record.status):
             raise ValueError("invalid research question lifecycle transition")
+        if current.outcome_summary!=record.outcome_summary or current.evidence_references!=record.evidence_references:
+            raise ValueError("question answer and evidence changes must use ResearchQuestionService.transition")
+        return super().update(record,connection=connection)
+    def _update_governed(self,record:ResearchQuestion,*,connection:sqlite3.Connection)->ResearchQuestion:
         return super().update(record,connection=connection)
 class ResearchMethodologyRepository(_JsonEntityRepository[ResearchMethodologyVersion]):
     table="research_methodology_versions";columns=("id","project_id","version","title","approach","assumptions","constraints","planned_methods","review_status","extension_data","created_at","created_by","reviewed_at","reviewed_by","metadata")
