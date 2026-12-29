@@ -412,6 +412,7 @@ def restore_latest_checkpoint(
             runtime_src=runtime_src,
         )
 
+    output_dir.mkdir(parents=True, exist_ok=True)
     source = str(runtime_src.resolve())
     if source not in sys.path:
         sys.path.insert(0, source)
