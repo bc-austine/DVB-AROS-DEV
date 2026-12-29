@@ -15,6 +15,7 @@ RUNNER_FILES = (
     "scripts/runner/shared_lock.py",
     "scripts/runner/runtime_bundle.py",
     "scripts/runner/crce_restore.py",
+    "scripts/runner/linux_sandbox.py",
     "scripts/runner/local_supervisor.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
@@ -59,6 +60,7 @@ def checkout(tmp_path: Path) -> Path:
     (runner_dir / "shared_lock.py").write_text("# lock\n")
     (runner_dir / "runtime_bundle.py").write_text("# verifier\n")
     (runner_dir / "crce_restore.py").write_text("# crce restore\n")
+    (runner_dir / "linux_sandbox.py").write_text("# linux sandbox\n")
     (runner_dir / "local_supervisor.py").write_text("# supervisor\n")
     (runner_dir / "execute_opencode.py").write_text("# executor\n")
     (runner_dir / "publish_execution.py").write_text("# publisher\n")
@@ -80,9 +82,10 @@ def test_runtime_bundle_pins_coordinator_executor_and_publisher_to_one_commit(
     assert bundle.lock == (root / RUNNER_FILES[2]).resolve()
     assert bundle.verifier == (root / RUNNER_FILES[3]).resolve()
     assert bundle.crce_restore == (root / RUNNER_FILES[4]).resolve()
-    assert bundle.supervisor == (root / RUNNER_FILES[5]).resolve()
-    assert bundle.executor == (root / RUNNER_FILES[6]).resolve()
-    assert bundle.publisher == (root / RUNNER_FILES[7]).resolve()
+    assert bundle.linux_sandbox == (root / RUNNER_FILES[5]).resolve()
+    assert bundle.supervisor == (root / RUNNER_FILES[6]).resolve()
+    assert bundle.executor == (root / RUNNER_FILES[7]).resolve()
+    assert bundle.publisher == (root / RUNNER_FILES[8]).resolve()
 
 
 def test_runtime_bundle_rejects_short_or_non_hex_commit(tmp_path: Path) -> None:
@@ -112,7 +115,7 @@ def test_runtime_bundle_rejects_missing_runner_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = checkout(tmp_path)
-    (root / RUNNER_FILES[7]).unlink()
+    (root / RUNNER_FILES[8]).unlink()
     fake_git(monkeypatch, root)
     with pytest.raises(RuntimeBundleError, match="missing or is a symlink"):
         verify_runtime_bundle(root, PIN)
@@ -133,7 +136,7 @@ def test_runtime_bundle_rejects_symlinked_runtime_script(
     root = checkout(tmp_path)
     target = tmp_path / "external.py"
     target.write_text("# outside\n")
-    executor = root / RUNNER_FILES[6]
+    executor = root / RUNNER_FILES[7]
     executor.unlink()
     executor.symlink_to(target)
     fake_git(monkeypatch, root)
@@ -182,6 +185,6 @@ def test_runtime_bundle_rejects_modified_linux_sandbox_source(
 ) -> None:
     root = checkout(tmp_path)
     fake_git(monkeypatch, root)
-    (root / RUNNER_FILES[5]).write_text("# tampered sandbox implementation\\n")
+    (root / RUNNER_FILES[5]).write_text("# tampered sandbox implementation\n")
     with pytest.raises(RuntimeBundleError, match="contents differ"):
         verify_runtime_bundle(root, PIN)
