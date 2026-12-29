@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-This PR advances the local OpenCode runner work tracked by Issue #38. It adds a narrow DEV base-branch policy, an isolated agent environment, immutable executor/publisher source verification, a shared GitHub-ref execution lock, and a local OS process lock. The existing GitHub Actions workflow now acquires and verifies the same shared lock and pins its executor and publisher checkouts to the exact workflow commit.
+This PR advances the local OpenCode runner work tracked by Issue #38. It adds a narrow DEV base-branch policy, an isolated agent environment with Git credential/network isolation, immutable executor/publisher source verification, a shared GitHub-ref execution lock, a local OS process lock, and truthful local-versus-Actions publisher reporting. The existing GitHub Actions workflow now acquires and verifies the same shared lock and pins its executor and publisher checkouts to the exact workflow commit.
 
 This is still a foundation layer. No local OpenCode execution has been activated, and the Actions workflow has not been manually dispatched as part of this work.
 
@@ -20,7 +20,7 @@ This is still a foundation layer. No local OpenCode execution has been activated
 
 - Exact DEV base allowlist: feat/phases-2-8-mvp-integration only. The main branch does not contain the runner executor and publisher scripts, so it is deliberately not an execution target.
 - Separate OpenCode home, config, data, cache and state directories.
-- Minimal inherited agent environment; GitHub, provider, cloud, proxy-auth and publisher credentials are excluded.
+- Minimal inherited agent environment; GitHub, provider, cloud, proxy-auth and publisher credentials are excluded. Git's global/system credential helpers are disabled for the agent, and Git network protocols are restricted to local file operations.
 - Isolated-home child directories must resolve to their exact locations; out-of-root paths and symlink escapes are rejected.
 - Executor and publisher must be distinct, tracked regular files in a clean checkout whose HEAD exactly matches a full 40-character commit pin.
 - Shared lock first acquisition uses atomic Git ref creation. Reacquisition from a released lock, heartbeats, release and stale recovery use non-force compare-and-swap updates.
@@ -40,7 +40,7 @@ Added scripts/runner/local_runtime_policy.py with:
 - build_agent_environment
 - LocalRuntimePolicyError
 
-The environment builder allows only selected OS/process variables and overrides HOME, USERPROFILE, XDG config/data/cache/state paths and Windows APPDATA/LOCALAPPDATA. It does not forward GitHub CLI credentials, OpenCode auth overrides, provider API keys, cloud credentials or proxy variables.
+The environment builder allows only selected OS/process variables and overrides HOME, USERPROFILE, XDG config/data/cache/state paths and Windows APPDATA/LOCALAPPDATA. It creates an empty isolated Git config, disables system Git configuration and credential helpers, blocks SSH, and restricts Git network protocols to file operations. It does not forward GitHub CLI credentials, OpenCode auth overrides, provider API keys, cloud credentials or proxy variables.
 
 ### Immutable runtime source verification
 
@@ -77,18 +77,21 @@ Updated .github/workflows/opencode-task.yml:
 - .github/workflows/opencode-task.yml
 - documentation/implementation/pr-reports/PR-40-completion-report.md
 - scripts/runner/local_runtime_policy.py
+- scripts/runner/publish_execution.py
 - scripts/runner/runtime_bundle.py
 - scripts/runner/shared_lock.py
 - tests/test_local_runtime_policy.py
+- tests/test_publisher_report.py
 - tests/test_runtime_bundle.py
 - tests/test_shared_lock.py
 
 ## Tests Executed
 
-Added 35 deterministic tests:
-- 7 local runtime policy tests;
+Added 37 deterministic tests:
+- 7 local runtime policy and credential-isolation tests;
 - 7 immutable runtime bundle tests;
-- 21 shared-lock and local OS-lock tests.
+- 21 shared-lock and local OS-lock tests;
+- 2 local-versus-Actions publisher-report tests.
 
 The shared-lock tests cover atomic first acquisition, contention between simulated local and Actions contenders, reacquisition of a released lock, compare-and-swap race failures, owner/SHA checks, heartbeat verification, release and stale recovery. Local OS-lock tests cover exclusion, release, double-acquire rejection and idempotent cleanup.
 
@@ -96,7 +99,7 @@ No local Python test command or workstation smoke test was performed. All test e
 
 ## Test Results
 
-The full repository suite contains 200 tests. All 200 passed on Python 3.11, 3.12 and 3.13 in run 52506330471.
+The full repository suite contains 202 tests. All 202 passed on Python 3.11, 3.12 and 3.13 in run 52507090192.
 
 An earlier run exposed one defect in a compare-and-swap test double: the test stub rejected the initial base-ref GET instead of the subsequent lock-ref PATCH. The stub was corrected; the final 200-test matrix passed. No production code change was needed to resolve that test-only failure.
 
@@ -136,8 +139,9 @@ PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 - Runtime-bundle matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504713339
 - Shared-lock and workflow matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52505378969
 - Final 200-test matrix, Python 3.11/3.12/3.13: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52506330471
+- Final 202-test matrix including publisher reporting and Git isolation: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52507090192
 
-The later matrix runs were push-triggered, so their PR-only completion-report validation job was skipped. The initial PR-triggered run passed that job for the earlier report revision. The latest report revision has not yet had that PR-only validation step rerun.
+The later matrix runs were push-triggered, so their PR-only completion-report validation job was skipped. The initial PR-triggered run passed that job for the earlier report revision. The report-validation job was skipped on the latest push-triggered run. The latest report revision therefore still needs the PR-only completion-report validation job to run on a pull_request event.
 
 ## Known Limitations
 
