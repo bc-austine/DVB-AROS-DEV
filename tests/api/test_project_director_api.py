@@ -43,6 +43,42 @@ def test_project_list_and_detail_are_read_only(tmp_path):
         assert missing.status_code == 404
 
 
+
+def test_portfolio_reports_persisted_status_counts_and_recent_projects(tmp_path):
+    database_path = tmp_path / "api-portfolio.db"
+    seed_database = Database(database_path)
+    seed_database.initialize()
+    repository = ResearchProjectRepository(seed_database)
+    repository.add(ResearchProject(
+        id="p-draft",
+        title="Draft research",
+        summary="Draft project",
+        domain="general",
+        owner_id="director",
+        scope="Initial scope",
+    ))
+    repository.add(ResearchProject(
+        id="p-planning",
+        title="Planning research",
+        summary="Planning project",
+        domain="engineering",
+        owner_id="director",
+        scope="Planning scope",
+        status=__import__("dvbaros.domain.enums", fromlist=["ResearchProjectStatus"]).ResearchProjectStatus.PLANNING,
+    ))
+    seed_database.close()
+
+    with TestClient(create_app(database_path=database_path)) as client:
+        response = client.get("/api/v1/portfolio")
+        assert response.status_code == 200
+        portfolio = response.json()
+        assert portfolio["total_projects"] == 2
+        assert portfolio["status_counts"]["draft"] == 1
+        assert portfolio["status_counts"]["planning"] == 1
+        assert len(portfolio["recent_projects"]) == 2
+        assert portfolio["recent_limit"] == 10
+
+
 def test_invalid_status_is_rejected(tmp_path):
     with TestClient(create_app(database_path=tmp_path / "api-invalid-status.db")) as client:
         response = client.get("/api/v1/projects?status=not-a-status")
