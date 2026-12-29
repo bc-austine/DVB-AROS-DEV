@@ -58,10 +58,9 @@ Final-head CI passed. Independent technical review remains outstanding. Any CI f
 None intended. No schema or domain lifecycle semantics were changed.
 
 ## Handover and Recommended Next Steps
-1. Complete final-head push and PR CI.
-2. Inspect failures and remediate on this branch.
-3. Independently review transaction atomicity, evidence/result updates, approval boundaries and repository handle expiry.
-4. Keep PR draft/open/unmerged pending Project Director approval for any later merge.
+1. Confirm push CI for documentation head `9487a5dbe85146d900f1032eb0eb7057b4fad777` completes successfully; implementation commit `dfa232399d6175d6d4ae577a2be1afe796c57554` already passed push and PR workflows.
+2. Independently review transaction atomicity, evidence/result updates, approval boundaries and repository handle expiry.
+3. Keep PR draft/open/unmerged pending Project Director approval for any later merge.
 
 ## Approval Required
 Implementation is within the approved DEV persistence slice. Keep PR #54 draft/open/unmerged. No merge, release, deployment, PostgreSQL provisioning, data migration or PROD change is authorised.
