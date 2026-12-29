@@ -42,14 +42,6 @@ def _event():
     )
 
 
-def _create_project(database):
-    return ResearchProjectService(
-        database, ResearchProjectRepository(database), None,
-        # Project creation uses approval only for governed lifecycle transitions.
-        audit=None, id_factory=lambda: "project-tx-1", clock=lambda: NOW,
-    )
-
-
 def test_objective_and_audit_share_one_commit(memory_database):
     # Seed a project through its repository to isolate the child transaction.
     from dvbaros.domain.research_project import ResearchProject
