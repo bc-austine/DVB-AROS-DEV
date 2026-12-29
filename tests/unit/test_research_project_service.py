@@ -1,7 +1,7 @@
 """Research project repository and governance service tests."""
 from datetime import datetime,timezone
 import pytest
-from dvbaros.domain.enums import GatedActionType,ResearchProjectStatus,AuditEventType
+from dvbaros.domain.enums import ApprovalDecision,GatedActionType,ResearchProjectStatus,AuditEventType
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 from dvbaros.services.research_project_service import ResearchProjectService
 from dvbaros.services.approval_service import ApprovalDeniedError
@@ -13,7 +13,7 @@ def _service(h):
 
 def _approved_request(h,action,ref):
     request=h.approvals.create_request(action_type=action,action_reference=ref,requested_by="director",reason="approved test action")
-    h.approvals.record_decision(request_id=request.id,decision="approved",principal=TestOnlyPrincipal(),reason="test-only approval")
+    h.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=TestOnlyPrincipal(),reason="test-only approval")
     return request.id
 
 def test_project_creation_persists_and_audits(mvp_harness):
@@ -25,9 +25,9 @@ def test_project_creation_persists_and_audits(mvp_harness):
 def test_activation_requires_matching_project_director_approval(mvp_harness):
     service=_service(mvp_harness)
     service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Bounded",actor_id="director")
-    with pytest.raises(ApprovalDeniedError):
-        service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
     service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
+    with pytest.raises(ApprovalDeniedError):
+        service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate")
     request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_ACTIVATION,"project-1")
     active=service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate",request_id=request)
     assert active.status is ResearchProjectStatus.ACTIVE
