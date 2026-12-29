@@ -14,8 +14,10 @@ from dvbaros.domain.research_project import (
     ProjectTaskLink,QuestionDatasetLink,QuestionTaskLink,ResearchMethodologyVersion,
     ResearchMilestone,ResearchObjective,ResearchQuestion,transition_allowed,
 )
-from dvbaros.domain.models import utc_now
+from dvbaros.domain.models import AuditEvent, utc_now
 from dvbaros.persistence.contracts import UnitOfWork
+from dvbaros.persistence.repositories import AuditEventRepository
+from dvbaros.persistence.research_transaction_composition import SQLiteResearchDomainUnitOfWork
 from dvbaros.persistence.ports import (
     DatasetRecordRepositoryPort, EvidenceRepositoryPort, MilestoneDependencyRepositoryPort,
     MilestoneTaskLinkRepositoryPort, ProjectDatasetLinkRepositoryPort,
@@ -30,6 +32,13 @@ from dvbaros.redaction import SafeMessageError,redact_sensitive_text
 
 def _reason(value:str)->str:return redact_sensitive_text(value).strip()[:200] or "not provided"
 
+def _record_event(tx, *, event_type:AuditEventType, actor_id:str, entity_type:str, entity_id:str, metadata:dict, occurred_at:datetime)->None:
+    tx.audit_events.append(AuditEvent(
+        id=str(uuid.uuid4()), occurred_at=occurred_at, event_type=event_type,
+        actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
+        entity_type=entity_type, entity_id=entity_id, metadata=metadata,
+    ))
+
 class MilestoneCompletionBlockedError(SafeMessageError):
     """Raised when evidence, required tasks or predecessor milestones are incomplete."""
 
@@ -37,48 +46,51 @@ class ResearchObjectiveService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,objectives:ResearchObjectiveRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._objectives=objectives;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,objectives=objectives,audit_events=AuditEventRepository(database))
     def create(self,*,project_id:str,title:str,description:str,success_criteria:list[str],actor_id:str)->ResearchObjective:
-        self._projects.get_or_raise(project_id)
         item=ResearchObjective(id=self._id(),project_id=project_id,title=title,description=description,success_criteria=success_criteria,created_at=self._clock(),updated_at=self._clock())
-        with self._database.transaction() as c:
-            self._objectives.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_OBJECTIVE_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_objective",entity_id=item.id,metadata={"project_id":project_id},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.projects.get_or_raise(project_id)
+            tx.objectives.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_OBJECTIVE_CREATED,actor_id=actor_id,entity_type="research_objective",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
 
 class ResearchQuestionService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,audit_events=AuditEventRepository(database))
     def create(self,*,project_id:str,question:str,rationale:str,actor_id:str,acceptance_criteria:list[str]|None=None)->ResearchQuestion:
-        self._projects.get_or_raise(project_id)
         item=ResearchQuestion(id=self._id(),project_id=project_id,question=question,rationale=rationale,acceptance_criteria=acceptance_criteria or [],created_at=self._clock(),updated_at=self._clock())
-        with self._database.transaction() as c:
-            self._questions.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=item.id,metadata={"project_id":project_id},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.projects.get_or_raise(project_id)
+            tx.questions.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_CREATED,actor_id=actor_id,entity_type="research_question",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
     def transition(self,question_id:str,target:ResearchQuestionStatus,*,actor_id:str,reason:str,outcome_summary:str|None=None,evidence_references:list[str]|None=None)->ResearchQuestion:
-        with self._database.transaction() as c:
-            current=self._questions.get_or_raise(question_id,connection=c)
+        with self._transactions.transaction() as tx:
+            current=tx.questions.get_or_raise(question_id)
             if not transition_allowed(QUESTION_TRANSITIONS,current.status,target):raise ValueError("invalid research question transition")
             if target is ResearchQuestionStatus.ANSWERED and (outcome_summary is None or not outcome_summary.strip()):
                 raise ValueError("answering or re-answering a research question requires a new outcome summary")
             updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
-            self._questions._update_governed(updated,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},connection=c)
+            tx.questions.update_governed(updated)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},occurred_at=self._clock())
         return updated
 
 class ResearchMethodologyService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,methods:ResearchMethodologyRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._methods=methods;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,methodologies=methods,audit_events=AuditEventRepository(database))
     def create_version(self,*,project_id:str,title:str,approach:str,planned_methods:list[str],created_by:str,assumptions:list[str]|None=None,constraints:list[str]|None=None,extension_data:dict|None=None)->ResearchMethodologyVersion:
-        self._projects.get_or_raise(project_id)
-        with self._database.transaction() as c:
-            versions=self._methods.list_for_parent(project_id,connection=c)
+        with self._transactions.transaction() as tx:
+            tx.projects.get_or_raise(project_id)
+            versions=tx.methodologies.list_for_parent(project_id)
             version=max((item.version for item in versions),default=0)+1
             item=ResearchMethodologyVersion(id=self._id(),project_id=project_id,version=version,title=title,approach=approach,planned_methods=planned_methods,assumptions=assumptions or [],constraints=constraints or [],extension_data=extension_data or {},created_by=created_by,created_at=self._clock())
-            self._methods.add(item,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,actor_type=AuditActorType.UNKNOWN,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},connection=c)
+            tx.methodologies.add(item)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},occurred_at=self._clock())
         return item
     def review(self,methodology_id:str,target:MethodologyReviewStatus,*,reviewer_id:str,reason:str,request_id:str|None=None)->ResearchMethodologyVersion:
         current=self._methods.get_or_raise(methodology_id)
@@ -90,9 +102,9 @@ class ResearchMethodologyService:
                 raise ApprovalDeniedError("methodology approval requires a matching recorded approval")
         reviewed=target in {MethodologyReviewStatus.APPROVED,MethodologyReviewStatus.REVISION_REQUIRED,MethodologyReviewStatus.SUPERSEDED}
         updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
-        with self._database.transaction() as c:
-            self._methods.update(updated,connection=c)
-            self._audit.record(event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},connection=c)
+        with self._transactions.transaction() as tx:
+            tx.methodologies.update(updated)
+            _record_event(tx,event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},occurred_at=self._clock())
         return updated
 
 class ResearchMilestoneService:
