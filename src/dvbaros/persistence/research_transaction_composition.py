@@ -42,17 +42,17 @@ class BoundRepository(Protocol):
 
 @runtime_checkable
 class ResearchDomainTransaction(Protocol):
-    projects: BoundRepository
-    objectives: BoundRepository
-    questions: BoundRepository
-    methodologies: BoundRepository
-    milestones: BoundRepository
-    milestone_dependencies: BoundRepository
-    milestone_task_links: BoundRepository
-    tasks: BoundRepository
-    evidence: BoundRepository
-    project_task_links: BoundRepository
-    question_task_links: BoundRepository
+    projects: BoundRepository | None = None
+    objectives: BoundRepository | None = None
+    questions: BoundRepository | None = None
+    methodologies: BoundRepository | None = None
+    milestones: BoundRepository | None = None
+    milestone_dependencies: BoundRepository | None = None
+    milestone_task_links: BoundRepository | None = None
+    tasks: BoundRepository | None = None
+    evidence: BoundRepository | None = None
+    project_task_links: BoundRepository | None = None
+    question_task_links: BoundRepository | None = None
     audit_events: object
 
 
@@ -115,17 +115,17 @@ class SQLiteResearchDomainUnitOfWork:
         self,
         database: Database,
         *,
-        projects: ResearchProjectRepositoryPort,
-        objectives: ResearchObjectiveRepositoryPort,
-        questions: ResearchQuestionRepositoryPort,
-        methodologies: ResearchMethodologyRepositoryPort,
-        milestones: ResearchMilestoneRepositoryPort,
-        milestone_dependencies: MilestoneDependencyRepositoryPort,
-        milestone_task_links: MilestoneTaskLinkRepositoryPort,
-        tasks: TaskRepositoryPort,
-        evidence: EvidenceRepositoryPort,
-        project_task_links: ProjectTaskLinkRepositoryPort,
-        question_task_links: QuestionTaskLinkRepositoryPort,
+        projects: \1 | None = None,
+        objectives: \1 | None = None,
+        questions: \1 | None = None,
+        methodologies: \1 | None = None,
+        milestones: \1 | None = None,
+        milestone_dependencies: \1 | None = None,
+        milestone_task_links: \1 | None = None,
+        tasks: \1 | None = None,
+        evidence: \1 | None = None,
+        project_task_links: \1 | None = None,
+        question_task_links: \1 | None = None,
         audit_events: AuditEventRepositoryPort,
     ) -> None:
         self._database = database
