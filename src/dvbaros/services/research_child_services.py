@@ -91,19 +91,31 @@ class ResearchMethodologyService:
             _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=created_by,entity_type="research_methodology_version",entity_id=item.id,metadata={"project_id":project_id,"version":version},occurred_at=self._clock())
         return item
     def review(self,methodology_id:str,target:MethodologyReviewStatus,*,reviewer_id:str,reason:str,request_id:str|None=None)->ResearchMethodologyVersion:
-        current=self._methods.get_or_raise(methodology_id)
-        if not transition_allowed(METHODOLOGY_TRANSITIONS,current.review_status,target):raise ValueError("invalid methodology review transition")
-        if current.review_status is MethodologyReviewStatus.REVISION_REQUIRED and target is MethodologyReviewStatus.DRAFT:
-            return self.create_version(project_id=current.project_id,title=current.title,approach=current.approach,planned_methods=current.planned_methods,created_by=reviewer_id,assumptions=current.assumptions,constraints=current.constraints,extension_data=current.extension_data)
-        if target is MethodologyReviewStatus.APPROVED:
-            if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id):
-                raise ApprovalDeniedError("methodology approval requires a matching recorded approval")
-        reviewed=target in {MethodologyReviewStatus.APPROVED,MethodologyReviewStatus.REVISION_REQUIRED,MethodologyReviewStatus.SUPERSEDED}
-        updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
+        authorised=True
+        result=None
         with self._transactions.transaction() as tx:
-            tx.methodologies.update(updated)
-            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},occurred_at=self._clock())
-        return updated
+            current=tx.methodologies.get_or_raise(methodology_id)
+            if not transition_allowed(METHODOLOGY_TRANSITIONS,current.review_status,target):raise ValueError("invalid methodology review transition")
+            if current.review_status is MethodologyReviewStatus.REVISION_REQUIRED and target is MethodologyReviewStatus.DRAFT:
+                versions=tx.methodologies.list_for_parent(current.project_id)
+                version=max((item.version for item in versions),default=0)+1
+                result=ResearchMethodologyVersion(id=self._id(),project_id=current.project_id,version=version,title=current.title,approach=current.approach,planned_methods=current.planned_methods,assumptions=current.assumptions,constraints=current.constraints,extension_data=current.extension_data,created_by=reviewer_id,created_at=self._clock())
+                tx.methodologies.add(result)
+                _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=result.id,metadata={"project_id":current.project_id,"version":version,"revision_of":current.id},occurred_at=self._clock())
+            else:
+                if target is MethodologyReviewStatus.APPROVED:
+                    authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id)
+                if authorised:
+                    reviewed=target in {MethodologyReviewStatus.APPROVED,MethodologyReviewStatus.REVISION_REQUIRED,MethodologyReviewStatus.SUPERSEDED}
+                    updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
+                    tx.methodologies.update(updated)
+                    _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},occurred_at=self._clock())
+                    result=updated
+        if not authorised:
+            raise ApprovalDeniedError("methodology approval requires a matching recorded approval")
+        assert result is not None
+        return result
+
 
 class ResearchMilestoneService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,milestones:ResearchMilestoneRepositoryPort,dependencies:MilestoneDependencyRepositoryPort,links:MilestoneTaskLinkRepositoryPort,tasks:TaskRepositoryPort,evidence:EvidenceRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
@@ -161,26 +173,27 @@ class ResearchMilestoneService:
                 blockers.append("completion_evidence:not_validated")
         return blockers
     def transition(self,milestone_id:str,target:ResearchMilestoneStatus,*,actor_id:str,reason:str,evidence_reference:str|None=None,exception_reason:str|None=None,request_id:str|None=None)->ResearchMilestone:
-        current=self._milestones.get_or_raise(milestone_id)
-        if not transition_allowed(MILESTONE_TRANSITIONS,current.status,target):raise ValueError("invalid milestone transition")
-        initial_blockers=self._completion_blockers(current,evidence_reference) if target is ResearchMilestoneStatus.COMPLETED else []
-        authorised_exception=False
-        if initial_blockers:
-            if not exception_reason or _reason(exception_reason)=="not provided" or not request_id:
-                raise MilestoneCompletionBlockedError("milestone completion conditions are not satisfied")
-            authorised_exception=self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id)
-            if not authorised_exception:raise MilestoneCompletionBlockedError("milestone completion exception approval was denied")
+        authorised=True
+        updated=None
         with self._transactions.transaction() as tx:
             current=tx.milestones.get_or_raise(milestone_id)
             if not transition_allowed(MILESTONE_TRANSITIONS,current.status,target):raise ValueError("invalid milestone transition")
             blockers=self._completion_blockers(current,evidence_reference,transaction=tx) if target is ResearchMilestoneStatus.COMPLETED else []
-            if blockers and not authorised_exception:raise MilestoneCompletionBlockedError("milestone completion conditions changed and are not satisfied")
-            completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
-            updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
-            tx.milestones.update_lifecycle(updated)
-            reopening=current.status is ResearchMilestoneStatus.COMPLETED and target is not ResearchMilestoneStatus.COMPLETED
-            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},occurred_at=self._clock())
+            if blockers:
+                if not exception_reason or _reason(exception_reason)=="not provided" or not request_id:
+                    raise MilestoneCompletionBlockedError("milestone completion conditions are not satisfied")
+                authorised=self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id)
+            if authorised:
+                completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
+                updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
+                tx.milestones.update_lifecycle(updated)
+                reopening=current.status is ResearchMilestoneStatus.COMPLETED and target is not ResearchMilestoneStatus.COMPLETED
+                _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_MILESTONE_TRANSITIONED,actor_id=actor_id,entity_type="research_milestone",entity_id=milestone_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"blockers":blockers,"exception_reason":_reason(exception_reason) if blockers and exception_reason else None,"approval_request_id":request_id if blockers else None,"previous_completed_at":current.completed_at.isoformat() if reopening and current.completed_at else None,"previous_completion_evidence_reference":current.completion_evidence_reference if reopening else None},occurred_at=self._clock())
+        if not authorised:
+            raise MilestoneCompletionBlockedError("milestone completion exception approval was denied")
+        assert updated is not None
         return updated
+
 
 class ResearchTaskLinkService:
     """Create explicit, auditable links between research questions/projects and tasks."""
