@@ -39,11 +39,11 @@ This PR is based on PR #45 head c5670f477e2c78670a365aa0c97f809fc7a1a79f. The co
 
 ## Tests Executed
 
-Fresh GitHub Actions CI is required for this branch. No local workstation tests are claimed.
+GitHub Actions PR workflow run 52604572682 completed successfully on Python 3.11, 3.12 and 3.13. PR completion-report validation passed. The latest-head push workflow run 52604596075 also completed successfully on Python 3.11, 3.12 and 3.13. No local workstation tests are claimed.
 
 ## Test Results
 
-Pending fresh CI for the PR head. No test pass is claimed in advance.
+Passed. PR workflow run 52604572682: Python 3.11, 3.12 and 3.13 all passed; PR completion-report validation passed. Latest-head push run 52604596075: Python 3.11, 3.12 and 3.13 all passed.
 
 ## Static Analysis and Quality Checks
 
@@ -55,7 +55,8 @@ No credentials, secrets, network endpoints or external database services were ad
 
 ## CI/CD Evidence
 
-CI run IDs and per-version outcomes will be added after the workflow completes.
+- PR workflow run: 52604572682 — all three Python versions passed; PR completion-report validation passed.
+- Latest-head push workflow run: 52604596075 — all three Python versions passed.
 
 ## Known Limitations
 
