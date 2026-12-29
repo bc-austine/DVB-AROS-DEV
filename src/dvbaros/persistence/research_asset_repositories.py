@@ -4,6 +4,7 @@ import json
 import sqlite3
 from typing import Any, Generic, TypeVar
 from dvbaros.domain.enums import MethodologyReviewStatus
+from dvbaros.domain.research_project import METHODOLOGY_TRANSITIONS,QUESTION_TRANSITIONS,transition_allowed
 from dvbaros.domain.research_project import (
     DatasetRecord,DatasetVersion,MilestoneDependency,MilestoneTaskLink,
     ProjectDatasetLink,ProjectTaskLink,QuestionDatasetLink,QuestionTaskLink,
@@ -66,6 +67,11 @@ class ResearchObjectiveRepository(_JsonEntityRepository[ResearchObjective]):
 class ResearchQuestionRepository(_JsonEntityRepository[ResearchQuestion]):
     table="research_questions";columns=("id","project_id","question","rationale","priority","status","acceptance_criteria","outcome_summary","evidence_references","created_at","updated_at","metadata")
     json_fields=("acceptance_criteria","evidence_references","metadata");model_type=ResearchQuestion;parent_field="project_id"
+    def update(self,record:ResearchQuestion,*,connection:sqlite3.Connection|None=None)->ResearchQuestion:
+        current=self.get_or_raise(record.id,connection=connection)
+        if current.status is not record.status and not transition_allowed(QUESTION_TRANSITIONS,current.status,record.status):
+            raise ValueError("invalid research question lifecycle transition")
+        return super().update(record,connection=connection)
 class ResearchMethodologyRepository(_JsonEntityRepository[ResearchMethodologyVersion]):
     table="research_methodology_versions";columns=("id","project_id","version","title","approach","assumptions","constraints","planned_methods","review_status","extension_data","created_at","created_by","reviewed_at","reviewed_by","metadata")
     json_fields=("assumptions","constraints","planned_methods","extension_data","metadata");model_type=ResearchMethodologyVersion;parent_field="project_id"
@@ -76,12 +82,22 @@ class ResearchMethodologyRepository(_JsonEntityRepository[ResearchMethodologyVer
             raise ValueError("methodology content is immutable after registration; create a new version")
         if current.review_status is MethodologyReviewStatus.SUPERSEDED:
             raise ValueError("superseded methodology versions are immutable")
+        if current.review_status is not record.review_status and not transition_allowed(METHODOLOGY_TRANSITIONS,current.review_status,record.review_status):
+            raise ValueError("invalid methodology review transition")
+        if current.review_status is MethodologyReviewStatus.REVISION_REQUIRED and record.review_status is MethodologyReviewStatus.DRAFT:
+            raise ValueError("methodology revisions must create a new version")
         if current.review_status is MethodologyReviewStatus.APPROVED and record.review_status is not MethodologyReviewStatus.SUPERSEDED:
             raise ValueError("approved methodology content can only transition to superseded")
         return super().update(record,connection=connection)
 class ResearchMilestoneRepository(_JsonEntityRepository[ResearchMilestone]):
     table="research_milestones";columns=("id","project_id","title","description","target_date","status","completed_at","completion_evidence_reference","acceptance_criteria","completion_evidence_required","created_at","updated_at","metadata")
     json_fields=("acceptance_criteria","metadata");model_type=ResearchMilestone;parent_field="project_id"
+    def update(self,record:ResearchMilestone,*,connection:sqlite3.Connection|None=None)->ResearchMilestone:
+        current=self.get_or_raise(record.id,connection=connection)
+        if current.status is not record.status:raise ValueError("milestone lifecycle changes must use ResearchMilestoneService.transition")
+        return super().update(record,connection=connection)
+    def _update_lifecycle(self,record:ResearchMilestone,*,connection:sqlite3.Connection)->ResearchMilestone:
+        return super().update(record,connection=connection)
 class DatasetRecordRepository(_JsonEntityRepository[DatasetRecord]):
     table="dataset_records";columns=("id","title","description","domain","source_reference","licence","created_at","created_by","metadata")
     json_fields=("metadata",);model_type=DatasetRecord;parent_field="domain"
