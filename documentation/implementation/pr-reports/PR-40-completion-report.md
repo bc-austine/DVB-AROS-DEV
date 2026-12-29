@@ -1,0 +1,106 @@
+# PR Completion Report — Local OpenCode Runtime Policy Primitives
+
+## Executive Summary
+
+This PR adds the first small, fail-closed policy layer for the local OpenCode runner work tracked by Issue #38. It defines an explicit DEV branch allowlist and builds an isolated process environment with separate OpenCode home, config, data, cache and state directories. It does not launch OpenCode or activate local execution.
+
+## Objectives and Scope
+
+- Establish one reusable DEV base-ref policy for future local runner components.
+- Prevent the agent process from inheriting the operator's home-directory configuration or ambient credentials.
+- Keep provider API keys, GitHub credentials, cloud credentials, proxy credentials and publisher credentials out of the agent environment by default.
+- Add deterministic tests for accepted/rejected refs, directory isolation and environment filtering.
+- Keep all work on a feature branch based on the current MVP integration branch.
+
+## Requirements Addressed
+
+- Explicit allowlist for `main` and `feat/phases-2-8-mvp-integration`; arbitrary refs and production-like refs are rejected.
+- Isolated OpenCode home and XDG/Windows config, data, cache and state locations.
+- Minimal inherited environment containing only selected process/OS essentials.
+- No provider secret is allowlisted in this initial policy.
+- Fail-closed validation for missing PATH, incomplete isolated-home configuration and relative paths.
+
+## Implementation Details
+
+Added `scripts/runner/local_runtime_policy.py` with:
+- `validate_dev_base_ref`
+- `prepare_isolated_home`
+- `build_agent_environment`
+- `LocalRuntimePolicyError`
+
+Added `tests/test_local_runtime_policy.py` covering the branch allowlist, directory creation, credential and user-home filtering, and invalid/missing environment inputs.
+
+The helper is not yet wired into a launcher. That is deliberate: integration must follow the reviewed runtime-source pinning and trusted-publisher design rather than enabling a partial coordinator.
+
+## Files Changed
+
+- `scripts/runner/local_runtime_policy.py`
+- `tests/test_local_runtime_policy.py`
+- `documentation/implementation/pr-reports/PR-40-completion-report.md`
+
+## Architecture and Design Decisions
+
+The agent receives a fresh home/config/data/cache/state root, not the user's normal home directory. Only a small set of OS/process variables is inherited. No GitHub, provider, OpenCode-auth, cloud, proxy-auth or publisher credentials are passed through. The DEV base ref is validated against an exact allowlist before any future sync or worktree operation.
+
+The existing MVP execution-reporting and CRCE services remain the intended reporting/continuity contracts. This PR does not create parallel report or checkpoint schemas.
+
+## Tests Executed
+
+- Inspected the target branch's existing execution-reporting, domain model, checkpoint snapshot, CI and OpenCode architecture interfaces.
+- Added five deterministic pytest cases in `tests/test_local_runtime_policy.py`.
+- No local Python test command was run. The new tests are submitted for execution by PR CI.
+
+## Test Results
+
+Test outcomes are pending GitHub Actions. No test pass is claimed until CI reports the result. No local workstation or OpenCode process test was performed.
+
+## Static Analysis and Quality Checks
+
+The new module uses standard-library Python only and introduces no dependency. The new tests use the repository's existing pytest dependency. GitHub CI will run the full test suite and compile the repository sources.
+
+## Security and Secrets Checks
+
+The environment builder allowlists OS/process variables and deliberately excludes:
+- GitHub/GH CLI tokens and Actions variables;
+- provider API keys, including Groq/OpenAI keys;
+- OpenCode auth/config override variables;
+- cloud credentials;
+- proxy variables that may contain credentials;
+- inherited HOME/USERPROFILE values.
+
+The isolated home is created separately and the helper rejects incomplete or relative paths. This is a policy primitive, not yet proof of complete runtime isolation: the eventual launcher must use it, pin the executable/runtime source, and test the actual child process environment and filesystem visibility.
+
+## CI/CD Evidence
+
+PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
+
+GitHub Actions validation is pending at report creation. Check the PR's current checks for final results. This report must be updated if checks fail or additional validation is performed.
+
+## Known Limitations
+
+- The policy helpers are not yet integrated into `run_local.py` or another launcher.
+- No shared lock, heartbeat, process supervision, trusted publisher, source-version pinning or durable local failure recovery is implemented by this PR.
+- No local runner was started.
+- No provider authentication or model invocation was attempted.
+- An isolated environment does not, by itself, sandbox filesystem access; OpenCode permission policy and a dedicated workspace remain necessary.
+- The current base-ref allowlist is deliberately narrow and requires reviewed changes to expand.
+
+## Outstanding Issues and Blockers
+
+Issue #38 remains open. Outstanding work includes immutable executor/publisher source identity, secure task-worktree design, shared Actions/local locking, atomic acquisition and ownership-loss handling, stale-lock recovery, independent fallback reporting, durable CRCE publication, deterministic race/failure-injection tests and cross-platform CI.
+
+## Deviations from the Approved Task
+
+This is a deliberately limited first implementation slice. It does not port PR #3 wholesale and does not activate local execution. The work is based directly on `feat/phases-2-8-mvp-integration`.
+
+## Handover and Recommended Next Steps
+
+1. Review the new policy helpers and confirm the exact DEV base-ref allowlist.
+2. Wait for and inspect PR CI results; correct any failures.
+3. Implement a pinned immutable runtime bundle used by both executor and trusted publisher.
+4. Integrate the isolated environment into the coordinator and add tests that inspect the real child process environment and credential discoverability.
+5. Implement and test shared lock, heartbeat, ownership loss, stale recovery and independent reporting before any local smoke test.
+
+## Approval Required
+
+PR #40 is a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
