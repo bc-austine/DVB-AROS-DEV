@@ -71,7 +71,7 @@ Do not implement autonomous multi-agent execution, live model-provider calls, qu
 
 ## Development Plane OpenCode runner rules
 
-The approved OpenCode runner architecture is defined in `documentation/architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md` and ADR-0006.
+The approved OpenCode runner architecture and its gated local-workstation extension are defined in `documentation/architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md`, ADR-0006 and ADR-0007.
 
 - OpenCode may run in either ephemeral GitHub Actions `ubuntu-latest` runners or an explicitly authorised Development Plane local workstation using the governed local coordinator. A local workstation is not an Operations Plane host. Local execution remains disabled until its implementation, shared-lock safeguards, security isolation and acceptance tests have passed and the Project Director explicitly authorises activation. Never use Codespaces or a persistent Operations Plane host for this workflow.
 - Use free inference only. Do not select paid models, paid fallbacks, credits, auto-recharge or quota workarounds. Stop safely when free inference is unavailable.
