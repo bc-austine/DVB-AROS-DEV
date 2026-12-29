@@ -28,6 +28,7 @@ if str(_RUNNER_ROOT) not in sys.path:
     sys.path.insert(0, str(_RUNNER_ROOT))
 
 from scripts.runner import local_runtime_policy as local_runtime_policy_module  # noqa: E402
+from scripts.runner import runtime_bundle as runtime_bundle_module  # noqa: E402
 from scripts.runner import shared_lock as shared_lock_module  # noqa: E402
 from scripts.runner.local_runtime_policy import (  # noqa: E402
     PINNED_OPENCODE_VERSION,
@@ -450,6 +451,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 (Path(__file__).resolve(), bundle.coordinator),
                 (Path(local_runtime_policy_module.__file__).resolve(), bundle.policy),
                 (Path(shared_lock_module.__file__).resolve(), bundle.lock),
+                (Path(runtime_bundle_module.__file__).resolve(), bundle.verifier),
             )
             if any(source.read_bytes() != pinned.read_bytes() for source, pinned in running_sources):
                 raise RuntimeBundleError(
