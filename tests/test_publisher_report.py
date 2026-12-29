@@ -7,6 +7,7 @@ from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.services.execution_reporting import build_execution_report
 from scripts.runner.publish_execution import (
     configure_trusted_git_environment,
+    fallback_execution_status,
     execution_environment_label,
     execution_run_reference,
 )
@@ -66,3 +67,8 @@ def test_trusted_publisher_resets_credentials_and_disables_git_hooks(
     assert __import__("os").environ["GIT_CONFIG_VALUE_2"] == str(hooks)
     assert __import__("os").environ["GIT_ALLOW_PROTOCOL"] == "https"
     assert __import__("os").environ["GIT_TERMINAL_PROMPT"] == "0"
+
+def test_publisher_fallback_preserves_interrupted_outcome() -> None:
+    assert fallback_execution_status("failure", "interrupted") is ExecutionStatus.INTERRUPTED
+    assert fallback_execution_status("cancelled", "") is ExecutionStatus.INTERRUPTED
+    assert fallback_execution_status("failure", "") is ExecutionStatus.FAILED
