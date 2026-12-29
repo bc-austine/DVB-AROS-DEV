@@ -9,9 +9,26 @@ from scripts.runner.runtime_bundle import RuntimeBundleError, verify_runtime_bun
 
 
 PIN = "a" * 40
+RUNNER_FILES = (
+    "scripts/runner/run_local.py",
+    "scripts/runner/execute_opencode.py",
+    "scripts/runner/publish_execution.py",
+)
 
 
-def fake_git(monkeypatch: pytest.MonkeyPatch, *, commit: str = PIN, status: str = "") -> None:
+def fake_git(
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    *,
+    commit: str = PIN,
+    status: str = "",
+) -> None:
+    committed = {
+        path: (root / path).read_bytes()
+        for path in RUNNER_FILES
+        if (root / path).is_file()
+    }
+
     def run(command, **kwargs):
         args = command[1:]
         if args[:3] == ["rev-parse", "--verify", "HEAD"]:
@@ -20,6 +37,9 @@ def fake_git(monkeypatch: pytest.MonkeyPatch, *, commit: str = PIN, status: str 
             return subprocess.CompletedProcess(command, 0, status, "")
         if args[:2] == ["ls-files", "--error-unmatch"]:
             return subprocess.CompletedProcess(command, 0, args[-1] + "\n", "")
+        if args[:1] == ["show"]:
+            path = args[1].removeprefix("HEAD:")
+            return subprocess.CompletedProcess(command, 0, committed[path], b"")
         raise AssertionError(command)
 
     monkeypatch.setattr("scripts.runner.runtime_bundle.subprocess.run", run)
@@ -27,24 +47,27 @@ def fake_git(monkeypatch: pytest.MonkeyPatch, *, commit: str = PIN, status: str 
 
 def checkout(tmp_path: Path) -> Path:
     root = tmp_path / "runtime"
-    (root / "scripts" / "runner").mkdir(parents=True)
-    (root / "scripts" / "runner" / "execute_opencode.py").write_text("# executor\n")
-    (root / "scripts" / "runner" / "publish_execution.py").write_text("# publisher\n")
+    runner_dir = root / "scripts" / "runner"
+    runner_dir.mkdir(parents=True)
+    (runner_dir / "run_local.py").write_text("# coordinator\n")
+    (runner_dir / "execute_opencode.py").write_text("# executor\n")
+    (runner_dir / "publish_execution.py").write_text("# publisher\n")
     return root
 
 
-def test_runtime_bundle_pins_both_scripts_to_one_clean_commit(
+def test_runtime_bundle_pins_coordinator_executor_and_publisher_to_one_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = checkout(tmp_path)
-    fake_git(monkeypatch)
+    fake_git(monkeypatch, root)
 
     bundle = verify_runtime_bundle(root, PIN)
 
     assert bundle.root == root.resolve()
     assert bundle.commit == PIN
-    assert bundle.executor == (root / "scripts/runner/execute_opencode.py").resolve()
-    assert bundle.publisher == (root / "scripts/runner/publish_execution.py").resolve()
+    assert bundle.coordinator == (root / RUNNER_FILES[0]).resolve()
+    assert bundle.executor == (root / RUNNER_FILES[1]).resolve()
+    assert bundle.publisher == (root / RUNNER_FILES[2]).resolve()
 
 
 def test_runtime_bundle_rejects_short_or_non_hex_commit(tmp_path: Path) -> None:
@@ -55,25 +78,27 @@ def test_runtime_bundle_rejects_short_or_non_hex_commit(tmp_path: Path) -> None:
 def test_runtime_bundle_rejects_checkout_at_different_commit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_git(monkeypatch, commit="b" * 40)
+    root = checkout(tmp_path)
+    fake_git(monkeypatch, root, commit="b" * 40)
     with pytest.raises(RuntimeBundleError, match="does not match"):
-        verify_runtime_bundle(checkout(tmp_path), PIN)
+        verify_runtime_bundle(root, PIN)
 
 
 def test_runtime_bundle_rejects_dirty_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_git(monkeypatch, status=" M scripts/runner/execute_opencode.py")
+    root = checkout(tmp_path)
+    fake_git(monkeypatch, root, status=" M scripts/runner/execute_opencode.py")
     with pytest.raises(RuntimeBundleError, match="dirty"):
-        verify_runtime_bundle(checkout(tmp_path), PIN)
+        verify_runtime_bundle(root, PIN)
 
 
-def test_runtime_bundle_rejects_missing_or_untracked_runtime_script(
+def test_runtime_bundle_rejects_missing_runner_script(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root = checkout(tmp_path)
-    (root / "scripts/runner/publish_execution.py").unlink()
-    fake_git(monkeypatch)
+    (root / RUNNER_FILES[2]).unlink()
+    fake_git(monkeypatch, root)
     with pytest.raises(RuntimeBundleError, match="missing or is a symlink"):
         verify_runtime_bundle(root, PIN)
 
@@ -81,13 +106,10 @@ def test_runtime_bundle_rejects_missing_or_untracked_runtime_script(
 def test_runtime_bundle_rejects_path_traversal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_git(monkeypatch)
+    root = checkout(tmp_path)
+    fake_git(monkeypatch, root)
     with pytest.raises(RuntimeBundleError, match="escapes"):
-        verify_runtime_bundle(
-            checkout(tmp_path),
-            PIN,
-            executor_path="../outside.py",
-        )
+        verify_runtime_bundle(root, PIN, executor_path="../outside.py")
 
 
 def test_runtime_bundle_rejects_symlinked_runtime_script(
@@ -96,9 +118,19 @@ def test_runtime_bundle_rejects_symlinked_runtime_script(
     root = checkout(tmp_path)
     target = tmp_path / "external.py"
     target.write_text("# outside\n")
-    executor = root / "scripts/runner/execute_opencode.py"
+    executor = root / RUNNER_FILES[1]
     executor.unlink()
     executor.symlink_to(target)
-    fake_git(monkeypatch)
+    fake_git(monkeypatch, root)
     with pytest.raises(RuntimeBundleError, match="missing or is a symlink"):
+        verify_runtime_bundle(root, PIN)
+
+
+def test_runtime_bundle_rejects_contents_that_differ_from_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = checkout(tmp_path)
+    fake_git(monkeypatch, root)
+    (root / RUNNER_FILES[0]).write_text("# locally modified coordinator\n")
+    with pytest.raises(RuntimeBundleError, match="contents differ"):
         verify_runtime_bundle(root, PIN)
