@@ -108,6 +108,22 @@ def changed_paths_from_patch(patch_path: Path) -> tuple[str, ...]:
     return tuple(paths)
 
 
+def execution_environment_label(report: ExecutionReport) -> str:
+    """Describe the execution host without assuming every run is on Actions."""
+    return (
+        "ephemeral GitHub Actions runner"
+        if report.github_run_id
+        else "authorised local workstation"
+    )
+
+
+def execution_run_reference(report: ExecutionReport, repository: str) -> str:
+    """Return a real Actions URL only when the report contains a run ID."""
+    if report.github_run_id:
+        return f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+    return "Authorised local workstation execution; no GitHub Actions run URL."
+
+
 def build_pr_completion_report(
     *,
     report: ExecutionReport,
@@ -125,9 +141,7 @@ def build_pr_completion_report(
         or "- No test commands were reported by the agent; independent PR CI is required."
     )
     blockers = "\n".join(f"- {item}" for item in report.blockers) or "- No agent-reported blockers."
-    execution_environment = (
-        "ephemeral GitHub Actions runner" if report.github_run_id else "authorised local workstation"
-    )
+    execution_environment = execution_environment_label(report)
     return f"""# PR Completion Report
 
 ## Executive Summary
@@ -478,21 +492,7 @@ def main() -> int:
             f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
         )
         repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
-        run_url = (\n            f"https://github.com/{repository}/actions/runs/{report.github_run_id}"\n            if report.github_run_id\n            else "Authorised local workstation execution; no GitHub Actions run URL."\n        )
-        pr_report_path.parent.mkdir(parents=True, exist_ok=True)
-        pr_report_path.write_text(
-            build_pr_completion_report(
-                report=validated_report,
-                task_id=args.task_id,
-                base_ref=args.base_ref,
-                allowed_paths=args.allowed_path,
-                branch=branch,
-                run_url=run_url,
-                checkpoint_path=checkpoint_rel.as_posix(),
-                crce_bundle_path=crce_bundle_path.as_posix(),
-            ),
-            encoding="utf-8",
-        )
+        run_url = execution_run_reference(report, repository)
         body += f"\n\nExecution run: {run_url}\nCompletion report: `{pr_report_path.as_posix()}`"
         body_path.write_text(body, encoding="utf-8")
         run(["git", "add", "--", report_rel.as_posix(), checkpoint_rel.as_posix(), pr_report_path.as_posix()])
