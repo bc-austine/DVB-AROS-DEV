@@ -122,6 +122,8 @@ def build_agent_environment(
 
     git_config = home / "gitconfig"
     git_config.write_text("", encoding="utf-8")
+    if os.name != "nt":
+        git_config.chmod(0o600)
 
     env = dict(inherited)
     env.update(
