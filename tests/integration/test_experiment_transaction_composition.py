@@ -65,15 +65,38 @@ def test_experiment_and_audit_persistence_roll_back_together(memory_database):
     from dvbaros.domain.enums import AuditActorType, AuditEventType
     from dvbaros.domain.experiment import ExperimentRecord
     from dvbaros.domain.models import AuditEvent, ExperimentSpecification
+    from dvbaros.domain.research_project import DatasetRecord, DatasetVersion
     from dvbaros.persistence.experiment_repository import ExperimentRepository
     from dvbaros.persistence.repositories import AuditEventRepository
-    from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+    from dvbaros.persistence.research_asset_repositories import (
+        DatasetRecordRepository,
+        DatasetVersionRepository,
+    )
 
     now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
     memory_database.initialize()
     experiments = ExperimentRepository(memory_database)
+    dataset_records = DatasetRecordRepository(memory_database)
     datasets = DatasetVersionRepository(memory_database)
     audit = AuditEventRepository(memory_database)
+    dataset_records.add(DatasetRecord(
+        id="dataset-rollback",
+        title="Rollback test dataset",
+        description="Dataset used to satisfy the experiment foreign key",
+        domain="computing",
+        created_by="director",
+        created_at=now,
+    ))
+    datasets.add(DatasetVersion(
+        id="dataset-version-rollback",
+        dataset_id="dataset-rollback",
+        version="1",
+        manifest_schema_version=1,
+        manifest_digest="a" * 64,
+        manifest_json='{"schema_version":1}',
+        created_by="director",
+        created_at=now,
+    ))
     record = ExperimentRecord(
         specification=ExperimentSpecification(
             id="rollback-experiment",
