@@ -6,6 +6,10 @@ from dvbaros.persistence.continuity_repository import (
 )
 from dvbaros.persistence.contracts import PersistenceCursor, PersistenceRow, PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
+from dvbaros.persistence.transaction_composition import (
+    PersistenceTransaction,
+    SQLiteProjectAuditUnitOfWork,
+)
 from dvbaros.persistence.dependency_repository import TaskDependencyRepository
 from dvbaros.persistence.ports import (
     ApprovalDecisionRepositoryPort,
@@ -78,6 +82,8 @@ __all__ = [
     "PersistenceCursor",
     "PersistenceRow",
     "PersistenceSession",
+    "PersistenceTransaction",
+    "SQLiteProjectAuditUnitOfWork",
     "ResearchProjectRepositoryPort",
     "RecordNotFoundError",
     "SCHEMA_VERSION",

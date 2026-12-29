@@ -173,46 +173,76 @@ class Database:
     """Own a local SQLite connection and expose explicit transactions."""
 
     def __init__(self, path: str | Path = "./data/dvbaros.db") -> None:
+        import threading
+        import uuid
+
         self.path = str(path)
         self._connection: sqlite3.Connection | None = None
+        self._local = threading.local()
+        self._uri = self.path == ":memory:"
+        self._target = (
+            f"file:dvbaros-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            if self._uri else self.path
+        )
+
+    @staticmethod
+    def _open_connection(target: str, *, uri: bool = False) -> sqlite3.Connection:
+        connection = sqlite3.connect(target, uri=uri, timeout=5.0)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        return connection
 
     def connect(self) -> sqlite3.Connection:
-        if self.path != ":memory:":
+        """Return the database keeper/maintenance connection.
+
+        Application transactions must use transaction(); this connection is retained
+        only to keep a shared in-memory database alive and for schema inspection.
+        """
+        if not self._uri:
             parent = Path(self.path).parent
             if str(parent) not in {"", "."}:
                 parent.mkdir(parents=True, exist_ok=True)
         if self._connection is None:
-            connection = sqlite3.connect(self.path)
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA foreign_keys = ON")
-            connection.execute("PRAGMA busy_timeout = 5000")
-            self._connection = connection
+            self._connection = self._open_connection(self._target, uri=self._uri)
         return self._connection
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        connection = self.connect()
-        if connection.in_transaction:
-            savepoint = f"dvbaros_sp_{id(connection)}_{connection.total_changes}"
-            connection.execute(f"SAVEPOINT {savepoint}")
+        """Own a connection for one transaction and close it on every exit path.
+
+        Nested scopes on the same thread use savepoints on the owning connection.
+        Independent threads/requests always receive independent SQLite connections.
+        """
+        active = getattr(self._local, "connection", None)
+        if active is not None:
+            savepoint = f"dvbaros_sp_{id(active)}_{active.total_changes}"
+            active.execute(f"SAVEPOINT {savepoint}")
+            try:
+                yield active
+            except Exception:
+                active.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+                raise
+            else:
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+            return
+
+        self.connect()
+        connection = self._open_connection(self._target, uri=self._uri)
+        self._local.connection = connection
+        try:
+            connection.execute("BEGIN IMMEDIATE")
             try:
                 yield connection
             except Exception:
-                connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
-                connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+                connection.rollback()
                 raise
             else:
-                connection.execute(f"RELEASE SAVEPOINT {savepoint}")
-            return
-
-        connection.execute("BEGIN IMMEDIATE")
-        try:
-            yield connection
-        except Exception:
-            connection.rollback()
-            raise
-        else:
-            connection.commit()
+                connection.commit()
+        finally:
+            self._local.connection = None
+            connection.close()
 
     @staticmethod
     def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
