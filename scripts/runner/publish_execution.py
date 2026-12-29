@@ -232,6 +232,9 @@ def validate_restore_record(
     source_commit = record.get("source_code_commit")
     source_branch = record.get("source_branch")
     changed_files = record.get("changed_files")
+    patch_applied = record.get("patch_applied")
+    patch_digest = record.get("patch_sha256")
+    source_checkpoint_path = record.get("source_checkpoint_path")
     expected_prefix = f"aros/checkpoint/{safe_task_slug(task_id)}-"
     if (
         record.get("schema_version") != 1
@@ -246,6 +249,17 @@ def validate_restore_record(
         or not source_branch.startswith(expected_prefix)
         or not isinstance(changed_files, list)
         or any(not isinstance(path, str) for path in changed_files)
+        or not isinstance(patch_applied, bool)
+        or (patch_applied and (
+            not isinstance(patch_digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", patch_digest)
+        ))
+        or (not patch_applied and patch_digest is not None)
+        or not isinstance(source_checkpoint_path, str)
+        or not source_checkpoint_path.startswith(
+            f".aros/checkpoints/{safe_task_slug(task_id)}/"
+        )
+        or not source_checkpoint_path.endswith("/checkpoint.json")
     ):
         raise ValueError("CRCE restore record identity or provenance is invalid.")
     try:
