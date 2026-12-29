@@ -9,12 +9,16 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
+from datetime import datetime
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
+from dvbaros.persistence.research_asset_repositories import (DatasetVersionRepository, ProjectDatasetLinkRepository, ProjectTaskLinkRepository, ResearchMethodologyRepository, ResearchMilestoneRepository, ResearchObjectiveRepository, ResearchQuestionRepository)
+from dvbaros.persistence.repositories import TaskRepository
+from dvbaros.services.research_project_reporting_service import ResearchProjectReportingService
 
 
 class ProjectSummary(BaseModel):
@@ -46,6 +50,21 @@ class ProjectPortfolio(BaseModel):
     recent_limit: int
 
 
+class ProjectReport(BaseModel):
+    project_id: str
+    title: str
+    project_status: str
+    owner_id: str
+    generated_at: datetime
+    objective_counts: dict[str, int]
+    question_counts: dict[str, int]
+    milestone_counts: dict[str, int]
+    linked_task_counts: dict[str, int]
+    linked_task_total: int
+    dataset_version_ids: list[str]
+    methodology_versions: list[dict[str, object]]
+
+
 def create_app(*, database_path: str | Path | None = None) -> FastAPI:
     """Create an isolated app; tests may inject an in-memory SQLite database."""
     path = str(database_path) if database_path is not None else None
@@ -56,6 +75,7 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         database.initialize()
         app.state.database = database
         app.state.project_repository = ResearchProjectRepository(database)
+        app.state.project_reporting = ResearchProjectReportingService(app.state.project_repository, ResearchObjectiveRepository(database), ResearchQuestionRepository(database), ResearchMilestoneRepository(database), ResearchMethodologyRepository(database), ProjectTaskLinkRepository(database), TaskRepository(database), ProjectDatasetLinkRepository(database), DatasetVersionRepository(database))
         app.state.ready = True
         try:
             yield
@@ -134,6 +154,23 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
                 for item in recent
             ],
             recent_limit=10,
+        )
+
+    @app.get("/api/v1/projects/{project_id}/report", response_model=ProjectReport, tags=["research"])
+    def get_project_report(project_id: str, request: Request) -> ProjectReport:
+        """Return the existing persisted project reporting snapshot."""
+        from dvbaros.persistence.errors import RecordNotFoundError
+        try:
+            report = request.app.state.project_reporting.build(project_id)
+        except RecordNotFoundError as exc:
+            raise HTTPException(status_code=404, detail="research project or linked record not found") from exc
+        return ProjectReport(
+            project_id=report.project_id, title=report.title, project_status=report.project_status,
+            owner_id=report.owner_id, generated_at=report.generated_at,
+            objective_counts=report.objective_counts, question_counts=report.question_counts,
+            milestone_counts=report.milestone_counts, linked_task_counts=report.linked_task_counts,
+            linked_task_total=report.linked_task_total, dataset_version_ids=list(report.dataset_version_ids),
+            methodology_versions=list(report.methodology_versions),
         )
 
     @app.get("/api/v1/projects/{project_id}", response_model=ProjectSummary, tags=["research"])
