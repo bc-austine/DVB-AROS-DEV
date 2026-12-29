@@ -218,6 +218,13 @@ This PR must not be merged until independent technical review is complete, all r
 """
 
 
+def fallback_execution_status(agent_job_result: str, requested_status: str) -> ExecutionStatus:
+    """Preserve interrupted as a first-class outcome when no valid report exists."""
+    if agent_job_result == "cancelled" or requested_status == ExecutionStatus.INTERRUPTED.value:
+        return ExecutionStatus.INTERRUPTED
+    return ExecutionStatus.FAILED
+
+
 def configure_trusted_git_environment(artifact_dir: Path) -> Path:
     """Use only the supplied GitHub token helper and disable all repository hooks."""
     hooks_dir = artifact_dir / "empty-git-hooks"
@@ -279,11 +286,7 @@ def main() -> int:
         fallback_reason = f"Agent job ended without a valid evidence bundle: {exc}"
         now = datetime.now(timezone.utc)
         base_commit = run(["git", "rev-parse", args.base_ref])
-        fallback_status = (
-            ExecutionStatus.INTERRUPTED
-            if args.agent_job_result == "cancelled"
-            else ExecutionStatus.FAILED
-        )
+        fallback_status = fallback_execution_status(args.agent_job_result, args.status)
         report = ExecutionReport(
             execution_id=args.execution_id,
             task_id=args.task_id,
