@@ -91,6 +91,8 @@ def test_publisher_accepts_restore_record_only_for_same_task_and_base() -> None:
         record,
         task_id="task-123",
         base_commit="b" * 40,
+        allowed_paths=("src/**",),
+        max_files=5,
     ) == record
 
 
@@ -110,4 +112,6 @@ def test_publisher_rejects_restore_record_from_another_task_or_branch() -> None:
             record,
             task_id="task-123",
             base_commit="b" * 40,
+            allowed_paths=("src/**",),
+            max_files=5,
         )
