@@ -37,7 +37,10 @@ Migrate research child entities and task association operations to transaction-b
 - No local workstation tests are claimed.
 
 ## Failure Diagnostics
-If CI fails, inspect the exact failed job logs. Prioritise transaction-view capability mismatches, optional view construction, service regression failures, SQLite foreign-key behaviour and audit event model validation. Correct root causes on this branch and rerun both push and PR workflows. Do not change schema or weaken governance to make tests pass.
+- Early intermediate commits failed source compilation because the first optional-capability annotation rewrite left invalid literal escape syntax in `research_transaction_composition.py`.
+- Replaced the malformed generated module with explicit typed annotations and a valid dataclass layout. The subsequent CI run passed compilation and all 318 tests on Python 3.11, 3.12 and 3.13.
+- No schema or governance changes were used to remediate the failure.
+- Future failures should be diagnosed from the exact job logs, prioritising transaction-view capability mismatches, service regressions, SQLite foreign-key behaviour and audit event validation.
 
 ## Recovery Protocol
 Revert the relevant commit(s) on this DEV branch after verifying the current head. PR #51 remains the parent and must not be altered by a recovery operation on this branch. No production data or deployed service was touched; no production rollback is required.
