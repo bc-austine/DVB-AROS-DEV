@@ -304,8 +304,12 @@ class LocalProcessLock:
     def acquire(self) -> None:
         if self.handle is not None:
             raise SharedLockError("This process already holds its local runner lock.")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            self.path.parent.chmod(0o700)
         handle = self.path.open("a+", encoding="utf-8")
+        if os.name != "nt":
+            self.path.chmod(0o600)
         try:
             if os.name == "nt":
                 import msvcrt
