@@ -6,7 +6,7 @@
 
 ## 1. Purpose and scope
 
-Run OpenCode exclusively on ephemeral GitHub-hosted `ubuntu-latest` runners in the DEV repository. Each run executes one bounded, authorised engineering assignment, preserves evidence and recovery state, and submits successful changes through a pull request. OpenCode must not run in Codespaces or on the Operations Plane.
+Run OpenCode in either ephemeral GitHub-hosted `ubuntu-latest` runners or, after explicit activation, an authorised Development Plane workstation using the same governed coordinator and evidence protocol. Each run executes one bounded, authorised engineering assignment, preserves evidence and recovery state, and submits successful changes through a pull request. OpenCode must not run in Codespaces or on the Operations Plane.
 
 This is a zero-budget design. Use only free model inference and GitHub Actions allowances already available to the repository. No paid fallback, credit purchase, paid runner, automatic top-up or quota circumvention is permitted. If free inference or Actions capacity is unavailable, stop safely and report the condition.
 
@@ -197,3 +197,40 @@ Not yet activated or end-to-end verified:
 - Automatic GitHub run reconciliation by the AROS Operations Plane and AFNB notification delivery.
 
 The first activation must be a small, explicitly authorised DEV smoke task with a narrow allowed-path list and no production or external side effects. The Project Director must review the infrastructure PR before it is merged to the default branch.
+
+
+## 15. Authorised local workstation execution (activation gated)
+
+The Development Plane may support a local Windows, macOS or Linux workstation as an additional execution target. This is an extension of the Actions runner, not a replacement for it. GitHub Actions remains supported and continues to use ephemeral runners.
+
+**Current status:** design and governance work only. Local execution is not operational or authorised to start merely because this document permits future implementation. Activation requires a reviewed implementation, passing automated acceptance tests, a controlled workstation smoke test, and explicit Project Director approval.
+
+### Mandatory coordination order
+
+Every participating Actions and local runner must use one shared DEV execution lease. The local coordinator must acquire the local OS process lock and shared repository lease before fetching, pulling, changing the worktree, refreshing project instructions, restoring CRCE state or starting OpenCode. If either lock is unavailable, ownership is ambiguous, or the worktree is dirty, fail closed without modifying repository state.
+
+The shared lease must be atomic and include an execution/owner ID, task ID, environment type, base commit, protocol version and UTC heartbeat. Heartbeats must verify ownership. A runner that loses ownership must terminate its managed OpenCode process tree and must not publish. Stale local leases require explicit, auditable recovery; timestamp age alone is not authority to steal a lease.
+
+### Agent and coordinator isolation
+
+OpenCode must not receive GitHub write credentials, the user's GitHub CLI authentication context, shared-lock credentials, publisher credentials or any PROD credentials. The coordinator and trusted publisher must run as separate processes with a deliberately constructed, minimal environment. The agent must not be able to invoke lock acquisition/release or publication operations.
+
+The local trusted publisher may publish only a validated patch to a DEV feature branch and open a PR for review. It must not approve, merge, release, deploy or promote to PROD. A local agent's successful exit is not approval.
+
+### Free-only model policy
+
+Use only currently verified free inference. Optional external providers remain disabled until separately configured and explicitly enabled by the Project Director, with evidence of genuinely independent quota scope and current free-tier terms. No paid model, paid fallback, trial-credit dependency, auto-recharge, account rotation, identity rotation or quota evasion is permitted. Ambiguous quota/rate-limit failures are treated conservatively as provider/account-wide. If no verified free route remains, block and preserve the task.
+
+### Required acceptance evidence before activation
+
+- Deterministic tests prove Actions and local contenders cannot both own the shared lease.
+- Lock acquisition is atomic; heartbeat, fencing, ownership loss, release and stale-lock recovery are tested, including failure injection.
+- No repository synchronisation or CRCE restoration occurs before lock acquisition.
+- Dirty worktrees and unmanaged local OpenCode processes block launch without altering user data.
+- The OpenCode child process cannot read GitHub CLI authentication, coordinator/publisher credentials or production credentials.
+- Executor and publisher code versions are pinned to the reviewed implementation; task worktrees cannot accidentally execute an older base-branch runner.
+- Provider failover tests prove quota-scope isolation and the absence of paid fallback or quota circumvention.
+- Required execution reports, CRCE checkpoints, logs, change summaries, test evidence and always-run fallback diagnostics are preserved.
+- CI passes on supported platforms, followed by a controlled smoke test on one authorised local workstation and one Actions runner.
+
+Until every gate is evidenced and the Project Director explicitly authorises activation, the local runner must remain unavailable for task execution. The existing Actions workflow remains governed by its current permissions and activation gates.
