@@ -29,6 +29,7 @@ This is still a foundation layer. No local OpenCode execution has been activated
 - The local OS lock uses non-blocking file locking and is automatically released by the operating system after process termination.
 - The Actions workflow acquires the shared lock before the agent job, verifies it before agent execution and publication, and marks only its own lock as released in the cleanup job.
 - The workflow must be dispatched from the authorised MVP branch. Agent and publisher checkouts are checked against the exact workflow SHA.
+- CI validates PR completion reports on pull_request events and validates report files changed by push events, so report revisions are checked without requiring a new PR event.
 
 ## Implementation Details
 
@@ -62,7 +63,7 @@ The local process lock uses non-blocking OS file locking. It writes only a PID a
 
 ### GitHub Actions coordination
 
-Updated .github/workflows/opencode-task.yml:
+Updated .github/workflows/ci.yml so changed PR completion reports are validated on push events as well as on pull_request events. Updated .github/workflows/opencode-task.yml:
 - Added a lock job that checks out the workflow revision and acquires the shared DEV lock before the agent job.
 - Requires the workflow to be dispatched from feat/phases-2-8-mvp-integration.
 - Restricts the selectable base branch to that same branch.
@@ -74,6 +75,7 @@ Updated .github/workflows/opencode-task.yml:
 
 ## Files Changed
 
+- .github/workflows/ci.yml
 - .github/workflows/opencode-task.yml
 - documentation/implementation/pr-reports/PR-40-completion-report.md
 - scripts/runner/local_runtime_policy.py
@@ -101,7 +103,7 @@ No local Python test command or workstation smoke test was performed. All test e
 
 The full repository suite contains 202 tests. All 202 passed on Python 3.11, 3.12 and 3.13 in run 52507090192.
 
-An earlier run exposed one defect in a compare-and-swap test double: the test stub rejected the initial base-ref GET instead of the subsequent lock-ref PATCH. The stub was corrected; the final 200-test matrix passed. No production code change was needed to resolve that test-only failure.
+An earlier run exposed one defect in a compare-and-swap test double: the test stub rejected the initial base-ref GET instead of the subsequent lock-ref PATCH. The stub was corrected; the final 202-test matrix passed. No production code change was needed to resolve that test-only failure.
 
 ## Static Analysis and Quality Checks
 
@@ -141,7 +143,7 @@ PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 - Final 200-test matrix, Python 3.11/3.12/3.13: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52506330471
 - Final 202-test matrix including publisher reporting and Git isolation: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52507090192
 
-The later matrix runs were push-triggered, so their PR-only completion-report validation job was skipped. The initial PR-triggered run passed that job for the earlier report revision. The report-validation job was skipped on the latest push-triggered run. The latest report revision therefore still needs the PR-only completion-report validation job to run on a pull_request event.
+The earlier matrix runs were push-triggered and therefore skipped the PR-only completion-report validator. CI has now been updated to validate any completion-report file changed by a push. The next push containing this report revision will exercise that validation path.
 
 ## Known Limitations
 
