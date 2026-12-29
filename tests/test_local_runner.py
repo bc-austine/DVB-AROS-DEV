@@ -208,3 +208,11 @@ def test_monitor_terminates_process_tree_on_keyboard_interrupt(
         run_local.monitor_process(Child(), Lease(), timeout_seconds=120)
 
     assert terminated == [9876]
+
+def test_lock_ownership_boundary_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Lease:
+        def verify(self):
+            raise run_local.SharedLockError("owner changed")
+
+    with pytest.raises(run_local.LocalRunnerError, match="before publisher"):
+        run_local.ensure_lock_owned(Lease(), "publisher")
