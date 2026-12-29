@@ -27,6 +27,8 @@ _RUNNER_ROOT = Path(__file__).resolve().parents[2]
 if str(_RUNNER_ROOT) not in sys.path:
     sys.path.insert(0, str(_RUNNER_ROOT))
 
+from scripts.runner import local_runtime_policy as local_runtime_policy_module  # noqa: E402
+from scripts.runner import shared_lock as shared_lock_module  # noqa: E402
 from scripts.runner.local_runtime_policy import (  # noqa: E402
     PINNED_OPENCODE_VERSION,
     LocalRuntimePolicyError,
@@ -95,7 +97,7 @@ def validate_task_scope(task_id: str, allowed_paths: list[str], max_files: int) 
         if not isinstance(raw, str) or not raw or "\\" in raw:
             raise LocalRunnerError("Allowed paths must be non-empty repository-relative patterns.")
         path = PurePosixPath(raw)
-        if path.is_absolute() or ".." in path.parts:
+        if path.is_absolute() or ".." in path.parts or path.as_posix() in {".", ""}:
             raise LocalRunnerError("Allowed paths must not escape the repository.")
         safe_paths.append(path.as_posix())
     return tuple(dict.fromkeys(safe_paths))
@@ -270,18 +272,24 @@ def monitor_process(
 ) -> int:
     deadline = time.monotonic() + timeout_seconds
     next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
-    while child.poll() is None:
-        if time.monotonic() >= deadline:
-            terminate_process_tree(child)
-            return 124
-        if time.monotonic() >= next_heartbeat:
-            try:
-                lease.heartbeat()
-            except SharedLockError:
+    try:
+        while child.poll() is None:
+            if time.monotonic() >= deadline:
                 terminate_process_tree(child)
-                raise LocalRunnerError("Shared lock ownership was lost; managed process tree terminated.")
-            next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
-        time.sleep(1)
+                return 124
+            if time.monotonic() >= next_heartbeat:
+                try:
+                    lease.heartbeat()
+                except SharedLockError:
+                    terminate_process_tree(child)
+                    raise LocalRunnerError(
+                        "Shared lock ownership was lost; managed process tree terminated."
+                    )
+                next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
+            time.sleep(1)
+    except BaseException:
+        terminate_process_tree(child)
+        raise
     return child.returncode or 0
 
 
@@ -385,6 +393,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     output_root = ensure_outside_workspace(args.output_root, workspace)
     worktree_root = ensure_outside_workspace(args.worktree_root, workspace)
     isolated_home_root = ensure_outside_workspace(args.isolated_home_root, workspace)
+    lock_path = ensure_outside_workspace(args.lock_path, workspace)
     output_dir: Path | None = None
     task_worktree: Path | None = None
     runtime_worktree: Path | None = None
@@ -393,7 +402,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     preserve_worktrees = False
     published = False
 
-    local_lock = LocalProcessLock(args.lock_path.expanduser())
+    local_lock = LocalProcessLock(lock_path)
     lease = GlobalLease(REPOSITORY, execution_id, args.task_id, args.base_branch)
     local_lock.acquire()
     try:
@@ -436,10 +445,14 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
 
             _add_worktree(workspace, runtime_worktree, base_commit)
             bundle = verify_runtime_bundle(runtime_worktree, base_commit)
-            running_coordinator = Path(__file__).resolve()
-            if running_coordinator.read_bytes() != bundle.coordinator.read_bytes():
+            running_sources = (
+                (Path(__file__).resolve(), bundle.coordinator),
+                (Path(local_runtime_policy_module.__file__).resolve(), bundle.policy),
+                (Path(shared_lock_module.__file__).resolve(), bundle.lock),
+            )
+            if any(source.read_bytes() != pinned.read_bytes() for source, pinned in running_sources):
                 raise RuntimeBundleError(
-                    "Running coordinator differs from the immutable coordinator in the pinned runtime bundle."
+                    "Running coordinator, policy or lock code differs from the immutable runtime bundle."
                 )
 
             _add_worktree(workspace, task_worktree, base_commit)
@@ -585,7 +598,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             for worktree in (task_worktree, publisher_worktree, runtime_worktree):
                 _remove_worktree(workspace, worktree)
             return 0 if agent_exit == 0 else 1
-        except Exception as exc:
+        except BaseException as exc:
             if output_dir is not None:
                 preserve_worktrees = preserve_worktrees or any(
                     path is not None and path.exists()
@@ -595,7 +608,13 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     output_dir,
                     execution_id=execution_id,
                     task_id=args.task_id,
-                    status="blocked" if isinstance(exc, (SharedLockBusy, LocalRuntimePolicyError)) else "failed",
+                    status=(
+                        "interrupted"
+                        if isinstance(exc, KeyboardInterrupt)
+                        else "blocked"
+                        if isinstance(exc, (SharedLockBusy, LocalRuntimePolicyError))
+                        else "failed"
+                    ),
                     reason=type(exc).__name__,
                     base_commit=base_commit,
                 )
@@ -621,8 +640,13 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
         local_lock.release()
 
 
+def _termination_signal(signum: int, frame: Any) -> None:
+    raise KeyboardInterrupt(f"Received termination signal {signum}")
+
+
 def main() -> int:
     args = parse_args()
+    signal.signal(signal.SIGTERM, _termination_signal)
     try:
         validate_dev_base_ref(args.base_branch)
         allowed_paths = validate_task_scope(args.task_id, args.allowed_path, args.max_files)
@@ -653,7 +677,10 @@ def main() -> int:
             )
             return 0
         return run_local(args, workspace, allowed_paths)
-    except (LocalRunnerError, LocalRuntimePolicyError, RuntimeBundleError, SharedLockError) as exc:
+    except KeyboardInterrupt:
+        print("Local runner interrupted; managed child processes were stopped.", file=sys.stderr)
+        return 130
+    except (LocalRunnerError, LocalRuntimePolicyError, RuntimeBundleError, SharedLockError, OSError) as exc:
         print(f"Local runner stopped safely: {exc}", file=sys.stderr)
         return 2
 
