@@ -125,6 +125,7 @@ def test_agent_environment_rejects_symlink_escape(tmp_path: Path) -> None:
 
 def test_opencode_version_policy_accepts_only_the_pinned_cli() -> None:
     assert validate_opencode_version("2.7.0") == "2.7.0"
+    assert validate_opencode_version("v2.7.0") == "2.7.0"
     assert validate_opencode_version("opencode version 2.7.0") == "2.7.0"
     for version in ("2.6.4", "2.7.1", "2.7.0-rc.1", "v2.7.01", ""):
         with pytest.raises(LocalRuntimePolicyError):
