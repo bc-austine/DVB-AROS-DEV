@@ -31,7 +31,7 @@ def test_build_sandbox_command_binds_only_task_workspace_and_isolated_home(
     assert "--ro-bind" in command
     assert str(workspace.resolve()) in command
     assert str(home.resolve()) in command
-    assert "/workspace" in command
+    assert "/var/tmp/dvbaros-workspace" in command
     assert "/home/runner" in command
     assert "--clearenv" in command
     assert "AROS_SANDBOXED" in command
@@ -143,7 +143,7 @@ def test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts(
             workspace=workspace,
             isolated_home=isolated_home,
             bwrap_path=bwrap,
-            opencode_path=sys.executable,
+            opencode_path=shutil.which("python3"),
         )
         result = subprocess.run(
             command,
