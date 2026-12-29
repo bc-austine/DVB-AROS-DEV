@@ -85,6 +85,8 @@ def activation_is_authorised(activate: bool, approval_reference: str) -> bool:
 def validate_task_scope(task_id: str, allowed_paths: list[str], max_files: int) -> tuple[str, ...]:
     if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
         raise LocalRunnerError("Task ID must use letters, numbers, dot, underscore or hyphen (max 64).")
+    if not re.sub(r"[^A-Za-z0-9._-]+", "-", task_id).strip("-._"):
+        raise LocalRunnerError("Task ID cannot form a safe checkpoint or branch name.")
     if max_files < 1 or not allowed_paths:
         raise LocalRunnerError("A positive file limit and at least one allowed path are required.")
     safe_paths: list[str] = []
@@ -509,7 +511,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 raise LocalRunnerError("Pinned OpenCode CLI is not available on PATH.") from exc
             validate_opencode_version(version_result.stdout + "\n" + version_result.stderr)
 
-            task_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", args.task_id).strip("-._")[:48] or "task"
+            task_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", args.task_id).strip("-._")[:48]
             task_branch = f"aros/local/{task_slug}-{execution_id[:8]}"
             write_json(
                 output_dir / "local-coordinator-start.json",
