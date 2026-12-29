@@ -140,6 +140,15 @@ def ensure_outside_workspace(path: Path, workspace: Path) -> Path:
     raise LocalRunnerError("Runner state and worktree directories must be outside the repository checkout.")
 
 
+def validate_state_roots(*roots: Path) -> tuple[Path, ...]:
+    resolved = tuple(root.expanduser().resolve() for root in roots)
+    for index, first in enumerate(resolved):
+        for second in resolved[index + 1 :]:
+            if first == second or first in second.parents or second in first.parents:
+                raise LocalRunnerError("Output, worktree and isolated-home roots must be separate directories.")
+    return resolved
+
+
 def write_json(path: Path, value: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -395,6 +404,11 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     output_root = ensure_outside_workspace(args.output_root, workspace)
     worktree_root = ensure_outside_workspace(args.worktree_root, workspace)
     isolated_home_root = ensure_outside_workspace(args.isolated_home_root, workspace)
+    output_root, worktree_root, isolated_home_root = validate_state_roots(
+        output_root,
+        worktree_root,
+        isolated_home_root,
+    )
     lock_path = ensure_outside_workspace(
         Path.home() / ".dvbaros" / "locks" / "opencode.lock",
         workspace,
