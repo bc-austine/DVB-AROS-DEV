@@ -77,6 +77,8 @@ def prepare_isolated_home(home: Path) -> dict[str, str]:
         "data": root / "data",
         "cache": root / "cache",
         "state": root / "state",
+        "tmp": root / "tmp",
+        "runtime": root / "runtime",
     }
     for directory in directories.values():
         directory.mkdir(parents=True, exist_ok=True)
@@ -88,7 +90,7 @@ def build_agent_environment(
     isolated_home: Mapping[str, str],
 ) -> dict[str, str]:
     """Build a minimal environment with no inherited user or service credentials."""
-    required = {"home", "config", "data", "cache", "state"}
+    required = {"home", "config", "data", "cache", "state", "tmp", "runtime"}
     if not required.issubset(isolated_home):
         raise LocalRuntimePolicyError("Isolated OpenCode home is incomplete.")
 
@@ -136,6 +138,10 @@ def build_agent_environment(
             "XDG_DATA_HOME": isolated_home["data"],
             "XDG_CACHE_HOME": isolated_home["cache"],
             "XDG_STATE_HOME": isolated_home["state"],
+            "XDG_RUNTIME_DIR": isolated_home["runtime"],
+            "TMP": isolated_home["tmp"],
+            "TEMP": isolated_home["tmp"],
+            "TMPDIR": isolated_home["tmp"],
             "APPDATA": isolated_home["config"],
             "LOCALAPPDATA": isolated_home["data"],
             "GH_CONFIG_DIR": str(Path(isolated_home["config"]) / "gh"),
