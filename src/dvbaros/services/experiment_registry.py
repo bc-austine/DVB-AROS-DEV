@@ -95,25 +95,25 @@ class ExperimentRegistryService:
             self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
             return self._repository.get_or_raise(experiment_id,connection=connection)
     def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
-        with self._repository.transaction() as connection:
-            record=self._repository.get_or_raise(experiment_id,connection=connection)
+        with self._unit_of_work.transaction() as tx:
+            record=tx.experiments.get_or_raise(experiment_id)
             if record.archived_at is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
             if record.specification.status is ExperimentStatus.PLANNED or record.started_at is None:
                 raise ExperimentLifecycleError("pre-run evidence must be recorded separately; experiment execution has not started")
-            existing=self._repository.get_result(experiment_id,connection=connection)
+            existing=tx.experiments.get_result(experiment_id)
             if existing is None:raise ExperimentLifecycleError("experiment result record is missing")
-            result=self._upsert_result(record,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=existing.created_at,connection=connection)
+            result=self._upsert_result(record,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=existing.created_at,repository=tx.experiments)
             if metadata:
                 evidence_metadata=dict(record.evidence_metadata);evidence_metadata.update(metadata)
-                self._repository.update_evidence_metadata(experiment_id,evidence_metadata,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value},connection=connection)
+                tx.experiments.update_evidence_metadata(experiment_id,evidence_metadata)
+            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id=actor_id,entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value})
             return result
     def archive(self,experiment_id:str,*,actor_id:str,reason:str,request_id:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
         if safe_reason=="not provided":raise ValueError("archiving an experiment requires a reason")
         if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id):
             raise ApprovalDeniedError("experiment archival requires a matching recorded approval")
-        with self._database.transaction() as connection:
-            record=self._repository.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id},connection=connection)
-            return self._repository.get_or_raise(experiment_id,connection=connection)
+        with self._unit_of_work.transaction() as tx:
+            record=tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
+            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id})
+            return tx.experiments.get_or_raise(experiment_id)
