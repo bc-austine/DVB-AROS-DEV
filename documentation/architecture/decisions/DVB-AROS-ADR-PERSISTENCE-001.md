@@ -1,7 +1,7 @@
 # DVB-AROS Persistence Portability Architecture Decision Record
 
 - **Document ID:** DVB-AROS-ADR-PERSISTENCE-001
-- **Status:** Proposed — Project Director decision required
+- **Status:** Accepted — Project Director approval recorded 29 December 2026
 - **Date:** 29 December 2026
 - **Scope:** DEV architecture; no production change
 - **Related work:** Research Project Management (PR #43); Project Director API Slice 1A/1B (PR #45)
