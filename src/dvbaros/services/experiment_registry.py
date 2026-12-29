@@ -81,7 +81,7 @@ class ExperimentRegistryService:
                 self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,connection=connection)
             self._audit.record(event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None},connection=connection)
             return self._repository.get_or_raise(experiment_id,connection=connection)
-    def record_evidence(self,experiment_id:str,*,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
+    def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
         with self._repository.transaction() as connection:
             record=self._repository.get_or_raise(experiment_id,connection=connection)
             if record.archived_at is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
@@ -93,7 +93,7 @@ class ExperimentRegistryService:
             if metadata:
                 evidence_metadata=dict(record.evidence_metadata);evidence_metadata.update(metadata)
                 self._repository.update_evidence_metadata(experiment_id,evidence_metadata,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id="experiment-evidence-service",actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value},connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value},connection=connection)
             return result
     def archive(self,experiment_id:str,*,actor_id:str,reason:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
