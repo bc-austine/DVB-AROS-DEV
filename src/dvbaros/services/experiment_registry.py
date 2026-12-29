@@ -50,9 +50,12 @@ class ExperimentRegistryService:
     def get_or_raise(self,experiment_id:str)->ExperimentRecord:return self._repository.get_or_raise(experiment_id)
     def list(self,*,status:ExperimentStatus|str|None=None,dataset_reference:str|None=None,dataset_version:str|None=None,environment_id:str|None=None,limit:int=100,offset:int=0)->list[ExperimentRecord]:
         return self._repository.list(status=status,dataset_reference=dataset_reference,dataset_version=dataset_version,environment_id=environment_id,limit=limit,offset=offset)
-    def update(self,record:ExperimentRecord)->ExperimentRecord:
+    def update(self,record:ExperimentRecord,*,actor_id:str,reason:str)->ExperimentRecord:
         self._validate_dataset_binding(record.specification)
-        return self._repository.update(record)
+        with self._database.transaction() as connection:
+            updated=self._repository.update(record,connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_UPDATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=record.specification.id,metadata={"reason":_safe_reason(reason)},connection=connection)
+        return updated
     def _upsert_result(self,record:ExperimentRecord,*,metrics:dict[str,int|float|str]|None,evidence_locations:Sequence[str]|None,metadata:dict[str,Any]|None,verification_status:VerificationStatus,verified_by:str|None,created_at:datetime,connection)->ExperimentResult:
         if record.started_at is None:raise ExperimentLifecycleError("an experiment result requires an actual execution start")
         existing=self._repository.get_result(record.specification.id,connection=connection)
@@ -90,6 +93,7 @@ class ExperimentRegistryService:
             if metadata:
                 evidence_metadata=dict(record.evidence_metadata);evidence_metadata.update(metadata)
                 self._repository.update_evidence_metadata(experiment_id,evidence_metadata,connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_EVIDENCE_RECORDED,actor_id="experiment-evidence-service",actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"metric_keys":sorted(metrics),"evidence_location_count":len(evidence_locations),"verification_status":verification_status.value},connection=connection)
             return result
     def archive(self,experiment_id:str,*,actor_id:str,reason:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
