@@ -149,9 +149,9 @@ jobs:
         run: |
           set -euo pipefail
           home="${RUNNER_TEMP}/opencode-home"
-          mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/config/gh"
+          mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/tmp" "$home/config/gh"
           : > "$home/gitconfig"
-          chmod 700 "$home" "$home/config" "$home/data" "$home/cache" "$home/state"
+          chmod 700 "$home" "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/tmp"
           chmod 600 "$home/gitconfig"
           {
             echo "HOME=$home"
@@ -160,6 +160,10 @@ jobs:
             echo "XDG_DATA_HOME=$home/data"
             echo "XDG_CACHE_HOME=$home/cache"
             echo "XDG_STATE_HOME=$home/state"
+            echo "XDG_RUNTIME_DIR=$home/runtime"
+            echo "TMP=$home/tmp"
+            echo "TEMP=$home/tmp"
+            echo "TMPDIR=$home/tmp"
             echo "GH_CONFIG_DIR=$home/config/gh"
             echo "GIT_CONFIG_GLOBAL=$home/gitconfig"
             echo "GIT_CONFIG_NOSYSTEM=1"
