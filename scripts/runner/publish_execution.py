@@ -131,7 +131,7 @@ def build_pr_completion_report(
 
 {report.summary}
 
-Task `{task_id}` was implemented by OpenCode on an ephemeral GitHub Actions runner and submitted as a pull request for independent review.
+Task `{task_id}` was implemented by OpenCode on an {execution_environment} and submitted as a pull request for independent review.
 
 ## Objectives and Scope
 
@@ -153,7 +153,7 @@ The validated patch changed the following repository files:
 
 ## Architecture and Design Decisions
 
-The agent ran on an ephemeral `ubuntu-latest` runner. A separate publisher job applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
+The agent ran on an {execution_environment}. A separate trusted publisher process applied the validated patch, saved the checkpoint and created this PR for independent review. The publisher did not execute code supplied by the agent.
 
 ## Tests Executed
 
@@ -475,7 +475,7 @@ def main() -> int:
             f"documentation/implementation/pr-reports/PR-{pr_number}-completion-report.md"
         )
         repository = os.environ.get("GITHUB_REPOSITORY", "bc-austine/DVB-AROS-DEV")
-        run_url = f"https://github.com/{repository}/actions/runs/{report.github_run_id}"
+        run_url = (\n            f"https://github.com/{repository}/actions/runs/{report.github_run_id}"\n            if report.github_run_id\n            else "Authorised local workstation execution; no GitHub Actions run URL."\n        )
         pr_report_path.parent.mkdir(parents=True, exist_ok=True)
         pr_report_path.write_text(
             build_pr_completion_report(
