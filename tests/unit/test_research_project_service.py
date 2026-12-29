@@ -92,3 +92,18 @@ def test_project_audit_uses_injected_audit_service_providers(mvp_harness):
     assert len(events) == 1
     assert events[0].id == "deterministic-project-audit"
     assert events[0].occurred_at == NOW
+
+def test_project_approval_is_checked_inside_mutation_transaction(mvp_harness,test_director_principal,monkeypatch):
+    service=_service(mvp_harness)
+    service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Bounded",actor_id="director")
+    service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
+    request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_ACTIVATION,"project-1",test_director_principal)
+    original=mvp_harness.approvals.authorize_gated_action
+    observed=[]
+    def tracked(**kwargs):
+        observed.append(mvp_harness.database.current_connection)
+        return original(**kwargs)
+    monkeypatch.setattr(mvp_harness.approvals,"authorize_gated_action",tracked)
+    active=service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate",request_id=request)
+    assert active.status is ResearchProjectStatus.ACTIVE
+    assert len(observed)==1 and observed[0] is not None
