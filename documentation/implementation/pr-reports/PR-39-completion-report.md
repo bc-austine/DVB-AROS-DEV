@@ -47,7 +47,7 @@ The HP ProBook 450 G6 under WSL is the intended first local workstation for late
 - Compared the feature branch with `feat/phases-2-8-mvp-integration` before opening the PR: 3 commits ahead, 0 behind.
 - Rechecked the branch after final documentation edits; the PR branch remains based on the target integration branch.
 
-No Python tests, shell tests, workflow tests or local workstation tests were run because this PR changes documentation only.
+No Python application tests, shell tests or local workstation tests were run because this PR changes documentation only. GitHub Actions Phase 1 CI did run on the final PR head commit and completed successfully (run 52502960204). This is repository CI evidence, not validation of the local runner.
 
 ## Test Results
 
@@ -63,7 +63,7 @@ No secrets, credentials, tokens, API keys or environment files were added. No wo
 
 ## CI/CD Evidence
 
-This is a documentation-only PR. No CI result is represented as having run or passed. Any repository-required checks will be reported from the actual GitHub PR checks when available.
+This is a documentation-only PR. GitHub Actions Phase 1 CI completed successfully on final head commit `08073b39ba3e6d14c61488f5d4939362a0ff7478`: [run 52502960204](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52502960204). This check validates the repository's Phase 1 CI workflow only; it does not exercise the proposed local runtime or its acceptance gates.
 
 ## Known Limitations
 
