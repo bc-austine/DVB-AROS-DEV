@@ -1,0 +1,111 @@
+"""Transaction-scoped composition for dataset catalogue and research associations.
+
+Dataset versions are immutable. This adapter binds catalogue and association
+repositories to one owned SQLite transaction and invalidates every view on exit.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Iterator
+
+from dvbaros.persistence.database import Database
+from dvbaros.persistence.ports import (
+    AuditEventRepositoryPort,
+    DatasetRecordRepositoryPort,
+    DatasetVersionRepositoryPort,
+    ProjectDatasetLinkRepositoryPort,
+    QuestionDatasetLinkRepositoryPort,
+)
+
+
+class _BoundDatasetRepository:
+    def __init__(self, repository, connection, active: list[bool]) -> None:
+        self._repository = repository
+        self._connection = connection
+        self._active = active
+
+    def _call(self, method: str, *args, **kwargs):
+        if not self._active[0]:
+            raise RuntimeError("transaction-bound dataset repository used after transaction exit")
+        return getattr(self._repository, method)(
+            *args, **kwargs, connection=self._connection
+        )
+
+    def add(self, record):
+        return self._call("add", record)
+
+    def get(self, record_id: str):
+        return self._call("get", record_id)
+
+    def get_or_raise(self, record_id: str):
+        return self._call("get_or_raise", record_id)
+
+    def list_for_parent(self, parent_id: str, *, limit: int = 100, offset: int = 0):
+        return self._call("list_for_parent", parent_id, limit=limit, offset=offset)
+
+    def update(self, record):
+        # DatasetVersionRepository rejects updates; new versions must be registered.
+        return self._call("update", record)
+
+
+class _BoundAuditEvents:
+    def __init__(self, repository, connection, active: list[bool]) -> None:
+        self._repository = repository
+        self._connection = connection
+        self._active = active
+
+    def append(self, event):
+        if not self._active[0]:
+            raise RuntimeError("transaction-bound audit repository used after transaction exit")
+        return self._repository.append(event, connection=self._connection)
+
+
+@dataclass(frozen=True)
+class DatasetDomainTransaction:
+    dataset_records: _BoundDatasetRepository
+    dataset_versions: _BoundDatasetRepository
+    project_dataset_links: _BoundDatasetRepository
+    question_dataset_links: _BoundDatasetRepository
+    audit_events: _BoundAuditEvents
+
+
+class SQLiteDatasetDomainUnitOfWork:
+    """Bind dataset catalogue, immutable versions and research links atomically."""
+
+    def __init__(
+        self,
+        database: Database,
+        *,
+        dataset_records: DatasetRecordRepositoryPort,
+        dataset_versions: DatasetVersionRepositoryPort,
+        project_dataset_links: ProjectDatasetLinkRepositoryPort,
+        question_dataset_links: QuestionDatasetLinkRepositoryPort,
+        audit_events: AuditEventRepositoryPort,
+    ) -> None:
+        self._database = database
+        self._repositories = {
+            "dataset_records": dataset_records,
+            "dataset_versions": dataset_versions,
+            "project_dataset_links": project_dataset_links,
+            "question_dataset_links": question_dataset_links,
+        }
+        self._audit_events = audit_events
+
+    @contextmanager
+    def transaction(self) -> Iterator[DatasetDomainTransaction]:
+        active = [True]
+        try:
+            with self._database.transaction() as connection:
+                views = {
+                    name: _BoundDatasetRepository(repository, connection, active)
+                    for name, repository in self._repositories.items()
+                }
+                yield DatasetDomainTransaction(
+                    **views,
+                    audit_events=_BoundAuditEvents(
+                        self._audit_events, connection, active
+                    ),
+                )
+        finally:
+            active[0] = False
