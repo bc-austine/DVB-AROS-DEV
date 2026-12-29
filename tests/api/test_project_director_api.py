@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 
 from dvbaros.api.app import create_app
+from dvbaros.domain.enums import ResearchProjectStatus
 from dvbaros.domain.research_project import ResearchProject
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
@@ -64,7 +65,7 @@ def test_portfolio_reports_persisted_status_counts_and_recent_projects(tmp_path)
         domain="engineering",
         owner_id="director",
         scope="Planning scope",
-        status=__import__("dvbaros.domain.enums", fromlist=["ResearchProjectStatus"]).ResearchProjectStatus.PLANNING,
+        status=ResearchProjectStatus.PLANNING,
     ))
     seed_database.close()
 
