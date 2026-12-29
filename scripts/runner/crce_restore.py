@@ -210,7 +210,11 @@ def _validate_candidate(
         agent_result_path = f"{checkpoint_dir}/agent-result.json"
         bundle = _read_json(workspace, remote_ref, bundle_path)
         report = _read_json(workspace, remote_ref, report_path)
-        agent_result = _read_json(workspace, remote_ref, agent_result_path)
+        agent_result = (
+            _read_json(workspace, remote_ref, agent_result_path)
+            if agent_result_path in paths
+            else {"status": "missing_or_invalid"}
+        )
 
         checkpoint = bundle.get("checkpoint")
         metadata = checkpoint.get("metadata") if isinstance(checkpoint, dict) else None
@@ -232,7 +236,11 @@ def _validate_candidate(
             or report.get("status") != checkpoint_data.get("status")
         ):
             raise CRCERestoreError("Execution report identity or status does not match its checkpoint.")
-        if agent_result.get("status") not in {*_ALLOWED_RESUME_STATUSES, "missing_or_invalid"}:
+        if agent_result.get("status") not in {
+            *_ALLOWED_RESUME_STATUSES,
+            "completed",
+            "missing_or_invalid",
+        }:
             raise CRCERestoreError("Checkpoint agent-result status is invalid.")
 
         changed_files = checkpoint_data.get("changed_files")
