@@ -113,11 +113,11 @@ class ResearchMilestoneService:
             pending.extend(link.depends_on_milestone_id for link in self._dependencies.list_for_parent(current,connection=connection))
         return False
     def add_dependency(self,milestone_id:str,predecessor_id:str,*,actor_id:str)->MilestoneDependency:
-        item=MilestoneDependency(id=self._id(),milestone_id=milestone_id,depends_on_milestone_id=predecessor_id,created_at=self._clock(),created_by=actor_id)
         with self._database.transaction() as c:
             milestone=self._milestones.get_or_raise(milestone_id,connection=c);predecessor=self._milestones.get_or_raise(predecessor_id,connection=c)
             if milestone.project_id!=predecessor.project_id:raise ValueError("milestone dependencies must remain within one project")
             if self._has_path(predecessor_id,milestone_id,connection=c):raise ValueError("milestone dependency would create a cycle")
+            item=MilestoneDependency(id=self._id(),milestone_id=milestone_id,depends_on_milestone_id=predecessor_id,created_at=self._clock(),created_by=actor_id)
             self._dependencies.add(item,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_MILESTONE_DEPENDENCY_ADDED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_milestone",entity_id=milestone_id,metadata={"predecessor_id":predecessor_id},connection=c)
         return item
