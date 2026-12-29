@@ -38,7 +38,6 @@ from scripts.runner.local_runtime_policy import (  # noqa: E402
     validate_opencode_version,
 )
 from scripts.runner.runtime_bundle import (  # noqa: E402
-    RuntimeBundle,
     RuntimeBundleError,
     verify_runtime_bundle,
 )
