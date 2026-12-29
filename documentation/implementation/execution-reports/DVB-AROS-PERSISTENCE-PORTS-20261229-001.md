@@ -41,7 +41,7 @@ Repository classes still use SQLite SQL, sqlite3 rows and SQLite error mapping. 
 
 ## Failure diagnostics
 
-No test result is claimed before CI. Any CI failure must be inspected from its job logs and repaired on this branch before further phases are started.
+Initial CI identified an invalid import: ContextManager was imported from collections.abc, where it is not available on the supported Python versions. The import was corrected to typing.ContextManager. The first PR validation also failed because the completion report filename did not match the required PR-47-completion-report.md convention; the report was renamed to the required path. Fresh CI after these corrections is required.
 
 ## Governance and production impact
 
