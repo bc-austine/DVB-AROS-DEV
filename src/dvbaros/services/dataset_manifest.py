@@ -89,10 +89,17 @@ class DatasetRegistryService:
             if self._audit:
                 self._audit.record(event_type=AuditEventType.DATASET_RECORD_CREATED,actor_id=record.created_by,actor_type=AuditActorType.UNKNOWN,entity_type="dataset_record",entity_id=record.id,metadata={"domain":record.domain},connection=connection)
         return record
-    def register_version(self,*,dataset_id:str,version:str,manifest:dict[str,Any],manifest_schema_version:int,actor_id:str,source_reference:str|None=None,licence:str|None=None,retrieved_at:datetime|None=None)->DatasetVersion:
-        if manifest.get("schema_version") not in (None,manifest_schema_version):
+    def register_version(self,*,dataset_id:str,version:str,manifest:DatasetManifest,manifest_schema_version:int,actor_id:str,source_reference:str|None=None,licence:str|None=None,retrieved_at:datetime|None=None)->DatasetVersion:
+        """Register only a complete, validated DatasetManifest at the persistence boundary."""
+        if not isinstance(manifest,DatasetManifest):
+            raise TypeError("manifest must be a validated DatasetManifest")
+        manifest=DatasetManifest.model_validate(manifest.model_dump(mode="python"))
+        if manifest.dataset_id!=dataset_id or manifest.version!=version:
+            raise ValueError("manifest dataset identity and version must match registration arguments")
+        if manifest.schema_version!=manifest_schema_version:
             raise ValueError("manifest schema_version does not match registration contract")
-        canonical=canonical_manifest_json(manifest)
+        manifest_data=manifest.model_dump(mode="json")
+        canonical=canonical_manifest_json(manifest_data)
         digest=hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         record=DatasetVersion(id=self._id_factory(),dataset_id=dataset_id,version=version,manifest_schema_version=manifest_schema_version,manifest_digest=digest,manifest_json=canonical,source_reference=source_reference,licence=licence,retrieved_at=retrieved_at,integrity_status=DatasetIntegrityStatus.REGISTERED,created_at=self._clock(),created_by=actor_id)
         with self._database.transaction() as connection:
@@ -131,7 +138,7 @@ class DatasetRegistryService:
         if existing is None:self.create_dataset(record)
         elif existing.title!=record.title or existing.domain!=record.domain:
             raise ValueError("registered dataset identity does not match the manifest record")
-        return self.register_version(dataset_id=record.id,version=manifest.version,manifest=manifest.model_dump(mode="json"),manifest_schema_version=manifest.schema_version,actor_id=actor_id,source_reference=manifest.source_provider,licence=manifest.licence,retrieved_at=manifest.retrieval_timestamp)
+        return self.register_version(dataset_id=record.id,version=manifest.version,manifest=manifest,manifest_schema_version=manifest.schema_version,actor_id=actor_id,source_reference=manifest.source_provider,licence=manifest.licence,retrieved_at=manifest.retrieval_timestamp)
     def verify_local_manifest(self,*,dataset_version_id:str,manifest:DatasetManifest,root:str,actor_id:str):
         """Verify a local dataset tree against the persisted immutable manifest."""
         version=self._versions.get_or_raise(dataset_version_id)

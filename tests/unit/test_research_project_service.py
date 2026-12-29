@@ -46,3 +46,12 @@ def test_repository_filtering_and_duplicate_rejection(mvp_harness):
     repo=ResearchProjectRepository(mvp_harness.database)
     assert repo.list(status=ResearchProjectStatus.DRAFT,owner_id="director")==[project]
     with pytest.raises(DuplicateRecordError):repo.add(project)
+
+
+def test_repository_rejects_unapproved_project_content_mutation(mvp_harness):
+    service=_service(mvp_harness)
+    project=service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Old",actor_id="director")
+    repository=ResearchProjectRepository(mvp_harness.database)
+    with pytest.raises(ValueError):repository.update(project.model_copy(update={"scope":"Bypassed"}))
+    with pytest.raises(ValueError):repository.update(project.model_copy(update={"owner_id":"attacker"}))
+    assert repository.get_or_raise(project.id).scope=="Old"

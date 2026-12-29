@@ -35,12 +35,13 @@ def test_dataset_registry_persists_immutable_version_and_verifies_digest(tmp_pat
     path=tmp_path/"datasets.sqlite3";db=Database(path);db.initialize()
     records=DatasetRecordRepository(db);versions=DatasetVersionRepository(db)
     service=DatasetRegistryService(db,records,versions,id_factory=lambda:"dv1",clock=lambda:NOW)
-    records.add(DatasetRecord(id="d1",title="Dataset",description="Offline fixture",domain="computing",created_by="director",created_at=NOW))
-    manifest={"schema_version":1,"files":[{"path":"sample.csv","size":12,"sha256":"a"*64}]}
-    version=service.register_version(dataset_id="d1",version="1",manifest=manifest,manifest_schema_version=1,actor_id="director")
+    manifest=DatasetManifest.model_validate(make_payload(dataset_id="DS-PUBLIC-001"))
+    record=DatasetRecord(id=manifest.dataset_id,title=manifest.title,description=manifest.provenance,domain="computing",created_by="director",created_at=NOW)
+    version=service.register_manifest(record=record,manifest=manifest,actor_id="director")
     assert versions.get("dv1")==version
-    assert service.verify_manifest("dv1",manifest)["matches"] is True
-    assert service.verify_manifest("dv1",{"schema_version":1,"files":[]})["matches"] is False
+    assert service.verify_manifest("dv1",manifest.model_dump(mode="json"))["matches"] is True
+    changed=manifest.model_dump(mode="json");changed["title"]="Changed title"
+    assert service.verify_manifest("dv1",changed)["matches"] is False
     db.close()
     reopened=Database(path);reopened.initialize()
     assert DatasetVersionRepository(reopened).get("dv1").manifest_digest==version.manifest_digest
@@ -48,10 +49,13 @@ def test_dataset_registry_persists_immutable_version_and_verifies_digest(tmp_pat
 
 def test_dataset_registry_rejects_manifest_version_mismatch(memory_database):
     records=DatasetRecordRepository(memory_database);versions=DatasetVersionRepository(memory_database)
-    records.add(DatasetRecord(id="d1",title="Dataset",description="Offline fixture",domain="computing",created_by="director",created_at=NOW))
+    manifest=DatasetManifest.model_validate(make_payload())
+    records.add(DatasetRecord(id=manifest.dataset_id,title=manifest.title,description=manifest.provenance,domain="computing",created_by="director",created_at=NOW))
     service=DatasetRegistryService(memory_database,records,versions,clock=lambda:NOW)
     with pytest.raises(ValueError):
-        service.register_version(dataset_id="d1",version="1",manifest={"schema_version":2},manifest_schema_version=1,actor_id="director")
+        service.register_version(dataset_id=manifest.dataset_id,version=manifest.version,manifest=manifest,manifest_schema_version=2,actor_id="director")
+    with pytest.raises(TypeError):
+        service.register_version(dataset_id=manifest.dataset_id,version=manifest.version,manifest=manifest.model_dump(mode="json"),manifest_schema_version=1,actor_id="director")
 
     
 def test_dataset_versions_can_be_linked_to_projects_and_questions_with_audit(memory_database):
@@ -61,9 +65,10 @@ def test_dataset_versions_can_be_linked_to_projects_and_questions_with_audit(mem
     audit=AuditService(memory_database)
     projects.add(ResearchProject(id="p",title="Study",summary="Summary",domain="computing",owner_id="owner",scope="Scope"))
     questions.add(ResearchQuestion(id="q",project_id="p",question="Why?",rationale="Need answer"))
-    records.add(DatasetRecord(id="d",title="Dataset",description="Fixture",domain="computing",created_by="owner"))
+    manifest=DatasetManifest.model_validate(make_payload(dataset_id="DS-LINK-001"))
+    records.add(DatasetRecord(id=manifest.dataset_id,title="Dataset",description="Fixture",domain="computing",created_by="owner"))
     service=DatasetRegistryService(memory_database,records,versions,projects=projects,questions=questions,project_links=project_links,question_links=question_links,audit=audit,id_factory=iter(["dv","pd","qd"]).__next__)
-    version=service.register_version(dataset_id="d",version="1",manifest={"schema_version":1,"files":[]},manifest_schema_version=1,actor_id="owner")
+    version=service.register_manifest(record=records.get_or_raise(manifest.dataset_id),manifest=manifest,actor_id="owner")
     project_link=service.link_to_project(project_id="p",dataset_version_id=version.id,purpose="primary analysis input",actor_id="owner",provenance={"source":"approved dataset catalogue"})
     question_link=service.link_to_question(question_id="q",dataset_version_id=version.id,purpose="evidence for question",actor_id="owner")
     assert project_links.list_for_parent("p")==[project_link]
