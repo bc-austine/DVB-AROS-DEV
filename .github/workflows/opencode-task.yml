@@ -19,12 +19,11 @@ on:
       base_ref:
         description: "Target base branch"
         required: true
-        default: "infra/opencode-github-actions-runner-pr"
+        default: "feat/phases-2-8-mvp-integration"
         type: choice
         options:
           - main
           - feat/phases-2-8-mvp-integration
-          - infra/opencode-github-actions-runner-pr
       model:
         description: "Free OpenCode model (no paid fallback)"
         required: true
@@ -59,8 +58,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lock:
+    name: Acquire shared local and Actions execution lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      lock_sha: ${{ steps.acquire.outputs.lock_sha }}
+      lock_owner_id: ${{ steps.acquire.outputs.lock_owner_id }}
+    steps:
+      - name: Check out the workflow revision containing the lock protocol
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Acquire shared DEV execution lock
+        id: acquire
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python scripts/runner/shared_lock.py acquire --repo "${GITHUB_REPOSITORY}" --task-id "${{ inputs.task_id }}" --base-branch "${{ inputs.base_ref }}"
+
   agent:
     name: OpenCode implementation (read-only GitHub access)
+    needs: [lock]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -83,6 +106,15 @@ jobs:
         with:
           ref: ${{ inputs.base_ref }}
           persist-credentials: false
+      - name: Verify shared lock ownership before agent execution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
+          [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing agent execution."; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -171,8 +203,8 @@ jobs:
 
   publish:
     name: Preserve checkpoint and create PR
-    needs: agent
-    if: always() && needs.agent.outputs.execution_id != ''
+    needs: [lock, agent]
+    if: always() && needs.lock.result == 'success' && needs.agent.outputs.execution_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -184,6 +216,15 @@ jobs:
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
       crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
+      - name: Verify shared lock ownership before publisher checkout
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
+          [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing publication."; exit 1; }
       - name: Check out authorised base branch
         uses: actions/checkout@v4
         with:
@@ -236,10 +277,34 @@ jobs:
             --max-files "$MAX_FILES" \
             "${args[@]}"
 
+
+  release-lock:
+    name: Release only this execution's shared lock
+    if: always() && needs.lock.result == 'success'
+    needs: [lock, agent, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the exact lock protocol revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Release owned shared DEV lock
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOCK_OWNER_ID: ${{ needs.lock.outputs.lock_owner_id }}
+          LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        run: |
+          set -euo pipefail
+          python scripts/runner/shared_lock.py release --repo "${GITHUB_REPOSITORY}" --owner-id "$LOCK_OWNER_ID" --lock-sha "$LOCK_SHA"
+
   report:
     name: Always publish execution outcome
     if: always()
-    needs: [agent, publish]
+    needs: [lock, agent, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: read
