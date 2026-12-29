@@ -63,9 +63,6 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         "started_at",
         "ended_at",
         "evidence_metadata",
-        "archived_at",
-        "archived_by",
-        "archive_reason",
     )
     _ARCHIVE_COLUMNS = ("archived_at", "archived_by", "archive_reason")
     _COLUMNS = _SPEC_COLUMNS + _LIFECYCLE_COLUMNS + _ARCHIVE_COLUMNS
@@ -86,6 +83,9 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         "started_at",
         "ended_at",
         "evidence_metadata",
+        "archived_at",
+        "archived_by",
+        "archive_reason",
     )
 
     _RESULT_COLUMNS = (
