@@ -131,3 +131,22 @@ def test_register_manifest_rolls_back_new_record_when_version_insert_fails(memor
         and event.entity_id == "DS-NEW"
         for event in audit.list_recent(limit=50)
     )
+
+
+def test_dataset_registry_uses_injected_audit_repository_and_providers(memory_database):
+    records = DatasetRecordRepository(memory_database)
+    versions = DatasetVersionRepository(memory_database)
+    from dvbaros.persistence.repositories import AuditEventRepository
+    audit_repository = AuditEventRepository(memory_database)
+    audit = AuditService(memory_database, repository=audit_repository,
+        id_factory=lambda: "deterministic-dataset-audit", clock=lambda: NOW)
+    service = DatasetRegistryService(memory_database, records, versions, audit=audit,
+        id_factory=lambda: "dataset-audit-version", clock=lambda: NOW)
+    manifest = DatasetManifest.model_validate(make_payload(dataset_id="DS-AUDIT-001"))
+    record = DatasetRecord(id=manifest.dataset_id, title=manifest.title,
+        description=manifest.provenance, domain="research", created_by="director", created_at=NOW)
+    service.register_manifest(record=record, manifest=manifest, actor_id="director")
+    events = audit_repository.list(entity_type="dataset_version")
+    assert len(events) == 1
+    assert events[0].id == "deterministic-dataset-audit"
+    assert events[0].occurred_at == NOW
