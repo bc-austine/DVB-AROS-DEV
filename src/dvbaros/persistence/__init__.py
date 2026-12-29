@@ -4,6 +4,7 @@ from dvbaros.persistence.continuity_repository import (
     CheckpointRepository,
     HandoverPackageRepository,
 )
+from dvbaros.persistence.contracts import PersistenceCursor, PersistenceRow, PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
 from dvbaros.persistence.dependency_repository import TaskDependencyRepository
 from dvbaros.persistence.errors import (
@@ -29,10 +30,14 @@ __all__ = [
     "DuplicateRecordError",
     "EvidenceRepository",
     "HandoverPackageRepository",
+    "PersistenceCursor",
+    "PersistenceRow",
+    "PersistenceSession",
     "RecordNotFoundError",
     "SCHEMA_VERSION",
     "SchemaVersionError",
     "SpecialistRepository",
     "TaskDependencyRepository",
     "TaskRepository",
+    "UnitOfWork",
 ]
