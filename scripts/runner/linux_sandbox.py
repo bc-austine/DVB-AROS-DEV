@@ -97,8 +97,6 @@ def build_sandbox_command(
         "--die-with-parent",
         "--new-session",
         "--unshare-pid",
-        "--cap-drop",
-        "ALL",
         "--ro-bind",
         "/",
         "/",
@@ -121,6 +119,8 @@ def build_sandbox_command(
         "/proc",
         "--dev",
         "/dev",
+        "--dir",
+        "/workspace",
         "--bind",
         str(workspace.resolve()),
         "/workspace",
@@ -140,7 +140,13 @@ def build_sandbox_command(
         resolved_python_env = python_env_root.expanduser().resolve()
         if not resolved_python_env.is_dir():
             raise LinuxSandboxError("Python environment root is not an existing directory.")
-        args.extend(["--ro-bind", str(resolved_python_env), "/opt/python-env"])
+        args.extend([
+            "--dir",
+            "/opt/python-env",
+            "--ro-bind",
+            str(resolved_python_env),
+            "/opt/python-env",
+        ])
         python_path = "/opt/python-env/bin:" + python_path
 
     args.extend(
