@@ -22,7 +22,7 @@ Each view delegates repository methods with the same adapter-owned connection. V
 Approval authorisation remains a separate, fail-closed service decision before execution start or archival. This slice does not bypass approval checks or combine approval decision persistence with the experiment transaction. Dataset versions remain immutable.
 
 ## Validation
-Integration contract tests cover shared connection identity across experiment, dataset and audit views, transaction-handle invalidation after exit, and rollback on an exception. Existing experiment governance tests continue to cover approval-gated execution/archive, immutable dataset binding, pre-run evidence rejection and lifecycle integrity. Final-head CI is pending.
+Integration contract tests cover shared connection identity across experiment, dataset and audit views, transaction-handle invalidation after exit, and rollback on an exception. Existing experiment governance tests continue to cover approval-gated execution/archive, immutable dataset binding, pre-run evidence rejection and lifecycle integrity. Final-head GitHub Actions passed on commit `dfa232399d6175d6d4ae577a2be1afe796c57554`: push workflow `52629751459` and pull-request workflow `52629738802`; Python 3.11, 3.12 and 3.13 each passed 325 tests. The PR completion-report validator also passed.
 
 ## Limitations
 SQLite remains the only adapter. This does not provide PostgreSQL portability, live experiment execution, external compute provisioning, or a new evidence storage system. The approval decision and experiment action remain separate transactions by design; durable idempotency/command correlation is not introduced here.
