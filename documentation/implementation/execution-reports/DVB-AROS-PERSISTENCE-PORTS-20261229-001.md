@@ -22,6 +22,7 @@ The Project Director approved the persistence portability ADR and authorised pro
 ## Git change summary
 
 - Added src/dvbaros/persistence/contracts.py and src/dvbaros/persistence/ports.py.
+- Updated src/dvbaros/persistence/research_project_repository.py to accept the PersistenceSession contract.
 - Added tests/unit/test_persistence_contracts.py.
 - Updated src/dvbaros/persistence/__init__.py.
 - Updated src/dvbaros/services/research_project_service.py.
