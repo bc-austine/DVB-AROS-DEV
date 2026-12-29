@@ -233,6 +233,8 @@ class AuditEventType(StrEnum):
     RESEARCH_MILESTONE_TRANSITIONED = "research_milestone.transitioned"
     RESEARCH_MILESTONE_DEPENDENCY_ADDED = "research_milestone.dependency_added"
     RESEARCH_MILESTONE_TASK_LINKED = "research_milestone.task_linked"
+    PROJECT_DATASET_LINKED = "research_project.dataset_linked"
+    QUESTION_DATASET_LINKED = "research_question.dataset_linked"
 
 
 class ResearchProjectStatus(StrEnum):
