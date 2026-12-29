@@ -63,10 +63,10 @@ class ExperimentRegistryService:
     def list(self,*,status:ExperimentStatus|str|None=None,dataset_reference:str|None=None,dataset_version:str|None=None,environment_id:str|None=None,limit:int=100,offset:int=0)->list[ExperimentRecord]:
         return self._repository.list(status=status,dataset_reference=dataset_reference,dataset_version=dataset_version,environment_id=environment_id,limit=limit,offset=offset)
     def update(self,record:ExperimentRecord,*,actor_id:str,reason:str)->ExperimentRecord:
-        self._validate_dataset_binding(record.specification)
-        with self._database.transaction() as connection:
-            updated=self._repository.update(record,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_UPDATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=record.specification.id,metadata={"reason":_safe_reason(reason)},connection=connection)
+        with self._unit_of_work.transaction() as tx:
+            self._validate_dataset_binding(record.specification, tx.dataset_versions)
+            updated=tx.experiments.update(record)
+            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_UPDATED,actor_id=actor_id,entity_id=record.specification.id,metadata={"reason":_safe_reason(reason)})
         return updated
     def _upsert_result(self,record:ExperimentRecord,*,metrics:dict[str,int|float|str]|None,evidence_locations:Sequence[str]|None,metadata:dict[str,Any]|None,verification_status:VerificationStatus,verified_by:str|None,created_at:datetime,connection)->ExperimentResult:
         if record.started_at is None:raise ExperimentLifecycleError("an experiment result requires an actual execution start")
@@ -81,8 +81,8 @@ class ExperimentRegistryService:
         if target is ExperimentStatus.RUNNING:
             if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id):
                 raise ApprovalDeniedError("experiment execution requires a matching recorded approval")
-        with self._repository.transaction() as connection:
-            current=self._repository.get_or_raise(experiment_id,connection=connection)
+        with self._unit_of_work.transaction() as tx:
+            current=tx.experiments.get_or_raise(experiment_id,)
             validate_transition(current.specification.status,target)
             now=self._now();started=current.started_at;ended=current.ended_at
             if target is ExperimentStatus.RUNNING and started is None:started=now
@@ -91,7 +91,7 @@ class ExperimentRegistryService:
             updated=self._repository.get_or_raise(experiment_id,connection=connection)
             if updated.started_at is not None:
                 self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None},connection=connection)
+            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
             return self._repository.get_or_raise(experiment_id,connection=connection)
     def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
         with self._repository.transaction() as connection:
