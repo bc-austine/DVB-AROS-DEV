@@ -6,6 +6,10 @@ from dvbaros.persistence.continuity_repository import (
 )
 from dvbaros.persistence.contracts import PersistenceCursor, PersistenceRow, PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
+from dvbaros.persistence.dataset_transaction_composition import (
+    DatasetDomainTransaction,
+    SQLiteDatasetDomainUnitOfWork,
+)
 from dvbaros.persistence.research_transaction_composition import (
     ResearchDomainTransaction,
     SQLiteResearchDomainUnitOfWork,
@@ -63,6 +67,8 @@ __all__ = [
     "AuditEventRepositoryPort",
     "CheckpointRepository",
     "Database",
+    "DatasetDomainTransaction",
+    "SQLiteDatasetDomainUnitOfWork",
     "DuplicateRecordError",
     "EvidenceRepository",
     "EvidenceRepositoryPort",
