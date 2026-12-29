@@ -38,6 +38,14 @@ class ProjectPage(BaseModel):
     returned: int
 
 
+
+class ProjectPortfolio(BaseModel):
+    total_projects: int
+    status_counts: dict[str, int]
+    recent_projects: list[ProjectSummary]
+    recent_limit: int
+
+
 def create_app(*, database_path: str | Path | None = None) -> FastAPI:
     """Create an isolated app; tests may inject an in-memory SQLite database."""
     path = str(database_path) if database_path is not None else None
@@ -106,6 +114,26 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
             limit=limit,
             offset=offset,
             returned=len(projects),
+        )
+
+    @app.get("/api/v1/portfolio", response_model=ProjectPortfolio, tags=["research"])
+    def get_portfolio(request: Request) -> ProjectPortfolio:
+        """Return a factual portfolio snapshot from persisted project records."""
+        repository: ResearchProjectRepository = request.app.state.project_repository
+        from dvbaros.domain.enums import ResearchProjectStatus
+
+        counts = repository.status_counts()
+        for project_status in ResearchProjectStatus:
+            counts.setdefault(project_status.value, 0)
+        recent = repository.list(limit=10, offset=0)
+        return ProjectPortfolio(
+            total_projects=sum(counts.values()),
+            status_counts=counts,
+            recent_projects=[
+                ProjectSummary.model_validate(item.model_dump(mode="json"))
+                for item in recent
+            ],
+            recent_limit=10,
         )
 
     @app.get("/api/v1/projects/{project_id}", response_model=ProjectSummary, tags=["research"])
