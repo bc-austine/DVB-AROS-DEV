@@ -43,7 +43,7 @@ Implement the first vertical slice of the accepted transaction-scoped repository
 - SQLite remains a single-host, single-writer persistence mode.
 
 ## Validation Evidence
-- Automated GitHub Actions results: pending for the PR #51 head at the time this report was drafted. No green CI claim is made until the exact final head has passed the Python 3.11, 3.12 and 3.13 matrix and PR report validation.
+- Push workflow run [52626234390](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52626234390) passed on head `0c00ec0d0cd89c401357643c5e7a00c5f695ae8c`: Python 3.11, 3.12 and 3.13 each passed 315 tests. Source compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. One Starlette/httpx deprecation warning was emitted per Python job; no test failures. PR completion-report validation was skipped in this push event and still requires PR-event validation.
 - No local workstation tests are claimed.
 - Test cases added are listed above; their execution outcome must be read from the linked workflow runs once available.
 
