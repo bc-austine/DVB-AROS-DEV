@@ -98,6 +98,9 @@ class GatedActionType(StrEnum):
     # Additive for the Phases 2-8 local MVP: running an operational task requires
     # a recorded Project Director decision. This is not an external side effect.
     OPERATIONAL_TASK_EXECUTION = "operational_task_execution"
+    RESEARCH_PROJECT_ACTIVATION = "research_project_activation"
+    RESEARCH_PROJECT_SCOPE_CHANGE = "research_project_scope_change"
+    RESEARCH_PROJECT_COMPLETION = "research_project_completion"
 
 
 class EvidenceStatus(StrEnum):
@@ -216,6 +219,9 @@ class AuditEventType(StrEnum):
     CHECKPOINT_RECORDED = "checkpoint.recorded"
     CHECKPOINT_RESTORED = "checkpoint.restored"
     HANDOVER_RECORDED = "handover.recorded"
+    RESEARCH_PROJECT_CREATED = "research_project.created"
+    RESEARCH_PROJECT_TRANSITIONED = "research_project.transitioned"
+    RESEARCH_PROJECT_SCOPE_CHANGED = "research_project.scope_changed"
 
 
 class ResearchProjectStatus(StrEnum):
