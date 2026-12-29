@@ -90,3 +90,44 @@ def test_typed_manifest_registers_durably_and_verifies_local_files(memory_databa
     report=service.verify_local_manifest(dataset_version_id=version.id,manifest=manifest,root=str(tmp_path),actor_id="director")
     assert report.ok is True and report.checked_files==1
     assert any(event.event_type.value=="dataset.integrity_checked" for event in audit.list_recent(limit=20))
+
+
+def test_register_manifest_rolls_back_new_record_when_version_insert_fails(memory_database):
+    from dvbaros.domain.enums import AuditEventType
+    from dvbaros.domain.research_project import DatasetVersion
+    from dvbaros.persistence.errors import DuplicateRecordError
+
+    records = DatasetRecordRepository(memory_database)
+    versions = DatasetVersionRepository(memory_database)
+    audit = AuditService(memory_database)
+    existing = DatasetRecord(
+        id="DS-EXISTING", title="Existing", description="Existing dataset",
+        domain="research", created_by="owner", created_at=NOW,
+    )
+    records.add(existing)
+    versions.add(DatasetVersion(
+        id="duplicate-version", dataset_id=existing.id, version="1.0.0",
+        manifest_schema_version=1, manifest_digest="a" * 64,
+        manifest_json='{"schema_version":1}', created_by="owner",
+        created_at=NOW,
+    ))
+    service = DatasetRegistryService(
+        memory_database, records, versions, audit=audit,
+        id_factory=lambda: "duplicate-version", clock=lambda: NOW,
+    )
+    manifest = DatasetManifest.model_validate(make_payload(dataset_id="DS-NEW"))
+    record = DatasetRecord(
+        id=manifest.dataset_id, title=manifest.title,
+        description=manifest.provenance, domain="research",
+        created_by="owner", created_at=NOW,
+    )
+
+    with pytest.raises(DuplicateRecordError):
+        service.register_manifest(record=record, manifest=manifest, actor_id="owner")
+
+    assert records.get("DS-NEW") is None
+    assert not any(
+        event.event_type is AuditEventType.DATASET_RECORD_CREATED
+        and event.entity_id == "DS-NEW"
+        for event in audit.list_recent(limit=50)
+    )
