@@ -103,6 +103,7 @@ class GatedActionType(StrEnum):
     RESEARCH_PROJECT_COMPLETION = "research_project_completion"
     RESEARCH_METHODOLOGY_APPROVAL = "research_methodology_approval"
     MILESTONE_COMPLETION_EXCEPTION = "milestone_completion_exception"
+    EXPERIMENT_EXECUTION = "experiment_execution"
 
 
 class EvidenceStatus(StrEnum):
@@ -237,6 +238,9 @@ class AuditEventType(StrEnum):
     QUESTION_DATASET_LINKED = "research_question.dataset_linked"
     DATASET_RECORD_CREATED = "dataset.record_created"
     DATASET_VERSION_REGISTERED = "dataset.version_registered"
+    EXPERIMENT_CREATED = "experiment.created"
+    EXPERIMENT_TRANSITIONED = "experiment.transitioned"
+    EXPERIMENT_ARCHIVED = "experiment.archived"
 
 
 class ResearchProjectStatus(StrEnum):
