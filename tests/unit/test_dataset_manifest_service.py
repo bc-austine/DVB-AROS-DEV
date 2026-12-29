@@ -3,7 +3,10 @@ from datetime import datetime,timezone
 import pytest
 from dvbaros.domain.research_project import DatasetRecord
 from dvbaros.persistence.database import Database
-from dvbaros.persistence.research_asset_repositories import DatasetRecordRepository,DatasetVersionRepository
+from dvbaros.persistence.research_asset_repositories import DatasetRecordRepository,DatasetVersionRepository,ProjectDatasetLinkRepository,QuestionDatasetLinkRepository,ResearchQuestionRepository
+from dvbaros.persistence.research_project_repository import ResearchProjectRepository
+from dvbaros.domain.research_project import ResearchProject,ResearchQuestion
+from dvbaros.services.audit_service import AuditService
 from dvbaros.services.dataset_manifest import canonical_manifest_json,canonical_manifest_digest,DatasetRegistryService
 NOW=datetime(2026,12,29,12,0,tzinfo=timezone.utc)
 
@@ -47,3 +50,20 @@ def test_dataset_registry_rejects_manifest_version_mismatch(memory_database):
     service=DatasetRegistryService(memory_database,records,versions,clock=lambda:NOW)
     with pytest.raises(ValueError):
         service.register_version(dataset_id="d1",version="1",manifest={"schema_version":2},manifest_schema_version=1,actor_id="director")
+
+    
+def test_dataset_versions_can_be_linked_to_projects_and_questions_with_audit(memory_database):
+    records=DatasetRecordRepository(memory_database);versions=DatasetVersionRepository(memory_database)
+    projects=ResearchProjectRepository(memory_database);questions=ResearchQuestionRepository(memory_database)
+    project_links=ProjectDatasetLinkRepository(memory_database);question_links=QuestionDatasetLinkRepository(memory_database)
+    audit=AuditService(memory_database)
+    projects.add(ResearchProject(id="p",title="Study",summary="Summary",domain="computing",owner_id="owner",scope="Scope"))
+    questions.add(ResearchQuestion(id="q",project_id="p",question="Why?",rationale="Need answer"))
+    records.add(DatasetRecord(id="d",title="Dataset",description="Fixture",domain="computing",created_by="owner"))
+    service=DatasetRegistryService(memory_database,records,versions,projects=projects,questions=questions,project_links=project_links,question_links=question_links,audit=audit,id_factory=iter(["dv","pd","qd"]).__next__)
+    version=service.register_version(dataset_id="d",version="1",manifest={"schema_version":1,"files":[]},manifest_schema_version=1,actor_id="owner")
+    project_link=service.link_to_project(project_id="p",dataset_version_id=version.id,purpose="primary analysis input",actor_id="owner",provenance={"source":"approved dataset catalogue"})
+    question_link=service.link_to_question(question_id="q",dataset_version_id=version.id,purpose="evidence for question",actor_id="owner")
+    assert project_links.list_for_parent("p")==[project_link]
+    assert question_links.list_for_parent("q")==[question_link]
+    assert any(event.event_type.value=="research_project.dataset_linked" for event in audit.list_recent(limit=20))
