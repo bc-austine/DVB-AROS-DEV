@@ -198,15 +198,15 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 - The local coordinator is activation-gated and has not been run on the HP workstation. No local OpenCode process, provider authentication or model invocation occurred.
 - The GitHub Actions shared-lock workflow has not been manually dispatched. Live GitHub API lock acquisition/release and end-to-end workflow behaviour remain unverified.
 - The local OS lock and process scan have been tested in Linux CI only. Windows and macOS execution remain unverified.
-- If the coordinator process itself is forcibly terminated or the workstation loses power, a local fallback file may not be written. The coordinator handles child failure and interruption while it remains alive, but an independent local supervisor is still outstanding.
+- A detached, credential-free local supervisor now watches the coordinator process independently and writes crash diagnostics plus a non-durable interrupted fallback if the coordinator exits without its completion marker. It preserves an already durable publisher report. This detects coordinator process termination while the operating system remains running; it cannot write during a power outage, and startup reconciliation of stale run directories after reboot remains outstanding.
 - CRCE restoration is implemented behind the explicit `--resume` option. Under both locks, the coordinator discovers only durable incomplete checkpoints for the exact task and base commit, validates branch ancestry and bundle/report identity, verifies the patch digest and allowed paths, applies the patch to the isolated task worktree, imports the CRCE bundle through `CheckpointSnapshotService.restore_bundle`, and supplies a resume-context file to the agent. Dedicated integration and tamper-detection tests passed in the 244-test matrix.
-- No controlled workstation smoke test has been performed.
+- The supervisor is pinned in the same immutable runtime bundle and is launched in a separate process session with a minimal environment. No controlled workstation smoke test has been performed.
 - The local runner requires the workstation checkout to be clean and exactly at the fetched remote MVP base commit. It does not auto-stash, reset, merge or pull the user's checkout.
 
 ## Outstanding Issues and Blockers
 
 Issue #38 remains open. Remaining work includes:
-- Independent local supervisor/fallback reporting for coordinator crashes and power loss;
+- Startup reconciliation of stale local run directories after a power loss or reboot;
 - live GitHub API lock acquisition/release validation;
 - live GitHub API lock acquisition/release validation;
 - deterministic Windows/macOS/Linux process-lock and process-tree tests;
@@ -228,4 +228,4 @@ This implementation remains within the existing PR #40. It does not port PR #3 w
 ## Approval Required
 
 PR #40 remains a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
-\n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with integration and deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps, UTC normalisation, CRCE database import and rejection of invalid or out-of-scope restore data. The expanded suite passed all 244 tests on Python 3.11, 3.12 and 3.13 in run 52512524348.\n
+\n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with integration and deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps, UTC normalisation, CRCE database import and rejection of invalid or out-of-scope restore data. Added `local_supervisor.py` and tests for crash fallback, durable-report preservation, clean completion and process-liveness handling. The restore-only suite passed in run 52512827326; the supervisor integration changes are pending CI.\n
