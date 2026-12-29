@@ -69,6 +69,7 @@ PR #46 was integrated by copying its accepted ADR and execution report into the 
 
 ## Handover and Recommended Next Steps
 1. Reconfirm CI after the final documentation-only report update if GitHub Actions schedules a new run.
+2. Obtain an external technical review of the transaction-bound approval implementation and its future-adapter concurrency contract.
 2. Obtain an external technical review before treating the candidate as independently approved.
 3. Decide whether the transitional persistence-port contract and approval-timing follow-up are acceptable for a DEV MVP integration.
 4. Review the complete integration diff and present a dependency-aware merge sequence for explicit Project Director approval.
