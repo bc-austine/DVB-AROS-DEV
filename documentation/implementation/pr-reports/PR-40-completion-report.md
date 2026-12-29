@@ -1,106 +1,181 @@
-# PR Completion Report — Local OpenCode Runtime Policy Primitives
+# PR Completion Report — Local OpenCode Runner Foundations
 
 ## Executive Summary
 
-This PR adds fail-closed runner foundations for Issue #38. It defines an MVP-only DEV base policy, builds an isolated agent environment, verifies that executor and publisher come from one clean immutable commit, and implements a shared GitHub-ref lock plus a local OS process lock. The Actions workflow now uses the same shared lock and pins its executor/publisher checkouts to the workflow commit. It does not launch OpenCode locally or activate local execution.
+This PR advances the local OpenCode runner work tracked by Issue #38. It adds a narrow DEV base-branch policy, an isolated agent environment, immutable executor/publisher source verification, a shared GitHub-ref execution lock, and a local OS process lock. The existing GitHub Actions workflow now acquires and verifies the same shared lock and pins its executor and publisher checkouts to the exact workflow commit.
+
+This is still a foundation layer. No local OpenCode execution has been activated, and the Actions workflow has not been manually dispatched as part of this work.
 
 ## Objectives and Scope
 
-- Establish one reusable DEV base-ref policy for future local runner components.\n- Prevent executor and publisher source drift by requiring both scripts to come from the same full, reviewed commit in a clean runtime checkout.\n- Coordinate local and GitHub Actions execution through one shared DEV lock, with atomic first acquisition, compare-and-swap reacquisition, ownership verification, non-force heartbeats, compare-and-swap release and explicit stale recovery.\n- Prevent two local coordinators on the same workstation from running concurrently with a cross-platform OS file lock.\n- Restrict the runner to the current MVP integration branch because the main branch does not yet contain the required runner scripts.
-- Prevent the agent process from inheriting the operator's home-directory configuration or ambient credentials.
-- Keep provider API keys, GitHub credentials, cloud credentials, proxy credentials and publisher credentials out of the agent environment by default.
-- Add deterministic tests for accepted/rejected refs, directory isolation and environment filtering.
-- Keep all work on a feature branch based on the current MVP integration branch.
+- Restrict this runner implementation to the current MVP integration branch.
+- Prevent the agent from inheriting the operator's normal OpenCode home or ambient credentials.
+- Require executor and publisher scripts to come from one clean, immutable Git commit.
+- Coordinate local and Actions executions through one shared lock.
+- Prevent concurrent local coordinators on one workstation with a non-blocking OS file lock.
+- Preserve the existing MVP execution-reporting and CRCE contracts.
+- Keep all changes on the existing PR #40 branch, based on feat/phases-2-8-mvp-integration.
 
 ## Requirements Addressed
 
-- Explicit allowlist for `main` and `feat/phases-2-8-mvp-integration`; arbitrary refs and production-like refs are rejected.
-- Isolated OpenCode home and XDG/Windows config, data, cache and state locations.
-- Minimal inherited environment containing only selected process/OS essentials.
-- No provider secret is allowlisted in this initial policy.
-- Fail-closed validation for missing PATH, incomplete isolated-home configuration, relative paths, directories outside the isolated home, and symlink escapes.
+- Exact DEV base allowlist: feat/phases-2-8-mvp-integration only. The main branch does not contain the runner executor and publisher scripts, so it is deliberately not an execution target.
+- Separate OpenCode home, config, data, cache and state directories.
+- Minimal inherited agent environment; GitHub, provider, cloud, proxy-auth and publisher credentials are excluded.
+- Isolated-home child directories must resolve to their exact locations; out-of-root paths and symlink escapes are rejected.
+- Executor and publisher must be distinct, tracked regular files in a clean checkout whose HEAD exactly matches a full 40-character commit pin.
+- Shared lock first acquisition uses atomic Git ref creation. Reacquisition from a released lock, heartbeats, release and stale recovery use non-force compare-and-swap updates.
+- A lock owner must re-check the shared ref and owner record. Ownership loss fails closed.
+- Stale recovery requires explicit owner-dead confirmation, exact lock SHA and owner ID, and refuses recovery while the recorded GitHub Actions run remains active.
+- The local OS lock uses non-blocking file locking and is automatically released by the operating system after process termination.
+- The Actions workflow acquires the shared lock before the agent job, verifies it before agent execution and publication, and marks only its own lock as released in the cleanup job.
+- The workflow must be dispatched from the authorised MVP branch. Agent and publisher checkouts are checked against the exact workflow SHA.
 
 ## Implementation Details
 
-Added `scripts/runner/local_runtime_policy.py` with:
-- `validate_dev_base_ref`
-- `prepare_isolated_home`
-- `build_agent_environment`
-- `LocalRuntimePolicyError`
+### Isolated local runtime policy
 
-Added `tests/test_local_runtime_policy.py` covering the branch allowlist, directory creation, credential and user-home filtering, and invalid/missing environment inputs.
+Added scripts/runner/local_runtime_policy.py with:
+- validate_dev_base_ref
+- prepare_isolated_home
+- build_agent_environment
+- LocalRuntimePolicyError
 
-The policy and runtime-source helpers are not yet wired into a local coordinator. The shared lock is wired into the GitHub Actions workflow, but the workflow has not been manually dispatched and no live lock was acquired during this work. This is deliberate: local execution remains inactive until the coordinator, runtime pinning and child-process isolation are fully integrated and reviewed.
+The environment builder allows only selected OS/process variables and overrides HOME, USERPROFILE, XDG config/data/cache/state paths and Windows APPDATA/LOCALAPPDATA. It does not forward GitHub CLI credentials, OpenCode auth overrides, provider API keys, cloud credentials or proxy variables.
+
+### Immutable runtime source verification
+
+Added scripts/runner/runtime_bundle.py with verify_runtime_bundle. It requires a full commit SHA, checks the checkout HEAD exactly matches, rejects a dirty checkout, and verifies that executor and publisher scripts are distinct, tracked regular files contained within the checkout.
+
+This is the source-identity gate for the future local coordinator. The coordinator must create and use this verified checkout for both executor and publisher, separately from the task worktree.
+
+### Shared and local locks
+
+Added scripts/runner/shared_lock.py with:
+- GlobalLease for the repository-wide shared execution lock;
+- LocalProcessLock for local OS-level exclusion;
+- recover_stale_lock for explicit operator-led recovery;
+- CLI commands for acquire, verify, release and recover.
+
+The shared lock ref is retained as an auditable history. A released lock is reacquired by a non-force fast-forward update from the released commit. Competing updates from the same parent cannot both win. Release and recovery also create a new lock-record commit and update the ref with force=false; they do not delete and recreate the lock ref.
+
+The local process lock uses non-blocking OS file locking. It writes only a PID and random owner identifier to the lock file, not credentials or task content.
+
+### GitHub Actions coordination
+
+Updated .github/workflows/opencode-task.yml:
+- Added a lock job that checks out the workflow revision and acquires the shared DEV lock before the agent job.
+- Requires the workflow to be dispatched from feat/phases-2-8-mvp-integration.
+- Restricts the selectable base branch to that same branch.
+- Checks the agent checkout against GITHUB_SHA before running OpenCode.
+- Checks the publisher checkout against GITHUB_SHA and verifies lock ownership before publication.
+- Adds a cleanup job that releases only the lock owner and SHA created by that workflow.
+- Retains the existing Actions concurrency group as an additional Actions-only guard.
+- Passes workflow inputs through environment variables rather than interpolating task identifiers directly into shell commands.
 
 ## Files Changed
 
-- `scripts/runner/local_runtime_policy.py`
-- `tests/test_local_runtime_policy.py`
-- `documentation/implementation/pr-reports/PR-40-completion-report.md`
-
-## Architecture and Design Decisions
-
-The agent receives a fresh home/config/data/cache/state root, not the user's normal home directory. Only a small set of OS/process variables is inherited. No GitHub, provider, OpenCode-auth, cloud, proxy-auth or publisher credentials are passed through. The DEV base ref is validated against an exact allowlist before any future sync or worktree operation.
-
-The existing MVP execution-reporting and CRCE services remain the intended reporting/continuity contracts. This PR does not create parallel report or checkpoint schemas.
+- .github/workflows/opencode-task.yml
+- documentation/implementation/pr-reports/PR-40-completion-report.md
+- scripts/runner/local_runtime_policy.py
+- scripts/runner/runtime_bundle.py
+- scripts/runner/shared_lock.py
+- tests/test_local_runtime_policy.py
+- tests/test_runtime_bundle.py
+- tests/test_shared_lock.py
 
 ## Tests Executed
 
-- Inspected the target branch's existing execution-reporting, domain model, checkpoint snapshot, CI and OpenCode architecture interfaces.
-- Added seven deterministic pytest cases in `tests/test_local_runtime_policy.py`, including rejection of paths outside the isolated home and symlink escapes. Added seven tests in `tests/test_runtime_bundle.py` for immutable commit identity, dirty checkout rejection, missing scripts, path traversal and symlink rejection. Added twenty-one tests in `tests/test_shared_lock.py` for shared-lock acquisition, released-lock reacquisition, local/Actions contention, heartbeat ownership rechecks, compare-and-swap failures, local OS-lock exclusion, exact-owner release and stale recovery. Added twelve tests in `tests/test_shared_lock.py` for atomic acquisition, contention, branch/repository restrictions, ownership loss, heartbeat CAS failure, exact-owner release and stale recovery guards.
-- No local Python test command was run. The initial five-test implementation passed the PR CI suite on Python 3.11, 3.12 and 3.13. The two additional regression tests covering out-of-root paths and symlink escapes also passed on Python 3.11, 3.12 and 3.13 in follow-up run 52504169088.
+Added 35 deterministic tests:
+- 7 local runtime policy tests;
+- 7 immutable runtime bundle tests;
+- 21 shared-lock and local OS-lock tests.
+
+The shared-lock tests cover atomic first acquisition, contention between simulated local and Actions contenders, reacquisition of a released lock, compare-and-swap race failures, owner/SHA checks, heartbeat verification, release and stale recovery. Local OS-lock tests cover exclusion, release, double-acquire rejection and idempotent cleanup.
+
+No local Python test command or workstation smoke test was performed. All test evidence below is from GitHub Actions.
 
 ## Test Results
 
-The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The 200-test suite, including local OS-lock and local/Actions contention tests, passed on Python 3.11, 3.12 and 3.13 in run 52506330471. The two isolation regression tests passed in follow-up run 52504169088 on Python 3.11, 3.12 and 3.13. The first runtime-bundle test run exposed a fixture-escaping defect in five tests (174 passed, 5 failed); the fixture was corrected and the complete repository suite then passed in run 52504713339 on Python 3.11, 3.12 and 3.13 (179 passed on each version). This latest run was push-triggered, so the PR-only completion-report validation job was skipped; the earlier PR-triggered run passed that job for the preceding report revision. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
+The full repository suite contains 200 tests. All 200 passed on Python 3.11, 3.12 and 3.13 in run 52506330471.
+
+An earlier run exposed one defect in a compare-and-swap test double: the test stub rejected the initial base-ref GET instead of the subsequent lock-ref PATCH. The stub was corrected; the final 200-test matrix passed. No production code change was needed to resolve that test-only failure.
 
 ## Static Analysis and Quality Checks
 
-The new modules use standard-library Python only and introduce no dependency. The new tests use the repository's existing pytest dependency. GitHub CI will run the full test suite and compile the repository sources.
+GitHub Actions successfully:
+- compiled Python source, tests and runner scripts;
+- parsed the updated OpenCode workflow YAML;
+- ran the full deterministic test suite on Python 3.11, 3.12 and 3.13.
+
+The new runtime helpers use the Python standard library and add no package dependency.
 
 ## Security and Secrets Checks
 
-The environment builder allowlists OS/process variables and deliberately excludes:
-- GitHub/GH CLI tokens and Actions variables;
-- provider API keys, including Groq/OpenAI keys;
+The agent environment allowlists only selected OS/process variables. It excludes:
+- GitHub/GH CLI tokens and Actions credentials;
+- provider API keys, including Groq and OpenAI keys;
 - OpenCode auth/config override variables;
 - cloud credentials;
 - proxy variables that may contain credentials;
-- inherited HOME/USERPROFILE values.
+- the operator's normal HOME and USERPROFILE.
 
-The isolated home is created separately. The environment builder verifies that each config/data/cache/state directory resolves to its exact dedicated child path and rejects symlink escapes. This is a policy primitive, not yet proof of complete runtime isolation: the eventual launcher must use it, pin the executable/runtime source, and test the actual child process environment and filesystem visibility.
+The isolated-home helper verifies that config, data, cache and state directories resolve to the exact dedicated child paths and rejects symlink escapes.
+
+The runtime-bundle helper rejects dirty checkouts and source paths that are missing, untracked, symlinked or outside the pinned checkout.
+
+The shared lock uses exact owner and SHA checks. Heartbeat, release, stale recovery and released-lock reacquisition use non-force updates. A runner must stop if ownership cannot be proven.
+
+These are policy and coordination primitives, not proof of complete runtime isolation. The eventual coordinator must use them, keep the runtime checkout separate from the task worktree, and test the actual OpenCode child process environment and filesystem permissions.
 
 ## CI/CD Evidence
 
 PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 
-Initial CI run 52503593371 passed all four jobs. Isolation hardening passed all three Python matrix jobs in run 52504169088. After fixing the runtime-bundle test fixture, all 179 repository tests passed on Python 3.11, 3.12 and 3.13 in run 52504713339. These matrix runs were push-triggered, so their PR-only completion-report validation job was skipped; the initial PR-triggered run passed that validation job for the earlier report revision. The latest run also compiled all Python modules and parsed the updated workflow YAML successfully. The report-validation job was skipped because this was a push-triggered run; the earlier PR-triggered run passed that check for the previous report revision.\n\n- Initial CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371\n- Isolation regression CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504169088\n- Runtime-bundle CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504713339\n- Shared-lock and workflow CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52505378969\n- Compare-and-swap, local OS lock and final 200-test matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52506330471
+- Initial PR CI, including the completion-report validation job: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371
+- Isolation hardening matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504169088
+- Runtime-bundle matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504713339
+- Shared-lock and workflow matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52505378969
+- Final 200-test matrix, Python 3.11/3.12/3.13: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52506330471
+
+The later matrix runs were push-triggered, so their PR-only completion-report validation job was skipped. The initial PR-triggered run passed that job for the earlier report revision. The latest report revision has not yet had that PR-only validation step rerun.
 
 ## Known Limitations
 
-- The local policy, runtime-source verifier, OS lock and shared lease are primitives; they are not yet integrated into a complete local coordinator. No sync, CRCE restore, OpenCode launch or local publication has been enabled.\n- The GitHub Actions shared-lock workflow has not yet been manually dispatched. Live GitHub API permissions, real lock acquisition/release and fallback behaviour remain unverified.\n- The local OS lock has been tested in the Linux CI environment; Windows and macOS execution remain unverified.\n- The immutable source check is a gate, not yet a launcher guarantee; the coordinator must create and use the verified checkout for both executor and publisher, and must keep it separate from the agent task worktree.
-- No shared lock, heartbeat, process supervision, trusted publisher, source-version pinning or durable local failure recovery is implemented by this PR.
-- No local runner was started.
-- No provider authentication or model invocation was attempted.
-- An isolated environment does not, by itself, sandbox filesystem access; OpenCode permission policy and a dedicated workspace remain necessary.
-- The current base-ref allowlist is deliberately narrow and requires reviewed changes to expand.
+- The local policy, runtime-source verifier, OS lock and shared lease are not yet integrated into a complete local coordinator.
+- No repository sync, task-worktree creation, CRCE restoration, OpenCode launch or local publication has been enabled.
+- The Actions shared-lock workflow has not been manually dispatched. Live GitHub API permissions, lock acquisition/release and fallback behaviour remain unverified.
+- The local OS lock has been tested in the Linux CI environment only. Windows and macOS execution remain unverified.
+- The runtime-bundle verifier is not yet wired into a coordinator. The coordinator must use the same verified checkout for executor and publisher and keep it separate from the agent task worktree.
+- Independent local fallback reporting and durable local failure recovery remain outstanding.
+- An isolated environment does not, by itself, sandbox filesystem access. OpenCode permission policy and a dedicated workspace remain necessary.
+- No local runner was started, no provider authentication was attempted, and no model invocation was performed.
 
 ## Outstanding Issues and Blockers
 
-Issue #38 remains open. Outstanding work includes immutable executor/publisher source identity, secure task-worktree design, shared Actions/local locking, atomic acquisition and ownership-loss handling, stale-lock recovery, independent fallback reporting, durable CRCE publication, deterministic race/failure-injection tests and cross-platform CI.
+Issue #38 remains open. Outstanding work includes:
+- integrating lock-before-sync, lock-before-CRCE-restore and lock-before-launch into a local coordinator;
+- creating separate immutable runtime, task and publisher worktrees;
+- using the same pinned executor and publisher revision;
+- supervising the OpenCode process tree and terminating it on lock ownership loss;
+- integrating the existing execution-reporting and CRCE services without creating parallel schemas;
+- independent fallback reporting and durable local recovery;
+- real child-process credential-discoverability tests;
+- deterministic process-termination, race and failure-injection tests across Windows, macOS and Linux;
+- a controlled Actions workflow smoke test after explicit approval.
 
 ## Deviations from the Approved Task
 
-This is a deliberately limited first implementation slice. It does not port PR #3 wholesale and does not activate local execution. The work is based directly on `feat/phases-2-8-mvp-integration`.
+This is a deliberately bounded implementation foundation. It does not port PR #3 wholesale, does not create another pull request, and does not activate local execution. All work remains in PR #40, based directly on feat/phases-2-8-mvp-integration.
 
 ## Handover and Recommended Next Steps
 
-1. Review the new policy helpers and confirm the exact DEV base-ref allowlist.
-2. Wait for and inspect PR CI results; correct any failures.
-3. Implement a pinned immutable runtime bundle used by both executor and trusted publisher.
-4. Integrate the isolated environment into the coordinator and add tests that inspect the real child process environment and credential discoverability.
-5. Implement and test shared lock, heartbeat, ownership loss, stale recovery and independent reporting before any local smoke test.
+1. Implement the local coordinator so it acquires LocalProcessLock and GlobalLease before any fetch, pull, worktree mutation, CRCE restoration or OpenCode launch.
+2. Create one immutable runtime checkout and separate task/publisher worktrees; execute both trusted scripts from the verified runtime bundle.
+3. Integrate the isolated agent environment and test the real child process for credential discoverability and filesystem boundaries.
+4. Add process supervision, lock-loss termination, independent fallback reporting and durable CRCE recovery.
+5. Add cross-platform Windows/macOS/Linux lock and failure-injection tests.
+6. Request a controlled workstation smoke test only when the remote implementation and CI are complete and the Project Director explicitly authorises it.
 
 ## Approval Required
 
-PR #40 is a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
+PR #40 remains a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
