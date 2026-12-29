@@ -50,11 +50,18 @@ class ResearchProjectRepository:
         if connection is None:
             with self._database.transaction() as active:return self.list(status=status,owner_id=owner_id,domain=domain,limit=limit,offset=offset,connection=active)
         return [self._model(row) for row in connection.execute(sql,params).fetchall()]
-    def update(self,project:ResearchProject,*,connection:sqlite3.Connection|None=None)->ResearchProject:
-        project=ResearchProject.model_validate(project.model_dump(mode="python"))
+    def _write_update(self,project:ResearchProject,connection:sqlite3.Connection)->ResearchProject:
         assignments=", ".join(f"{key}=:{key}" for key in self._COLUMNS[1:])
-        if connection is None:
-            with self._database.transaction() as active:return self.update(project,connection=active)
         cursor=connection.execute(f"UPDATE research_projects SET {assignments} WHERE id=:id",self._params(project))
         if cursor.rowcount==0:raise RecordNotFoundError(f"research project {project.id!r} not found")
         return project
+    def update(self,project:ResearchProject,*,connection:sqlite3.Connection|None=None)->ResearchProject:
+        project=ResearchProject.model_validate(project.model_dump(mode="python"))
+        if connection is None:
+            with self._database.transaction() as active:return self.update(project,connection=active)
+        current=self.get_or_raise(project.id,connection=connection)
+        if current.status is not project.status:raise ValueError("project lifecycle changes must use ResearchProjectService.transition")
+        return self._write_update(project,connection)
+    def _update_lifecycle(self,project:ResearchProject,*,connection:sqlite3.Connection)->ResearchProject:
+        project=ResearchProject.model_validate(project.model_dump(mode="python"))
+        return self._write_update(project,connection)
