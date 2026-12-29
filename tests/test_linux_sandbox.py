@@ -133,9 +133,9 @@ def test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts(
             "from pathlib import Path; "
             "assert not Path('/home/runner/.dvbaros-host-home-sentinel').exists(); "
             "assert Path('/home/runner').is_dir(); "
-            "assert Path('/workspace').is_dir(); "
-            "Path('/workspace/sandbox-write-probe').write_text('ok'); "
-            "assert Path('/workspace/sandbox-write-probe').read_text() == 'ok'; "
+            "assert Path('/var/tmp/dvbaros-workspace').is_dir(); "
+            "Path('/var/tmp/dvbaros-workspace/sandbox-write-probe').write_text('ok'); "
+            "assert Path('/var/tmp/dvbaros-workspace/sandbox-write-probe').read_text() == 'ok'; "
             "print('bubblewrap namespace checks passed')"
         )
         command = linux_sandbox.build_sandbox_command(
