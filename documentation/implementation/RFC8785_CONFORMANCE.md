@@ -12,11 +12,13 @@ The parametrised test in `tests/test_rfc8785_conformance.py` compares the canoni
 
 ## Scope and limitations
 
-The six upstream JSON fixture pairs cover arrays, nested structures, property ordering, Unicode, string escaping and representative numeric serialization. The upstream repository separately documents a generated 100-million-value IEEE-754/ES6 number corpus. That very large corpus is not vendored or claimed as executed by this project.
+The six upstream JSON fixture pairs cover arrays, nested structures, property ordering, Unicode and string escaping. In addition, `tests/test_rfc8785_number_samples.py` checks all 24 finite IEEE-754 samples from RFC 8785 Appendix B by reconstructing their exact binary64 values and comparing the expected ECMAScript-compatible decimal representation. The RFC's NaN and Infinity examples are covered by rejection tests in the unit suite. The upstream repository separately documents a generated 100-million-value IEEE-754/ES6 number corpus. That very large corpus is not vendored or claimed as executed by this project.
 
 The current test is an interoperability check against the six published JSON fixtures, not a formal certification of every RFC 8785 edge case or every possible IEEE-754 input. In particular, independent review of the number-serialization implementation and an appropriately sized reproducible floating-point stress run remain follow-up work.
 
 ## Reproduction
+
+Normative numeric reference: [RFC 8785, Appendix B](https://www.rfc-editor.org/rfc/rfc8785.html#appendix-B).
 
 Run:
 
