@@ -70,11 +70,6 @@ def parse_args() -> argparse.Namespace:
         default=Path.home() / ".dvbaros" / "opencode-homes",
     )
     parser.add_argument(
-        "--lock-path",
-        type=Path,
-        default=Path.home() / ".dvbaros" / "locks" / "opencode.lock",
-    )
-    parser.add_argument(
         "--activate",
         action="store_true",
         help="Enable execution only with an explicit Project Director approval reference.",
@@ -398,7 +393,10 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     output_root = ensure_outside_workspace(args.output_root, workspace)
     worktree_root = ensure_outside_workspace(args.worktree_root, workspace)
     isolated_home_root = ensure_outside_workspace(args.isolated_home_root, workspace)
-    lock_path = ensure_outside_workspace(args.lock_path, workspace)
+    lock_path = ensure_outside_workspace(
+        Path.home() / ".dvbaros" / "locks" / "opencode.lock",
+        workspace,
+    )
     output_dir: Path | None = None
     task_worktree: Path | None = None
     runtime_worktree: Path | None = None
