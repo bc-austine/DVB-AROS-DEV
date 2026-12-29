@@ -659,7 +659,7 @@ def main() -> int:
             raise LocalRunnerError("Execution timeout must be at least 60 seconds.")
         workspace = Path.cwd().resolve()
         verify_dev_origin(workspace)
-        if args.activate and not args.approval_reference.strip():
+        if args.activate and not activation_is_authorised(args.activate, args.approval_reference):
             raise LocalRunnerError("--approval-reference is required when --activate is supplied.")
         if not args.activate:
             print(
