@@ -41,11 +41,11 @@ This PR is stacked on PR #47 branch feat/persistence-portability-boundary at bas
 
 ## Tests Executed
 
-A new test instantiates the six SQLite repositories and asserts runtime structural conformance to their corresponding protocols. Existing tests continue to cover UnitOfWork, PersistenceSession and transaction rollback. Fresh CI for this branch is pending at the time of PR creation. No local workstation tests are claimed.
+A new test instantiates the six SQLite repositories and asserts runtime structural conformance to their corresponding protocols. Existing tests continue to cover UnitOfWork, PersistenceSession and transaction rollback. Fresh GitHub Actions PR workflow run 52610079314 passed on Python 3.11, 3.12 and 3.13, with 307 tests passing on each version and PR completion-report validation passing. Push workflow run 52610071904 also passed on all three Python versions, with 307 tests passing on each. No local workstation tests are claimed.
 
 ## Test Results
 
-Pending fresh GitHub Actions validation on this PR branch. Earlier PR #47 CI runs 52604814459 (push) and 52604819848 (pull request) passed on Python 3.11, 3.12 and 3.13, with PR completion-report validation passing on the PR workflow. Those results validate PR #47's head only, not this branch.
+Passed. PR workflow run 52610079314 and push workflow run 52610071904 both passed on Python 3.11, 3.12 and 3.13. Each Python job reports 307 passed. PR completion-report validation passed in run 52610079314.
 
 ## Static Analysis and Quality Checks
 
@@ -59,7 +59,8 @@ No credentials, secrets, network endpoints, database services or paid dependenci
 
 - PR #47 push workflow run 52604814459: passed on Python 3.11, 3.12 and 3.13.
 - PR #47 pull-request workflow run 52604819848: passed on Python 3.11, 3.12 and 3.13; PR completion-report validation passed.
-- PR #48 branch workflows: pending; results will be recorded after completion.
+- PR workflow run 52610079314: all Python versions passed; PR completion-report validation passed.
+- Push workflow run 52610071904: all Python versions passed.
 
 ## Known Limitations
 
