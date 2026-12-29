@@ -191,9 +191,12 @@ def test_untyped_decision_value_is_rejected_without_state_change(mvp_harness) ->
 def test_gated_authorisation_uses_callers_active_transaction(mvp_harness, monkeypatch) -> None:
     request_id = approve_for_test(mvp_harness, "TASK-APPROVAL")
     observed = []
-    original_get = mvp_harness.approval_requests.get
-    original_decision = mvp_harness.approval_decisions.get_for_request
-    original_audit = mvp_harness.audit.record
+    approval_requests = mvp_harness.approvals._requests
+    approval_decisions = mvp_harness.approvals._decisions
+    approval_audit = mvp_harness.approvals._audit
+    original_get = approval_requests.get
+    original_decision = approval_decisions.get_for_request
+    original_audit = approval_audit.record
 
     def tracked_get(request_id, *, connection=None):
         observed.append(("request", connection, mvp_harness.database.current_connection))
@@ -207,9 +210,9 @@ def test_gated_authorisation_uses_callers_active_transaction(mvp_harness, monkey
         observed.append(("audit", kwargs.get("connection"), mvp_harness.database.current_connection))
         return original_audit(**kwargs)
 
-    monkeypatch.setattr(mvp_harness.approval_requests, "get", tracked_get)
-    monkeypatch.setattr(mvp_harness.approval_decisions, "get_for_request", tracked_decision)
-    monkeypatch.setattr(mvp_harness.audit, "record", tracked_audit)
+    monkeypatch.setattr(approval_requests, "get", tracked_get)
+    monkeypatch.setattr(approval_decisions, "get_for_request", tracked_decision)
+    monkeypatch.setattr(approval_audit, "record", tracked_audit)
 
     with mvp_harness.database.transaction() as connection:
         assert mvp_harness.approvals.authorize_gated_action(
