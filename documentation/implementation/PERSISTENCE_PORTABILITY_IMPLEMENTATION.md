@@ -11,11 +11,13 @@ Begin moving application services away from the concrete SQLite database manager
 ## Implemented
 
 - Added src/dvbaros/persistence/contracts.py with structural UnitOfWork, PersistenceSession, PersistenceCursor and PersistenceRow protocols.
+- Added src/dvbaros/persistence/ports.py with the ResearchProjectRepositoryPort capability contract.
+- Updated ResearchProjectService and research child services to depend on ResearchProjectRepositoryPort rather than the concrete ResearchProjectRepository.
 - The UnitOfWork contract describes atomic transaction ownership and session lifetime.
 - The session contract is deliberately narrow. Application services must not issue SQL directly; SQL remains the responsibility of repository adapters.
 - Exported the contracts from dvbaros.persistence.
 - Updated ResearchProjectService, the research child application services and TaskOrchestrator to depend on UnitOfWork rather than importing the concrete Database type.
-- Added contract tests proving that the existing SQLite Database structurally satisfies the unit-of-work/session protocols and that rollback semantics remain intact.
+- Added contract tests proving that the existing SQLite Database structurally satisfies the unit-of-work/session protocols, the SQLite project repository satisfies the project repository port, and rollback semantics remain intact.
 
 ## Current boundary and limitations
 
@@ -30,7 +32,7 @@ This is the first implementation slice, not completion of PostgreSQL portability
 
 ## Next implementation phases
 
-1. Define typed repository capability protocols for task, approval, audit, research project, research child entities, datasets, experiments, workforce and continuity.
+1. Extend typed repository capability protocols to task, approval, audit, research child entities, datasets, experiments, workforce and continuity.
 2. Move concrete SQLite repository classes behind an explicitly named SQLite adapter package while preserving import compatibility during migration.
 3. Introduce a unit-of-work implementation that owns transaction-scoped repositories, eliminating raw connection parameters from application services.
 4. Define SQLite transaction/session concurrency and API request lifecycle; add concurrency tests and remove the temporary event-loop workaround only when the replacement is proven.
