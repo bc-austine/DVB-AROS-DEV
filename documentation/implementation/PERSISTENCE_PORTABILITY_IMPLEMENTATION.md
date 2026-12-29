@@ -12,6 +12,7 @@ Begin moving application services away from the concrete SQLite database manager
 
 - Added src/dvbaros/persistence/contracts.py with structural UnitOfWork, PersistenceSession, PersistenceCursor and PersistenceRow protocols.
 - Added src/dvbaros/persistence/ports.py with the ResearchProjectRepositoryPort capability contract.
+- Aligned the SQLite research-project repository's transaction parameter annotations with the PersistenceSession contract.
 - Updated ResearchProjectService and research child services to depend on ResearchProjectRepositoryPort rather than the concrete ResearchProjectRepository.
 - The UnitOfWork contract describes atomic transaction ownership and session lifetime.
 - The session contract is deliberately narrow. Application services must not issue SQL directly; SQL remains the responsibility of repository adapters.
