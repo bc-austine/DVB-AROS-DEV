@@ -1,8 +1,6 @@
 """GitHub-ref-backed shared lock for local and Actions OpenCode execution.
 
-Lock acquisition is atomic at ref creation. Heartbeats are non-force
-fast-forward updates, and release/recovery require the exact owner and ref SHA.
-Expired locks are never stolen automatically.
+Lock acquisition uses atomic ref creation or a non-force fast-forward from a released lock. Heartbeats and release are non-force updates, and recovery requires the exact owner and ref SHA. Expired locks are never stolen automatically.
 """
 from __future__ import annotations
 
@@ -182,6 +180,7 @@ class GlobalLease:
         record = {
             "schema_version": 1,
             "protocol": "dvbaros-shared-lock/1",
+            "state": "active",
             "owner_id": self.owner_id,
             "task_id": self.task_id,
             "environment": "github-actions" if os.getenv("GITHUB_ACTIONS") == "true" else "local",
@@ -192,20 +191,44 @@ class GlobalLease:
             "base_commit": base_sha,
             "base_branch": self.base_branch,
         }
-        lock_commit = _create_lock_commit(self.repo, base_sha, record)
-        try:
-            _gh(
-                self.repo,
-                "POST",
-                _api_path(self.repo, "git/refs"),
-                {"ref": f"refs/{LOCK_REF}", "sha": lock_commit},
-            )
-        except SharedLockError as exc:
-            message = str(exc).lower()
-            if "already exists" in message or "http 422" in message or "http 409" in message:
-                raise SharedLockBusy("Another DEV OpenCode execution owns the shared lock.") from exc
-            raise
+        existing = _ref(self.repo)
+        if existing:
+            existing_sha = existing.get("object", {}).get("sha")
+            if not isinstance(existing_sha, str):
+                raise SharedLockError("Existing shared lock ref has no commit SHA.")
+            previous = _read_lock_record(self.repo, existing_sha)
+            if previous.get("state") != "released":
+                raise SharedLockBusy("Another DEV OpenCode execution owns the shared lock.")
+            lock_commit = _create_lock_commit(self.repo, existing_sha, record)
+            try:
+                _gh(
+                    self.repo,
+                    "PATCH",
+                    _api_path(self.repo, f"git/refs/{quote(LOCK_REF, safe='')}"),
+                    {"sha": lock_commit, "force": False},
+                )
+            except SharedLockError as exc:
+                raise SharedLockBusy(
+                    "Another execution won the released-lock acquisition race."
+                ) from exc
+        else:
+            lock_commit = _create_lock_commit(self.repo, base_sha, record)
+            try:
+                _gh(
+                    self.repo,
+                    "POST",
+                    _api_path(self.repo, "git/refs"),
+                    {"ref": f"refs/{LOCK_REF}", "sha": lock_commit},
+                )
+            except SharedLockError as exc:
+                message = str(exc).lower()
+                if "already exists" in message or "http 422" in message or "http 409" in message:
+                    raise SharedLockBusy(
+                        "Another DEV OpenCode execution won the lock acquisition race."
+                    ) from exc
+                raise
         self.current_sha = lock_commit
+        self.verify()
         return lock_commit
 
     def verify(self) -> None:
@@ -215,8 +238,8 @@ class GlobalLease:
         if not current or current.get("object", {}).get("sha") != self.current_sha:
             raise SharedLockError("Shared lock ownership was lost; stop execution immediately.")
         record = _read_lock_record(self.repo, self.current_sha)
-        if record.get("owner_id") != self.owner_id:
-            raise SharedLockError("Shared lock owner record mismatch; stop execution immediately.")
+        if record.get("owner_id") != self.owner_id or record.get("state") != "active":
+            raise SharedLockError("Shared lock owner/state mismatch; stop execution immediately.")
 
     def heartbeat(self) -> str:
         self.verify()
@@ -235,29 +258,36 @@ class GlobalLease:
             raise SharedLockError(
                 "Shared lock heartbeat could not be committed; ownership is uncertain."
             ) from exc
-        current = _ref(self.repo)
-        if not current or current.get("object", {}).get("sha") != new_sha:
-            raise SharedLockError("Shared lock changed during heartbeat; stop execution immediately.")
         self.current_sha = new_sha
+        self.verify()
         return new_sha
 
     def release(self) -> None:
         if not self.current_sha:
             return
         current = _ref(self.repo)
-        if not current:
-            self.current_sha = None
-            return
-        if current.get("object", {}).get("sha") != self.current_sha:
+        if not current or current.get("object", {}).get("sha") != self.current_sha:
             raise SharedLockError("Refusing to release a lock now owned by another execution.")
         record = _read_lock_record(self.repo, self.current_sha)
-        if record.get("owner_id") != self.owner_id:
-            raise SharedLockError("Refusing to release a lock with a different owner record.")
-        _gh(
-            self.repo,
-            "DELETE",
-            _api_path(self.repo, f"git/refs/{quote(LOCK_REF, safe='')}"),
-        )
+        if record.get("owner_id") != self.owner_id or record.get("state") != "active":
+            raise SharedLockError("Refusing to release a lock with a different owner or state.")
+        record["state"] = "released"
+        record["released_at"] = datetime.now(timezone.utc).isoformat()
+        released_sha = _create_lock_commit(self.repo, self.current_sha, record)
+        try:
+            _gh(
+                self.repo,
+                "PATCH",
+                _api_path(self.repo, f"git/refs/{quote(LOCK_REF, safe='')}"),
+                {"sha": released_sha, "force": False},
+            )
+        except SharedLockError as exc:
+            raise SharedLockError(
+                "Shared lock release lost its compare-and-swap race; ownership is uncertain."
+            ) from exc
+        current = _ref(self.repo)
+        if not current or current.get("object", {}).get("sha") != released_sha:
+            raise SharedLockError("Shared lock changed during release; manual inspection is required.")
         self.current_sha = None
 
 
@@ -267,8 +297,8 @@ def recover_stale_lock(
     expected_sha: str,
     confirmed_owner_id: str,
     owner_confirmed_dead: bool,
-) -> None:
-    """Remove a stale lock only after exact SHA/owner checks and explicit confirmation."""
+) -> str:
+    """Mark a stale lock released using a compare-and-swap update; never delete its ref."""
     if repo != REPOSITORY:
         raise SharedLockError("Stale-lock recovery is restricted to the DEV repository.")
     if not owner_confirmed_dead:
@@ -281,11 +311,30 @@ def recover_stale_lock(
     record = _read_lock_record(repo, expected_sha)
     if record.get("owner_id") != confirmed_owner_id:
         raise SharedLockError("Confirmed owner ID does not match the lock record.")
+    if record.get("state") == "released":
+        raise SharedLockError("Lock is already marked released.")
     if record.get("environment") == "github-actions" and record.get("run_id"):
         run = _gh(repo, "GET", _api_path(repo, f"actions/runs/{record['run_id']}"))
         if run.get("status") in {"queued", "in_progress", "waiting", "requested"}:
             raise SharedLockError("Owning GitHub Actions run is active; refusing stale recovery.")
-    _gh(repo, "DELETE", _api_path(repo, f"git/refs/{quote(LOCK_REF, safe='')}"))
+    record["state"] = "released"
+    record["released_at"] = datetime.now(timezone.utc).isoformat()
+    released_sha = _create_lock_commit(repo, expected_sha, record)
+    try:
+        _gh(
+            repo,
+            "PATCH",
+            _api_path(repo, f"git/refs/{quote(LOCK_REF, safe='')}"),
+            {"sha": released_sha, "force": False},
+        )
+    except SharedLockError as exc:
+        raise SharedLockError(
+            "Stale recovery lost its compare-and-swap race; inspect the current lock owner."
+        ) from exc
+    current = _ref(repo)
+    if not current or current.get("object", {}).get("sha") != released_sha:
+        raise SharedLockError("Lock changed during stale recovery; manual inspection is required.")
+    return released_sha
 
 
 def _write_outputs(values: dict[str, str]) -> None:
@@ -355,7 +404,7 @@ def main() -> int:
         confirmed_owner_id=args.owner_id,
         owner_confirmed_dead=args.confirm_owner_dead,
     )
-    print("Stale shared DEV execution lock removed.")
+    print("Stale shared DEV execution lock marked released.")
     return 0
 
 
