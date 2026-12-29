@@ -108,6 +108,7 @@ class SQLiteDatasetDomainUnitOfWork:
                 views = {
                     name: _BoundDatasetRepository(repository, connection, active)
                     for name, repository in self._repositories.items()
+                    if repository is not None
                 }
                 yield DatasetDomainTransaction(
                     **views,
