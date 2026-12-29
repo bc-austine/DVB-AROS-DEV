@@ -105,7 +105,7 @@ The implementation changes the domain models and enums, central database migrati
 
 ## Tests Executed
 
-GitHub Actions run [52545629849](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545629849) completed successfully on PR head `313c1e0821233952f286ab8c873929149070d0d3`. Python compilation, OpenCode workflow YAML validation and tracked-secret/local-database scanning also passed in all three jobs. No local test execution is claimed.
+GitHub Actions PR run [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583) completed successfully on PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`. Python compilation, OpenCode workflow YAML validation, tracked-secret/local-database scanning and PR completion-report validation passed. No local test execution is claimed.
 
 ## Test Results
 
@@ -138,8 +138,8 @@ Test-only approval principals are test fixtures, not production authentication. 
 ## CI/CD Evidence
 
 - Successful push validation: [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252), implementation checkpoint `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`, 267 passed on each Python version.
-- Successful latest pre-PR validation: [52545629849](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545629849), PR head `313c1e0821233952f286ab8c873929149070d0d3`, 267 passed on each Python version.
-- The PR completion-report validation job will run after this report is committed to the PR branch.
+- Successful PR validation: [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583), PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`, 267 passed on each Python version.
+- The PR completion-report validation job passed on the same run.
 
 ## Known Limitations
 
