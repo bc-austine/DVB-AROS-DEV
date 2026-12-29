@@ -139,7 +139,7 @@ def test_dataset_registry_uses_injected_audit_repository_and_providers(memory_da
     from dvbaros.persistence.repositories import AuditEventRepository
     audit_repository = AuditEventRepository(memory_database)
     audit = AuditService(memory_database, repository=audit_repository,
-        id_factory=lambda: "deterministic-dataset-audit", clock=lambda: NOW)
+        id_factory=iter(["deterministic-dataset-record-audit", "deterministic-dataset-audit"]).__next__, clock=lambda: NOW)
     service = DatasetRegistryService(memory_database, records, versions, audit=audit,
         id_factory=lambda: "dataset-audit-version", clock=lambda: NOW)
     manifest = DatasetManifest.model_validate(make_payload(dataset_id="DS-AUDIT-001"))
