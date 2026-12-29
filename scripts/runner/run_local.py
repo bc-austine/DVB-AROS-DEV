@@ -645,7 +645,11 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             isolated_home = prepare_isolated_home(isolated_home_root / execution_id)
             agent_env = build_agent_environment(os.environ, isolated_home)
             runtime_src = runtime_worktree / "src"
-            agent_env["PYTHONPATH"] = str(runtime_src)
+            # The executor imports the pinned sandbox helper from the same runtime checkout.
+            # OpenCode itself receives a cleared, minimal environment inside bubblewrap.
+            agent_env["PYTHONPATH"] = os.pathsep.join((str(runtime_worktree), str(runtime_src)))
+            if sys.platform.startswith("linux"):
+                agent_env["AROS_LINUX_SANDBOX_REQUIRED"] = "1"
             try:
                 version_result = subprocess.run(
                     ["opencode", "--version"],
