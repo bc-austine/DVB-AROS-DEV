@@ -5,17 +5,19 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "dvbaros"
 version = "0.1.0"
-description = "DVB-AROS Phase 1 local Operations Plane foundation"
+description = "DVB-AROS research orchestration and Operations Plane foundation"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "pydantic>=2.6,<3",
   "pydantic-settings>=2.2,<3",
+  "fastapi>=0.110,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
   "pytest>=8.0,<9",
+  "httpx>=0.27,<1",
 ]
 
 [tool.setuptools]

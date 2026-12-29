@@ -50,6 +50,16 @@ class ResearchProjectRepository:
         if connection is None:
             with self._database.transaction() as active:return self.list(status=status,owner_id=owner_id,domain=domain,limit=limit,offset=offset,connection=active)
         return [self._model(row) for row in connection.execute(sql,params).fetchall()]
+    def status_counts(self, *, connection: sqlite3.Connection | None = None) -> dict[str, int]:
+        """Return persisted project counts grouped by lifecycle status."""
+        if connection is None:
+            with self._database.transaction() as active:
+                return self.status_counts(connection=active)
+        rows = connection.execute(
+            "SELECT status, COUNT(*) AS total FROM research_projects GROUP BY status"
+        ).fetchall()
+        return {str(row["status"]): int(row["total"]) for row in rows}
+
     def _write_update(self,project:ResearchProject,connection:sqlite3.Connection)->ResearchProject:
         assignments=", ".join(f"{key}=:{key}" for key in self._COLUMNS[1:])
         cursor=connection.execute(f"UPDATE research_projects SET {assignments} WHERE id=:id",self._params(project))
