@@ -65,7 +65,7 @@ No live provider-backed research execution, external data acquisition, productio
   - all eleven research-child event-writer call sites now pass the configured audit service;
   - the dataset regression test now uses distinct deterministic IDs for the record-created and version-registered events.
 - Python source compilation, secret/local-database guard, workflow YAML validation and PR report validation passed in the failed run; the test matrix correctly failed on the eight regressions.
-- A new full PR CI run against the corrected latest head is required. Its final result will be recorded in this report and the PR conversation.
+- A new full PR CI run against corrected code/test head `ccd026994b85ea27935867769df2d4555876a` is required. This documentation update is intentionally being used to request a fresh PR synchronisation validation; its final result will be recorded in this report and the PR conversation.
 
 ## Git Change Summary
 Review remediations touch:
