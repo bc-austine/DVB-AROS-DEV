@@ -33,7 +33,11 @@ The Project Director approved the persistence portability ADR and authorised pro
 
 ## Test evidence
 
-The new tests assert that Database satisfies UnitOfWork and PersistenceSession structurally, that a transaction commits a repository-shaped insert, and that an exception rolls back the transaction. Fresh GitHub Actions validation is required for this branch. No local tests are claimed.
+The new tests assert that Database satisfies UnitOfWork and PersistenceSession structurally, that ResearchProjectRepository satisfies ResearchProjectRepositoryPort, that a transaction commits a repository-shaped insert, and that an exception rolls back the transaction.
+
+- PR workflow run 52604572682: Python 3.11, 3.12 and 3.13 passed; PR completion-report validation passed.
+- Latest-head push workflow run 52604596075: Python 3.11, 3.12 and 3.13 passed.
+- No local workstation tests are claimed.
 
 ## Known limitations
 
@@ -41,7 +45,7 @@ Repository classes still use SQLite SQL, sqlite3 rows and SQLite error mapping. 
 
 ## Failure diagnostics
 
-Initial CI identified an invalid import: ContextManager was imported from collections.abc, where it is not available on the supported Python versions. The import was corrected to typing.ContextManager. The first PR validation also failed because the completion report filename did not match the required PR-47-completion-report.md convention; the report was renamed to the required path. Fresh CI after these corrections is required.
+Initial CI identified an invalid import: ContextManager was imported from collections.abc, where it is not available on the supported Python versions. The import was corrected to typing.ContextManager. The first PR validation also failed because the completion report filename did not match the required PR-47-completion-report.md convention; the report was renamed to the required path. Fresh CI after these corrections passed on Python 3.11, 3.12 and 3.13.
 
 ## Governance and production impact
 
