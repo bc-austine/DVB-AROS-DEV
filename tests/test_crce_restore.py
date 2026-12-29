@@ -268,6 +268,7 @@ def _make_real_checkpoint_repo(
         "summary": "The task was partially completed and needs continuation.",
         "blockers": ["One integration test remains."],
         "tests_executed": ["pytest tests/unit"],
+        "changed_files": changed_files,
     }
     (full_dir / "execution-report.json").write_text(json.dumps(report), encoding="utf-8")
     if include_agent_result:
