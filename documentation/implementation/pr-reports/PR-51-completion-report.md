@@ -36,7 +36,7 @@ The implementation follows accepted ADR PERSISTENCE-002. The first transaction e
 Added integration tests for atomic commit, atomic rollback, shared transaction visibility, escaped repository invalidation and per-thread connection ownership. Existing research project service tests exercise the migrated service paths. Exact automated results are recorded in GitHub Actions after the final PR head is available. No local workstation tests are claimed.
 
 ## Test Results
-Push workflow run [52626234390](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52626234390) passed on head `0c00ec0d0cd89c401357643c5e7a00c5f695ae8c`: Python 3.11, 3.12 and 3.13 each passed 315 tests. Source compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. Each Python job emitted one Starlette/httpx deprecation warning; no test failures. PR completion-report validation was skipped for the push event and is awaiting the pull-request workflow.
+Push workflow run [52626391575](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52626391575) and pull-request workflow run [52626397216](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52626397216) passed on final documented head `68b87e857e3d8b6668321d9ae71b7de60c72d79a`. Python 3.11, 3.12 and 3.13 each passed 315 tests in both runs. PR completion-report validation passed. Compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. Each Python test job emitted one Starlette/httpx deprecation warning; no test failures.
 
 ## Static Analysis and Quality Checks
 The repository CI compiles Python source and executes the deterministic test suite. No separate static type-check or lint result is claimed unless reported by the workflow.
