@@ -1,4 +1,4 @@
-"""Governed persistent experiment registry.
+""""Governed persistent experiment registry.
 
 Experiment execution is an approval-gated action. Every experiment binds to an
 immutable registered dataset version. Records are archived, never physically
@@ -83,7 +83,7 @@ class ExperimentRegistryService:
             if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id):
                 raise ApprovalDeniedError("experiment execution requires a matching recorded approval")
         with self._unit_of_work.transaction() as tx:
-            current=tx.experiments.get_or_raise(experiment_id,)
+            current=tx.experiments.get_or_raise(experiment_id)
             validate_transition(current.specification.status,target)
             now=self._now();started=current.started_at;ended=current.ended_at
             if target is ExperimentStatus.RUNNING and started is None:started=now
@@ -93,7 +93,7 @@ class ExperimentRegistryService:
             if updated.started_at is not None:
                 self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,repository=tx.experiments)
             self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None})
-            return self._repository.get_or_raise(experiment_id,connection=connection)
+            return tx.experiments.get_or_raise(experiment_id)
     def record_evidence(self,experiment_id:str,*,actor_id:str,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
         with self._unit_of_work.transaction() as tx:
             record=tx.experiments.get_or_raise(experiment_id)
@@ -114,6 +114,6 @@ class ExperimentRegistryService:
         if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id):
             raise ApprovalDeniedError("experiment archival requires a matching recorded approval")
         with self._unit_of_work.transaction() as tx:
-            record=tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
+            tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
             self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id})
             return tx.experiments.get_or_raise(experiment_id)
