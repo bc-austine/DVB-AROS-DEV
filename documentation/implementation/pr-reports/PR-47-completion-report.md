@@ -25,6 +25,7 @@ The new contracts are structural Python protocols. Existing Database implements 
 
 - src/dvbaros/persistence/contracts.py
 - src/dvbaros/persistence/ports.py
+- src/dvbaros/persistence/research_project_repository.py
 - src/dvbaros/persistence/__init__.py
 - src/dvbaros/services/research_project_service.py
 - src/dvbaros/services/research_child_services.py
