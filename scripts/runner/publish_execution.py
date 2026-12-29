@@ -239,6 +239,10 @@ def configure_trusted_git_environment(artifact_dir: Path) -> Path:
     os.environ["GIT_CONFIG_VALUE_1"] = "!gh auth git-credential"
     os.environ["GIT_CONFIG_KEY_2"] = "core.hooksPath"
     os.environ["GIT_CONFIG_VALUE_2"] = str(hooks_dir)
+    os.environ["GIT_AUTHOR_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_AUTHOR_EMAIL"] = "aros-publisher@users.noreply.github.com"
+    os.environ["GIT_COMMITTER_NAME"] = "DVB-AROS Trusted Publisher"
+    os.environ["GIT_COMMITTER_EMAIL"] = "aros-publisher@users.noreply.github.com"
     return hooks_dir
 
 
@@ -378,9 +382,6 @@ def main() -> int:
     report_rel = checkpoint_dir / "execution-report.json"
     checkpoint_rel = checkpoint_dir / "checkpoint.json"
 
-    run(["git", "config", "user.name", "github-actions[bot]"])
-    run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"])
-    run(["git", "config", "core.hooksPath", "/dev/null"])
     run(["git", "switch", "--create", branch, f"origin/{args.base_ref}"])
 
     if successful:
