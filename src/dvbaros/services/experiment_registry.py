@@ -8,11 +8,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
+import uuid
 from dvbaros.domain.enums import AuditActorType,AuditEventType,ExperimentStatus,GatedActionType,VerificationStatus
 from dvbaros.domain.experiment import TERMINAL_EXPERIMENT_STATUSES,ExperimentLifecycleError,ExperimentRecord,validate_transition
-from dvbaros.domain.models import ExperimentResult,ExperimentSpecification,_to_utc,utc_now
+from dvbaros.domain.models import AuditEvent,ExperimentResult,ExperimentSpecification,_to_utc,utc_now
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.experiment_repository import ExperimentRepository
+from dvbaros.persistence.experiment_transaction_composition import SQLiteExperimentDomainUnitOfWork
+from dvbaros.persistence.repositories import AuditEventRepository
 from dvbaros.persistence.errors import ImmutableExperimentFieldError
 from dvbaros.persistence.ports import DatasetVersionRepositoryPort, ExperimentRepositoryPort
 from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
@@ -29,23 +32,31 @@ class ExperimentRegistryService:
         self._repository=repository or ExperimentRepository(database)
         if repository is None:
             ExperimentRepository.ensure_schema(database)
+        self._unit_of_work = SQLiteExperimentDomainUnitOfWork(database, experiments=self._repository, dataset_versions=dataset_versions, audit_events=AuditEventRepository(database))
     @property
     def repository(self)->ExperimentRepositoryPort:return self._repository
     def _now(self)->datetime:return _to_utc(self._clock())
-    def _validate_dataset_binding(self,specification:ExperimentSpecification)->None:
+    def _validate_dataset_binding(self,specification:ExperimentSpecification,dataset_versions=None)->None:
         if not specification.dataset_version_id:
             raise ExperimentLifecycleError("experiment must bind to a registered immutable dataset version")
-        dataset=self._dataset_versions.get_or_raise(specification.dataset_version_id)
+        dataset=(dataset_versions or self._dataset_versions).get_or_raise(specification.dataset_version_id)
         if specification.dataset_reference!=dataset.dataset_id or specification.dataset_version!=dataset.version or specification.dataset_hash!=dataset.manifest_digest:
             raise ExperimentLifecycleError("experiment dataset reference, version and digest must match its registered dataset version")
+    def _record_tx_audit(self, tx, *, event_type, actor_id: str, entity_id: str, metadata: dict[str, Any]) -> None:
+        tx.audit_events.append(AuditEvent(
+            id=str(uuid.uuid4()), occurred_at=self._now(), event_type=event_type,
+            actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
+            entity_type="experiment", entity_id=entity_id, metadata=metadata,
+        ))
+
     def create(self,specification:ExperimentSpecification,*,actor_id:str)->ExperimentRecord:
         if specification.status is not ExperimentStatus.PLANNED:
             raise ExperimentLifecycleError("a new experiment must start in the planned state")
-        self._validate_dataset_binding(specification)
         record=ExperimentRecord(specification=specification,updated_at=specification.created_at)
-        with self._database.transaction() as connection:
-            self._repository.add(record,connection=connection)
-            self._audit.record(event_type=AuditEventType.EXPERIMENT_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=specification.id,metadata={"dataset_version_id":specification.dataset_version_id},connection=connection)
+        with self._unit_of_work.transaction() as tx:
+            self._validate_dataset_binding(specification, tx.dataset_versions)
+            tx.experiments.add(record)
+            self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_CREATED,actor_id=actor_id,entity_id=specification.id,metadata={"dataset_version_id":specification.dataset_version_id})
         return record
     def get(self,experiment_id:str)->ExperimentRecord|None:return self._repository.get(experiment_id)
     def get_or_raise(self,experiment_id:str)->ExperimentRecord:return self._repository.get_or_raise(experiment_id)
