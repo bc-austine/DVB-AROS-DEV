@@ -40,43 +40,47 @@ class ResearchProjectService:
     def list(self,*,status:ResearchProjectStatus|None=None,owner_id:str|None=None,domain:str|None=None,limit:int=100,offset:int=0)->list[ResearchProject]:
         return self._projects.list(status=status,owner_id=owner_id,domain=domain,limit=limit,offset=offset)
     def transition(self,project_id:str,target:ResearchProjectStatus,*,actor_id:str,reason:str,request_id:str|None=None,correlation_id:str|None=None)->ResearchProject:
-        project=self.get(project_id)
-        if not transition_allowed(PROJECT_TRANSITIONS,project.status,target):
-            raise ValueError(f"invalid research project transition: {project.status.value} -> {target.value}")
         gate=None
         if target is ResearchProjectStatus.ACTIVE:gate=GatedActionType.RESEARCH_PROJECT_ACTIVATION
         elif target in {ResearchProjectStatus.COMPLETED,ResearchProjectStatus.ARCHIVED}:gate=GatedActionType.RESEARCH_PROJECT_COMPLETION
-        if gate is not None:
-            if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=gate,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id):
-                raise ApprovalDeniedError("research project transition requires a matching recorded approval")
+        authorised=True
+        updated=None
         with self._transactions.transaction() as tx:
             project=tx.projects.get_or_raise(project_id)
             if not transition_allowed(PROJECT_TRANSITIONS,project.status,target):
                 raise ValueError(f"invalid research project transition: {project.status.value} -> {target.value}")
-            updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
-            tx.projects.update_lifecycle(updated)
-            tx.audit_events.append(self._audit.create_event(
-                event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,
-                actor_id=actor_id,
-                entity_type="research_project",
-                entity_id=project_id,
-                metadata={"from_status":project.status.value,"to_status":target.value,"reason":_safe_reason(reason)},
-                correlation_id=correlation_id,
-            ))
+            if gate is not None:
+                authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=gate,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id)
+            if authorised:
+                updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
+                tx.projects.update_lifecycle(updated)
+                tx.audit_events.append(self._audit.create_event(
+                    event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,
+                    actor_id=actor_id, entity_type="research_project", entity_id=project_id,
+                    metadata={"from_status":project.status.value,"to_status":target.value,"reason":_safe_reason(reason)},
+                    correlation_id=correlation_id,
+                ))
+        if not authorised:
+            raise ApprovalDeniedError("research project transition requires a matching recorded approval")
+        assert updated is not None
         return updated
+
     def change_scope(self,project_id:str,new_scope:str,*,actor_id:str,reason:str,request_id:str,correlation_id:str|None=None)->ResearchProject:
-        if not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_PROJECT_SCOPE_CHANGE,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id):
-            raise ApprovalDeniedError("research project scope change requires a matching recorded approval")
+        authorised=False
+        updated=None
         with self._transactions.transaction() as tx:
             project=tx.projects.get_or_raise(project_id)
-            updated=ResearchProject.model_validate({**project.model_dump(),"scope":new_scope,"updated_at":self._clock()})
-            tx.projects.update_governed(updated)
-            tx.audit_events.append(self._audit.create_event(
-                event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,
-                actor_id=actor_id,
-                entity_type="research_project",
-                entity_id=project_id,
-                metadata={"reason":_safe_reason(reason),"previous_scope":redact_sensitive_text(project.scope)[:200],"new_scope":redact_sensitive_text(updated.scope)[:200]},
-                correlation_id=correlation_id,
-            ))
+            authorised=self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_PROJECT_SCOPE_CHANGE,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id)
+            if authorised:
+                updated=ResearchProject.model_validate({**project.model_dump(),"scope":new_scope,"updated_at":self._clock()})
+                tx.projects.update_governed(updated)
+                tx.audit_events.append(self._audit.create_event(
+                    event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,
+                    actor_id=actor_id, entity_type="research_project", entity_id=project_id,
+                    metadata={"reason":_safe_reason(reason),"previous_scope":redact_sensitive_text(project.scope)[:200],"new_scope":redact_sensitive_text(updated.scope)[:200]},
+                    correlation_id=correlation_id,
+                ))
+        if not authorised:
+            raise ApprovalDeniedError("research project scope change requires a matching recorded approval")
+        assert updated is not None
         return updated
