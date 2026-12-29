@@ -1,11 +1,11 @@
 # Execution Report — Project Director API Slice 1A/1B
 
 - Execution ID: `DVB-AROS-PD-SLICE1-20261229-001`
-- CRCE checkpoint: `DVB-AROS-PD-SLICE1-CRCE-001`
-- Remediation checkpoint: `DVB-AROS-PD-SLICE1-CRCE-002`
+- CRCE checkpoints: `DVB-AROS-PD-SLICE1-CRCE-001`, `DVB-AROS-PD-SLICE1-CRCE-002`, `DVB-AROS-PD-SLICE1-CRCE-003`
 - Repository: `bc-austine/DVB-AROS-DEV`
 - Branch: `feat/project-director-api-slice-1`
 - Base: PR #43 head `07270475daa69ed77c25bd909ecc21da08c27b38`
+- Latest implementation commit: `fdfcbccb092a4929925f84ed5c8534de09d2e865`
 - Environment: GitHub repository operations only; no local workstation execution claimed.
 
 ## Authority and scope
@@ -18,52 +18,51 @@ The Project Director authorised Slice 1A/1B implementation on DEV, including a d
 - Health and readiness endpoints.
 - Read-only project listing with bounded page size and status/owner/domain filters.
 - Read-only project detail endpoint and typed response contracts.
+- Read-only portfolio snapshot with persisted project total, lifecycle-status counts and ten most recently created projects.
+- Repository-level status aggregation; no synthetic progress or activity score.
+- API tests for health/readiness, list/detail, not-found, invalid status and portfolio aggregation.
+- Test fixture seeds a file-backed SQLite database through a separate connection before TestClient starts.
 - No request-supplied actor identity and no write/approval routes.
-- API tests for health/readiness, list/detail, not-found and invalid status.
-- Test fixture seeds a file-backed SQLite database through a separate connection before the TestClient starts, avoiding cross-thread reuse of the application-owned SQLite connection.
-- PR completion report aligned to the repository's mandatory 16-section validation contract.
 
 ## Deliberate limitations
 
-- This checkpoint does not yet provide the full portfolio aggregate, project reporting DTO, activity feed, blockers, attention queue or approval inbox.
-- Existing repository pagination is offset-based; this slice preserves that contract rather than introducing an unreviewed cursor scheme.
-- Authentication is not implemented. Consequently this API is a development-only read surface and must not be exposed beyond a trusted local environment.
-- Readiness currently reflects app lifespan initialisation, not an external dependency probe.
-- FastAPI/HTTPX dependency compatibility and licence review remain subject to review.
+- Portfolio is limited to project totals by lifecycle status and ten recent projects.
+- Project reporting DTO integration, activity feed, blockers, attention queue and approval inbox are not implemented.
+- Existing repository pagination is offset-based.
+- Authentication is not implemented; API is development-only and must not be exposed beyond trusted local development.
+- Readiness reflects application lifespan initialisation, not an external dependency probe.
 - React/TypeScript dashboard is not part of this API checkpoint.
 
 ## Git change summary
 
-- Added `src/dvbaros/api/__init__.py`.
-- Added `src/dvbaros/api/app.py`.
+- Added `src/dvbaros/api/__init__.py` and `src/dvbaros/api/app.py`.
 - Added `tests/api/test_project_director_api.py`.
 - Updated `pyproject.toml` with FastAPI runtime and HTTPX test dependencies.
-- Added this execution report and the PR completion report.
-- Remediation commit: `da660b442201cbdc1277c6ec794419d758448825` updates the PR completion report to satisfy the required heading contract.
-- No existing domain, persistence schema, approval, or production configuration was changed.
+- Added repository status aggregation in `src/dvbaros/persistence/research_project_repository.py`.
+- Added read-only `GET /api/v1/portfolio`.
+- Updated PR body and execution documentation.
+- No schema migration or production configuration change.
 
 ## Tests and CI
 
-Initial GitHub Actions run `52564968429` failed:
-- Python 3.11, 3.12 and 3.13 each reported 300 passed and 1 failed.
-- The failing API test reused the application SQLite connection across TestClient worker and test threads.
-- The PR completion-report validator rejected the earlier report because its headings did not match the required contract.
-- Source compilation, tracked-secret/local-database check, package installation and OpenCode workflow YAML parsing passed in that run.
+Initial run `52564968429` failed with an SQLite cross-thread fixture defect and PR report heading validation failure. Remediation was committed and validated by PR workflow run `52586965279`:
+- Python 3.11, 3.12 and 3.13 test jobs: passed.
+- PR completion-report validation: passed.
+- Source compilation, workflow YAML validation and tracked-secret/local-database check: passed.
+- Push workflow run `52586955792`: passed on the remediation commit.
 
-The current test file uses a separate file-backed seed connection before the TestClient starts. The PR completion report was rewritten to the required headings in commit `da660b442201cbdc1277c6ec794419d758448825`. A fresh CI run is still required to establish that both remediations pass. No local test execution or passing CI claim is made.
+The portfolio extension was added after that green run. A fresh CI run is required for the latest portfolio code; no passing result is claimed for that later code until observed.
 
 ## Failure diagnostics
 
-SQLite failure: `sqlite3.ProgrammingError: SQLite objects created in a thread can only be used in that same thread`, raised when the test accessed `app.state.project_repository` from the test thread. Remediation is to seed the file-backed database independently before starting the TestClient; the application retains ownership of its own connection in the lifespan worker thread.
-
-Report validation failure: required headings were absent because the earlier report used numbered/renamed section titles. Remediation is a full report rewrite using the exact mandatory headings.
+The original SQLite test accessed the application-owned connection from a different thread. The test now seeds a file-backed database using an independent connection before starting TestClient. The earlier PR report used headings that did not match the repository validator; the report was rewritten to the required structure. Both remediations passed run `52586965279`.
 
 ## Recovery protocol
 
 - The branch is additive and isolated from PR #43's branch.
 - To abandon this slice, close its draft PR and delete only `feat/project-director-api-slice-1`; PR #43 and its branch remain unchanged.
-- No database migration was added. App lifespan initialises the existing supported schema using the existing additive migration contract.
-- If the next CI run fails, inspect the failing job logs, fix on this branch, and preserve the failure and remediation evidence in a subsequent checkpoint.
+- No database migration was added.
+- If fresh CI fails, inspect logs, repair only this branch, and record a new checkpoint before extending the API.
 
 ## Approval required
 
