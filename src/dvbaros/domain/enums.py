@@ -238,6 +238,7 @@ class AuditEventType(StrEnum):
     QUESTION_DATASET_LINKED = "research_question.dataset_linked"
     DATASET_RECORD_CREATED = "dataset.record_created"
     DATASET_VERSION_REGISTERED = "dataset.version_registered"
+    DATASET_INTEGRITY_CHECKED = "dataset.integrity_checked"
     EXPERIMENT_CREATED = "experiment.created"
     EXPERIMENT_TRANSITIONED = "experiment.transitioned"
     EXPERIMENT_ARCHIVED = "experiment.archived"
