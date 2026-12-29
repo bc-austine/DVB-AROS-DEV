@@ -216,3 +216,8 @@ def test_lock_ownership_boundary_fails_closed(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(run_local.LocalRunnerError, match="before publisher"):
         run_local.ensure_lock_owned(Lease(), "publisher")
+
+@pytest.mark.parametrize("task_id", [".", "..", "..."])
+def test_task_scope_rejects_task_ids_without_safe_branch_slug(task_id: str) -> None:
+    with pytest.raises(run_local.LocalRunnerError, match="safe checkpoint"):
+        run_local.validate_task_scope(task_id, ["src/**"], 5)
