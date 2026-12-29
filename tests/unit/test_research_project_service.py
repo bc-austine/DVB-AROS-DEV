@@ -55,3 +55,40 @@ def test_repository_rejects_unapproved_project_content_mutation(mvp_harness):
     with pytest.raises(ValueError):repository.update(project.model_copy(update={"scope":"Bypassed"}))
     with pytest.raises(ValueError):repository.update(project.model_copy(update={"owner_id":"attacker"}))
     assert repository.get_or_raise(project.id).scope=="Old"
+
+
+def test_project_audit_uses_injected_audit_service_providers(mvp_harness):
+    from dvbaros.persistence.repositories import AuditEventRepository
+    from dvbaros.services.audit_service import AuditService
+
+    audit_repository = AuditEventRepository(mvp_harness.database)
+    audit = AuditService(
+        mvp_harness.database,
+        repository=audit_repository,
+        id_factory=lambda: "deterministic-project-audit",
+        clock=lambda: NOW,
+    )
+    service = ResearchProjectService(
+        mvp_harness.database,
+        ResearchProjectRepository(mvp_harness.database),
+        mvp_harness.approvals,
+        audit,
+        id_factory=lambda: "project-audit-test",
+        clock=lambda: NOW,
+    )
+
+    project = service.create(
+        title="Audit injection",
+        summary="Verify configured audit providers",
+        domain="computing",
+        owner_id="director",
+        scope="Test scope",
+        actor_id="director",
+    )
+
+    events = audit_repository.list(
+        entity_type="research_project", entity_id=project.id
+    )
+    assert len(events) == 1
+    assert events[0].id == "deterministic-project-audit"
+    assert events[0].occurred_at == NOW
