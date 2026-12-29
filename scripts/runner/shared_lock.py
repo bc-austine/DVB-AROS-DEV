@@ -47,13 +47,16 @@ def _gh(repo: str, method: str, endpoint: str, payload: dict[str, Any] | None = 
     if payload is not None:
         command.extend(["--input", "-"])
         request = json.dumps(payload)
-    result = subprocess.run(
-        command,
-        input=request,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            command,
+            input=request,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise SharedLockError("GitHub CLI is unavailable; shared lock cannot be verified.") from exc
     if result.returncode:
         message = (result.stderr or result.stdout or "GitHub API request failed").strip()
         raise SharedLockError(f"GitHub lock operation failed: {message[:500]}")
