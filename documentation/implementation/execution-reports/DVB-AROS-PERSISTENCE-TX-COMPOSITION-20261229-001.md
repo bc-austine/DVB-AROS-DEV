@@ -51,7 +51,7 @@ The ADR is proposed and not accepted. No PersistenceTransaction implementation e
 
 ## Failure diagnostics
 
-No runtime failure was introduced or tested in this documentation-only slice. CI validation for the draft PR is pending.
+No runtime failure was introduced or tested in this documentation-only slice. PR workflow run 52624695219 passed on Python 3.11, 3.12 and 3.13. Each version ran 310 passing tests, and PR completion-report validation passed. Each Python test job emitted one warning; no test failures were reported.
 
 ## Governance and production impact
 
