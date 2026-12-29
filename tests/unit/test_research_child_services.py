@@ -69,6 +69,7 @@ def test_milestone_dependencies_cycle_and_required_task_completion(mvp_harness):
     with pytest.raises(ValueError):service.add_dependency(first.id,second.id,actor_id="director")
     task=Task(id="t1",title="Task",description="Required",status=TaskStatus.READY,created_at=NOW,updated_at=NOW)
     TaskRepository(mvp_harness.database).add(task);service.link_task(second.id,task.id,actor_id="director")
+    service.transition(second.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="start")
     with pytest.raises(MilestoneCompletionBlockedError):service.transition(second.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="premature")
     completed_task=Task.model_validate({**task.model_dump(),"status":TaskStatus.COMPLETED,"updated_at":NOW})
     TaskRepository(mvp_harness.database).update(completed_task)
