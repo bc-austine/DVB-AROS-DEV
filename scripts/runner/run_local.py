@@ -492,7 +492,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 raise LocalRunnerError("Pinned OpenCode CLI is not available on PATH.") from exc
             validate_opencode_version(version_result.stdout + "\n" + version_result.stderr)
 
-            task_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", args.task_id).strip("-._")[:48]
+            task_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", args.task_id).strip("-._")[:48] or "task"
             task_branch = f"aros/local/{task_slug}-{execution_id[:8]}"
             write_json(
                 output_dir / "local-coordinator-start.json",
