@@ -45,6 +45,24 @@ jobs:
             python scripts/validate_pr_completion_report.py --report-path "$report"
           done
 
+  opencode-cli:
+    name: Verify pinned OpenCode CLI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.7.0
+      - name: Verify CLI version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(opencode --version)"
+          echo "Installed OpenCode CLI: $version"
+          [[ "$version" == *"2.7.0"* ]]
+
   tests:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
