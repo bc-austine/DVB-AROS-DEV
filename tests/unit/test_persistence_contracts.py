@@ -9,6 +9,7 @@ from dvbaros.persistence.ports import (
     ApprovalRequestRepositoryPort,
     AuditEventRepositoryPort,
     EvidenceRepositoryPort,
+    ExperimentRepositoryPort,
     DatasetRecordRepositoryPort,
     DatasetVersionRepositoryPort,
     HandoverPackageRepositoryPort,
@@ -51,6 +52,7 @@ from dvbaros.persistence.research_asset_repositories import (
     ResearchObjectiveRepository,
     ResearchQuestionRepository,
 )
+from dvbaros.persistence.experiment_repository import ExperimentRepository
 from dvbaros.persistence.specialist_repository import SpecialistRepository
 from dvbaros.persistence.continuity_repository import (
     CheckpointRepository,
@@ -158,5 +160,16 @@ def test_sqlite_workforce_and_continuity_repositories_satisfy_capability_ports()
         assert isinstance(SpecialistRepository(database), SpecialistRepositoryPort)
         assert isinstance(CheckpointRepository(database), CheckpointRepositoryPort)
         assert isinstance(HandoverPackageRepository(database), HandoverPackageRepositoryPort)
+    finally:
+        database.close()
+
+
+
+def test_sqlite_experiment_repository_satisfies_capability_port() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        repository = ExperimentRepository(database)
+        assert isinstance(repository, ExperimentRepositoryPort)
     finally:
         database.close()
