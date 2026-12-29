@@ -122,22 +122,16 @@ def build_sandbox_command(
         ])
         python_path = "/opt/python-env/bin:" + python_path
 
-    # Stage the isolated home outside /home before replacing /home with tmpfs.
-    # This prevents the host source path from disappearing before bubblewrap
-    # can bind it into the sandbox.
+    # Replace host /home with an empty tmpfs, then bind the isolated
+    # directory from its original host path into the new /home/runner target.
     args.extend([
-        "--bind",
-        str(isolated_home.resolve()),
-        "/.aros-isolated-home-source",
         "--tmpfs",
         "/home",
         "--dir",
         "/home/runner",
         "--bind",
-        "/.aros-isolated-home-source",
+        str(isolated_home.resolve()),
         "/home/runner",
-        "--tmpfs",
-        "/.aros-isolated-home-source",
         "--tmpfs",
         "/root",
         "--tmpfs",
