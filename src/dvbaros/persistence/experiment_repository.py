@@ -337,6 +337,9 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         placeholders = ", ".join(f":{column}" for column in self._RESULT_COLUMNS)
         sql = f"INSERT INTO experiment_results ({columns}) VALUES ({placeholders})"
         with self._transaction(connection) as active:
+            experiment=active.execute("SELECT archived_at FROM experiment_records WHERE id=?",(result.experiment_id,)).fetchone()
+            if experiment is None:raise RecordNotFoundError(f"experiment {result.experiment_id!r} not found")
+            if experiment["archived_at"] is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
             try:
                 active.execute(sql, self._result_params(result))
             except sqlite3.IntegrityError as exc:
@@ -363,6 +366,9 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         )
         sql = f"UPDATE experiment_results SET {assignments} WHERE id = :id"
         with self._transaction(connection) as active:
+            experiment=active.execute("SELECT archived_at FROM experiment_records WHERE id=?",(result.experiment_id,)).fetchone()
+            if experiment is None:raise RecordNotFoundError(f"experiment {result.experiment_id!r} not found")
+            if experiment["archived_at"] is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
             cursor = active.execute(sql, self._result_params(result))
             if cursor.rowcount == 0:
                 raise RecordNotFoundError(f"result {result.id!r} not found")
