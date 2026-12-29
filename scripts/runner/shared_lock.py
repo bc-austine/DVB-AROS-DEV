@@ -308,9 +308,9 @@ class LocalProcessLock:
         if os.name != "nt":
             self.path.parent.chmod(0o700)
         handle = self.path.open("a+", encoding="utf-8")
-        if os.name != "nt":
-            self.path.chmod(0o600)
         try:
+            if os.name != "nt":
+                self.path.chmod(0o600)
             if os.name == "nt":
                 import msvcrt
 
