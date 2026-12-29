@@ -323,11 +323,15 @@ class LocalProcessLock:
         except (OSError, BlockingIOError) as exc:
             handle.close()
             raise SharedLockBusy("Another local AROS coordinator holds the process lock.") from exc
-        handle.seek(0)
-        handle.truncate()
-        handle.write(json.dumps({"pid": os.getpid(), "owner_id": str(uuid.uuid4())}))
-        handle.flush()
         self.handle = handle
+        try:
+            handle.seek(0)
+            handle.truncate()
+            handle.write(json.dumps({"pid": os.getpid(), "owner_id": str(uuid.uuid4())}))
+            handle.flush()
+        except Exception:
+            self.release()
+            raise
 
     def release(self) -> None:
         if self.handle is None:
