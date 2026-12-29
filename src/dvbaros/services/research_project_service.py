@@ -43,7 +43,7 @@ class ResearchProjectService:
             if not transition_allowed(PROJECT_TRANSITIONS,project.status,target):
                 raise ValueError(f"invalid research project transition: {project.status.value} -> {target.value}")
             updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
-            self._projects.update(updated,connection=connection)
+            self._projects._update_lifecycle(updated,connection=connection)
             self._audit.record(event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_project",entity_id=project_id,metadata={"from_status":project.status.value,"to_status":target.value,"reason":_safe_reason(reason)},correlation_id=correlation_id,connection=connection)
         return updated
     def change_scope(self,project_id:str,new_scope:str,*,actor_id:str,reason:str,request_id:str,correlation_id:str|None=None)->ResearchProject:
