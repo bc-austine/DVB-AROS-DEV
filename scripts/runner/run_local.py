@@ -521,6 +521,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             agent_options = {"start_new_session": True} if os.name != "nt" else {
                 "creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
             }
+            agent_error: BaseException | None = None
             try:
                 agent = subprocess.Popen(
                     agent_command,
@@ -528,13 +529,32 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     env=agent_env,
                     **agent_options,
                 )
-            except OSError as exc:
-                raise LocalRunnerError("Could not start the pinned OpenCode executor.") from exc
-            agent_exit = monitor_process(
-                agent,
-                lease,
-                timeout_seconds=args.timeout_seconds + 60,
-            )
+                agent_exit = monitor_process(
+                    agent,
+                    lease,
+                    timeout_seconds=args.timeout_seconds + 60,
+                )
+            except BaseException as exc:
+                try:
+                    lease.verify()
+                except SharedLockError as lock_error:
+                    raise LocalRunnerError(
+                        "Agent process stopped after shared-lock ownership became uncertain; "
+                        "remote publication is prohibited."
+                    ) from lock_error
+                agent_error = exc
+                agent_exit = 130 if isinstance(exc, KeyboardInterrupt) else 1
+                write_json(
+                    output_dir / "agent-process-diagnostic.json",
+                    {
+                        "execution_id": execution_id,
+                        "task_id": args.task_id,
+                        "error_type": type(exc).__name__,
+                        "exit_code": agent_exit,
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                        "shared_lock_verified": True,
+                    },
+                )
 
             token = _get_publisher_token()
             publisher_home = output_dir / "publisher-home"
@@ -554,7 +574,8 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 "--execution-id",
                 execution_id,
                 "--status",
-                _read_report_status(output_dir),
+                _read_report_status(output_dir)
+                or ("interrupted" if isinstance(agent_error, KeyboardInterrupt) else ""),
                 "--agent-job-result",
                 "success" if agent_exit == 0 else "failure",
                 "--base-ref",
@@ -599,6 +620,8 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
 
             for worktree in (task_worktree, publisher_worktree, runtime_worktree):
                 _remove_worktree(workspace, worktree)
+            if agent_error is not None:
+                return 130 if isinstance(agent_error, KeyboardInterrupt) else 1
             return 0 if agent_exit == 0 else 1
         except BaseException as exc:
             if output_dir is not None:
