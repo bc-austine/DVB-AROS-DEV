@@ -16,7 +16,7 @@ from dvbaros.persistence.ports import AuditEventRepositoryPort, ResearchProjectR
 
 
 @runtime_checkable
-class ProjectTransaction(Protocol):
+class PersistenceTransaction(Protocol):
     """Narrow project-and-audit transaction capability used by the first slice."""
 
     @property
@@ -107,7 +107,7 @@ class _BoundAuditEvents(_BoundView):
         return self._repository.count(**kwargs, connection=self._connection)
 
 
-class SQLiteProjectTransaction:
+class SQLitePersistenceTransaction:
     """Concrete transaction view; its repository handles expire on context exit."""
 
     def __init__(self, projects, audit_events, connection, active: list[bool]) -> None:
@@ -137,11 +137,11 @@ class SQLiteProjectAuditUnitOfWork:
         self._audit_events = audit_events
 
     @contextmanager
-    def transaction(self) -> Iterator[ProjectTransaction]:
+    def transaction(self) -> Iterator[PersistenceTransaction]:
         active = [True]
         try:
             with self._database.transaction() as connection:
-                yield SQLiteProjectTransaction(
+                yield SQLitePersistenceTransaction(
                     self._projects, self._audit_events, connection, active
                 )
         finally:
