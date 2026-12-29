@@ -16,13 +16,14 @@ from dvbaros.domain.research_project import (
 )
 from dvbaros.domain.models import utc_now
 from dvbaros.persistence.contracts import UnitOfWork
-from dvbaros.persistence.ports import ResearchProjectRepositoryPort
-from dvbaros.persistence.research_asset_repositories import (
-    MilestoneDependencyRepository,MilestoneTaskLinkRepository,ResearchMethodologyRepository,
-    ResearchMilestoneRepository,ResearchObjectiveRepository,ResearchQuestionRepository,
+from dvbaros.persistence.ports import (
+    DatasetRecordRepositoryPort, EvidenceRepositoryPort, MilestoneDependencyRepositoryPort,
+    MilestoneTaskLinkRepositoryPort, ProjectDatasetLinkRepositoryPort,
+    ProjectTaskLinkRepositoryPort, QuestionDatasetLinkRepositoryPort,
+    QuestionTaskLinkRepositoryPort, ResearchMethodologyRepositoryPort,
+    ResearchMilestoneRepositoryPort, ResearchObjectiveRepositoryPort,
+    ResearchProjectRepositoryPort, ResearchQuestionRepositoryPort, TaskRepositoryPort,
 )
-from dvbaros.persistence.repositories import TaskRepository
-from dvbaros.persistence.evidence_repository import EvidenceRepository
 from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
 from dvbaros.redaction import SafeMessageError,redact_sensitive_text
@@ -33,7 +34,7 @@ class MilestoneCompletionBlockedError(SafeMessageError):
     """Raised when evidence, required tasks or predecessor milestones are incomplete."""
 
 class ResearchObjectiveService:
-    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,objectives:ResearchObjectiveRepository,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,objectives:ResearchObjectiveRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._objectives=objectives;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create(self,*,project_id:str,title:str,description:str,success_criteria:list[str],actor_id:str)->ResearchObjective:
@@ -45,7 +46,7 @@ class ResearchObjectiveService:
         return item
 
 class ResearchQuestionService:
-    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepository,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create(self,*,project_id:str,question:str,rationale:str,actor_id:str,acceptance_criteria:list[str]|None=None)->ResearchQuestion:
@@ -67,7 +68,7 @@ class ResearchQuestionService:
         return updated
 
 class ResearchMethodologyService:
-    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,methods:ResearchMethodologyRepository,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,methods:ResearchMethodologyRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._methods=methods;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create_version(self,*,project_id:str,title:str,approach:str,planned_methods:list[str],created_by:str,assumptions:list[str]|None=None,constraints:list[str]|None=None,extension_data:dict|None=None)->ResearchMethodologyVersion:
@@ -95,7 +96,7 @@ class ResearchMethodologyService:
         return updated
 
 class ResearchMilestoneService:
-    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,milestones:ResearchMilestoneRepository,dependencies:MilestoneDependencyRepository,links:MilestoneTaskLinkRepository,tasks:TaskRepository,evidence:EvidenceRepository,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,milestones:ResearchMilestoneRepositoryPort,dependencies:MilestoneDependencyRepositoryPort,links:MilestoneTaskLinkRepositoryPort,tasks:TaskRepositoryPort,evidence:EvidenceRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._milestones=milestones;self._dependencies=dependencies;self._links=links;self._tasks=tasks;self._evidence=evidence;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create(self,*,project_id:str,title:str,description:str,actor_id:str,target_date=None,acceptance_criteria:list[str]|None=None,completion_evidence_required:bool=False)->ResearchMilestone:
@@ -167,7 +168,7 @@ class ResearchMilestoneService:
 
 class ResearchTaskLinkService:
     """Create explicit, auditable links between research questions/projects and tasks."""
-    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepository,tasks:TaskRepository,project_links,question_links,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,tasks:TaskRepositoryPort,project_links:ProjectTaskLinkRepositoryPort,question_links:QuestionTaskLinkRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._tasks=tasks;self._project_links=project_links;self._question_links=question_links;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def link_task_to_project(self,*,project_id:str,task_id:str,actor_id:str,relationship_type:str="supports",provenance:dict|None=None):
