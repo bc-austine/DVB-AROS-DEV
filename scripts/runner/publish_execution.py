@@ -218,6 +218,23 @@ This PR must not be merged until independent technical review is complete, all r
 """
 
 
+def configure_trusted_git_environment(artifact_dir: Path) -> Path:
+    """Use only the supplied GitHub token helper and disable all repository hooks."""
+    hooks_dir = artifact_dir / "empty-git-hooks"
+    hooks_dir.mkdir(parents=True, exist_ok=True)
+    os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+    os.environ["GIT_TERMINAL_PROMPT"] = "0"
+    os.environ["GIT_ALLOW_PROTOCOL"] = "https"
+    os.environ["GIT_CONFIG_COUNT"] = "3"
+    os.environ["GIT_CONFIG_KEY_0"] = "credential.helper"
+    os.environ["GIT_CONFIG_VALUE_0"] = ""
+    os.environ["GIT_CONFIG_KEY_1"] = "credential.helper"
+    os.environ["GIT_CONFIG_VALUE_1"] = "!gh auth git-credential"
+    os.environ["GIT_CONFIG_KEY_2"] = "core.hooksPath"
+    os.environ["GIT_CONFIG_VALUE_2"] = str(hooks_dir)
+    return hooks_dir
+
+
 def main() -> int:
     args = parse_args()
     try:
@@ -236,6 +253,7 @@ def main() -> int:
     patch_path = artifact_dir / "changes.patch"
 
     artifact_dir.mkdir(parents=True, exist_ok=True)
+    configure_trusted_git_environment(artifact_dir)
     fallback_reason: str | None = None
     report_data: dict[str, Any]
     checkpoint_data: dict[str, Any]
