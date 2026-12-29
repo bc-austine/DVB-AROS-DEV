@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -221,3 +222,118 @@ def test_lock_ownership_boundary_fails_closed(monkeypatch: pytest.MonkeyPatch) -
 def test_task_scope_rejects_task_ids_without_safe_branch_slug(task_id: str) -> None:
     with pytest.raises(run_local.LocalRunnerError, match="safe checkpoint"):
         run_local.validate_task_scope(task_id, ["src/**"], 5)
+
+
+
+def _write_stale_run(output_root: Path, *, durable: bool = False) -> Path:
+    run_id = "11111111-1111-4111-8111-111111111111"
+    run_dir = output_root / run_id
+    run_dir.mkdir(parents=True)
+    (run_dir / "local-supervisor-start.json").write_text(
+        json.dumps({
+            "execution_id": run_id,
+            "task_id": "recovery-task",
+            "coordinator_pid": 4321,
+            "base_commit": "a" * 40,
+        }),
+        encoding="utf-8",
+    )
+    if durable:
+        (run_dir / "execution-report.json").write_text(
+            json.dumps({"status": "completed", "checkpoint_durable": True}),
+            encoding="utf-8",
+        )
+    return run_dir
+
+
+def test_startup_reconciliation_records_fallback_for_stale_run(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_root = tmp_path / "runs"
+    run_dir = _write_stale_run(output_root)
+    monkeypatch.setattr(run_local.local_supervisor_module, "process_is_alive", lambda pid: False)
+
+    recovered = run_local.reconcile_stale_runs(
+        output_root,
+        current_execution_id="22222222-2222-4222-8222-222222222222",
+    )
+
+    fallback = json.loads((run_dir / "local-fallback.json").read_text(encoding="utf-8"))
+    record = json.loads((run_dir / "startup-recovery.json").read_text(encoding="utf-8"))
+    assert recovered == ("11111111-1111-4111-8111-111111111111",)
+    assert fallback["status"] == "interrupted"
+    assert fallback["checkpoint_durable"] is False
+    assert record["recovery_source"] == "next_coordinator_startup"
+
+
+def test_startup_reconciliation_preserves_durable_report(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_root = tmp_path / "runs"
+    run_dir = _write_stale_run(output_root, durable=True)
+    monkeypatch.setattr(run_local.local_supervisor_module, "process_is_alive", lambda pid: False)
+
+    run_local.reconcile_stale_runs(
+        output_root,
+        current_execution_id="22222222-2222-4222-8222-222222222222",
+    )
+
+    diagnostic = json.loads(
+        (run_dir / "coordinator-crash-diagnostic.json").read_text(encoding="utf-8")
+    )
+    assert not (run_dir / "local-fallback.json").exists()
+    assert diagnostic["durable_report_present"] is True
+
+
+def test_startup_reconciliation_skips_live_and_completed_runs(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_root = tmp_path / "runs"
+    live_dir = _write_stale_run(output_root)
+    completed_dir = output_root / "33333333-3333-4333-8333-333333333333"
+    completed_dir.mkdir()
+    (completed_dir / "local-supervisor-start.json").write_text(
+        json.dumps({
+            "execution_id": completed_dir.name,
+            "task_id": "completed-task",
+            "coordinator_pid": 4322,
+        }),
+        encoding="utf-8",
+    )
+    (completed_dir / "coordinator-complete.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        run_local.local_supervisor_module,
+        "process_is_alive",
+        lambda pid: pid == 4321,
+    )
+
+    recovered = run_local.reconcile_stale_runs(
+        output_root,
+        current_execution_id="44444444-4444-4444-8444-444444444444",
+    )
+
+    assert recovered == ()
+    assert not (live_dir / "local-fallback.json").exists()
+    assert not (completed_dir / "local-fallback.json").exists()
+
+
+def test_startup_reconciliation_ignores_malformed_run_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    output_root = tmp_path / "runs"
+    run_dir = output_root / "55555555-5555-4555-8555-555555555555"
+    run_dir.mkdir(parents=True)
+    (run_dir / "local-supervisor-start.json").write_text("{", encoding="utf-8")
+    monkeypatch.setattr(run_local.local_supervisor_module, "process_is_alive", lambda pid: False)
+
+    recovered = run_local.reconcile_stale_runs(
+        output_root,
+        current_execution_id="66666666-6666-4666-8666-666666666666",
+    )
+
+    assert recovered == ()
+    assert not (run_dir / "local-fallback.json").exists()
