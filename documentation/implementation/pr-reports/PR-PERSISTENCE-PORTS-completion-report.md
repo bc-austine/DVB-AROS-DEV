@@ -10,11 +10,11 @@ Implement the first safe persistence-boundary slice on DEV without changing data
 
 ## Requirements Addressed
 
-- Define a database-independent UnitOfWork protocol.
+- Define a database-independent UnitOfWork protocol and ResearchProjectRepositoryPort capability contract.
 - Define narrow transaction-scoped session and cursor/row protocols.
 - Keep SQL execution within persistence repository adapters, not application services.
-- Update selected application services to depend on UnitOfWork.
-- Verify current SQLite Database satisfies the contract.
+- Update selected application services to depend on UnitOfWork and ResearchProjectRepositoryPort.
+- Verify current SQLite Database and ResearchProjectRepository satisfy their contracts.
 - Verify transaction rollback remains effective.
 
 ## Implementation Details
@@ -24,6 +24,7 @@ The new contracts are structural Python protocols. Existing Database implements 
 ## Files Changed
 
 - src/dvbaros/persistence/contracts.py
+- src/dvbaros/persistence/ports.py
 - src/dvbaros/persistence/__init__.py
 - src/dvbaros/services/research_project_service.py
 - src/dvbaros/services/research_child_services.py
