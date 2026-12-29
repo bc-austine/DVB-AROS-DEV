@@ -239,6 +239,7 @@ class DatasetVersion(FoundationModel):
     version: NonEmptyText
     manifest_schema_version: int = Field(gt=0)
     manifest_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    manifest_canonicalization: NonEmptyText = "RFC8785"
     manifest_json: NonEmptyText
     source_reference: NonEmptyText | None = None
     licence: NonEmptyText | None = None
