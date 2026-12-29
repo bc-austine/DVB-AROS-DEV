@@ -17,3 +17,7 @@ class RecordNotFoundError(PersistenceError):
 
 class SchemaVersionError(PersistenceError):
     """Raised when the local database schema version is unsupported."""
+
+ 
+class ImmutableExperimentFieldError(PersistenceError):
+    """Raised when a write attempts to replace immutable experiment lifecycle fields."""
