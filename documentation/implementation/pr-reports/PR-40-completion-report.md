@@ -206,11 +206,10 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 ## Outstanding Issues and Blockers
 
 Issue #38 remains open. Remaining work includes:
-- Startup reconciliation of stale local run directories after a power loss or reboot;
 - Live GitHub API lock acquisition/release validation;
-- Windows/macOS platform-specific runner tests are now included in CI; the first cross-platform run is pending.
-- controlled Actions workflow smoke test after explicit approval;
-- controlled HP workstation smoke test after remote CI and governance review.
+- Windows/macOS platform-specific runner tests are included in CI; the first cross-platform run is pending;
+- Controlled Actions workflow smoke test after explicit approval;
+- Controlled HP workstation smoke test after remote CI and governance review.
 
 ## Deviations from the Approved Task
 
