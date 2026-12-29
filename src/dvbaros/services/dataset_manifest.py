@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any,Callable
-from dvbaros.domain.enums import AuditActorType,AuditEventType,DatasetIntegrityStatus
+from dvbaros.domain.enums import AuditEventType,DatasetIntegrityStatus
 from dvbaros.domain.dataset_manifest import DatasetManifest,_reject_secret_like_values
 from dvbaros.domain.models import _reject_secret_like_json_keys
 from dvbaros.services.dataset_registry import DatasetManifestRegistry
@@ -94,7 +94,6 @@ class DatasetRegistryService:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         from dvbaros.domain.models import utc_now
-        from dvbaros.persistence.repositories import AuditEventRepository
         from dvbaros.persistence.dataset_transaction_composition import (
             SQLiteDatasetDomainUnitOfWork,
         )
@@ -106,7 +105,7 @@ class DatasetRegistryService:
         self._questions = questions
         self._project_links = project_links
         self._question_links = question_links
-        self._audit = audit
+        self._audit = audit or AuditService(database)
         self._id_factory = id_factory or (lambda: str(uuid.uuid4()))
         self._clock = clock or utc_now
         self._transactions = SQLiteDatasetDomainUnitOfWork(
@@ -115,7 +114,7 @@ class DatasetRegistryService:
             dataset_versions=versions,
             project_dataset_links=project_links or ProjectDatasetLinkRepository(database),
             question_dataset_links=question_links or QuestionDatasetLinkRepository(database),
-            audit_events=AuditEventRepository(database),
+            audit_events=self._audit.repository,
             projects=projects,
             questions=questions,
         )
@@ -124,16 +123,10 @@ class DatasetRegistryService:
         self, tx, *, event_type: AuditEventType, actor_id: str,
         entity_type: str, entity_id: str, metadata: dict[str, Any],
     ) -> None:
-        from dvbaros.domain.models import AuditEvent
-        tx.audit_events.append(AuditEvent(
-            id=str(uuid.uuid4()),
-            occurred_at=self._clock(),
-            event_type=event_type,
-            actor_id=actor_id,
-            actor_type=AuditActorType.UNKNOWN,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            metadata=metadata,
+        tx.audit_events.append(self._audit.create_event(
+            event_type=event_type, actor_id=actor_id,
+            entity_type=entity_type, entity_id=entity_id,
+            metadata=metadata, occurred_at=self._clock(),
         ))
 
     def create_dataset(self, record: DatasetRecord) -> DatasetRecord:
