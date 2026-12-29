@@ -98,3 +98,18 @@ def test_experiment_audit_uses_injected_audit_service_providers(mvp_harness):
     assert events[0].id == "deterministic-experiment-audit"
     assert events[0].occurred_at == NOW
 
+
+def test_experiment_approval_is_checked_inside_mutation_transaction(mvp_harness,test_director_principal,monkeypatch):
+    service=_service(mvp_harness)
+    service.create(_spec(),actor_id="director")
+    request=mvp_harness.approvals.create_request(action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference="exp-1",requested_by="director",reason="transaction-bound test")
+    mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="approved")
+    original=mvp_harness.approvals.authorize_gated_action
+    observed=[]
+    def tracked(**kwargs):
+        observed.append(mvp_harness.database.current_connection)
+        return original(**kwargs)
+    monkeypatch.setattr(mvp_harness.approvals,"authorize_gated_action",tracked)
+    running=service.transition("exp-1",ExperimentStatus.RUNNING,actor_id="director",reason="start",request_id=request.id)
+    assert running.started_at==NOW
+    assert len(observed)==1 and observed[0] is not None
