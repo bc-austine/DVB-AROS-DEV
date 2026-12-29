@@ -15,7 +15,7 @@ def _project(h):
     return ResearchProjectService(h.database,ResearchProjectRepository(h.database),h.approvals,h.audit,id_factory=lambda:"p1",clock=lambda:NOW).create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Scope",actor_id="director")
 
 def _milestones(h):
-    return ResearchMilestoneService(h.database,ResearchProjectRepository(h.database),ResearchMilestoneRepository(h.database),MilestoneDependencyRepository(h.database),MilestoneTaskLinkRepository(h.database),TaskRepository(h.database),EvidenceRepository(h.database),h.approvals,h.audit,id_factory=iter(["m1","m2","m3"]).__next__,clock=lambda:NOW)
+    return ResearchMilestoneService(h.database,ResearchProjectRepository(h.database),ResearchMilestoneRepository(h.database),MilestoneDependencyRepository(h.database),MilestoneTaskLinkRepository(h.database),TaskRepository(h.database),EvidenceRepository(h.database),h.approvals,h.audit,id_factory=iter(["m1","m2","dep1","link1"]).__next__,clock=lambda:NOW)
 
 def test_objective_and_question_services_create_and_transition(mvp_harness):
     _project(mvp_harness)
@@ -62,4 +62,5 @@ def test_optional_tasks_do_not_block_but_required_evidence_does(mvp_harness):
     milestone=service.create(project_id="p1",title="Evidence milestone",description="Needs evidence",actor_id="director",acceptance_criteria=["passed evidence"],completion_evidence_required=True)
     optional=Task(id="optional",title="Optional",description="Not required",status=TaskStatus.READY,created_at=NOW,updated_at=NOW)
     TaskRepository(mvp_harness.database).add(optional);service.link_task(milestone.id,optional.id,actor_id="director",is_required=False)
+    service.transition(milestone.id,ResearchMilestoneStatus.IN_PROGRESS,actor_id="director",reason="start")
     with pytest.raises(MilestoneCompletionBlockedError):service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="evidence missing")
