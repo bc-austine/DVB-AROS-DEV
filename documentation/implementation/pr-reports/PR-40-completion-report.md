@@ -2,11 +2,11 @@
 
 ## Executive Summary
 
-This PR adds the first small, fail-closed policy layer for the local OpenCode runner work tracked by Issue #38. It defines an explicit DEV branch allowlist and builds an isolated process environment with separate OpenCode home, config, data, cache and state directories. It does not launch OpenCode or activate local execution.
+This PR adds fail-closed policy primitives for the local OpenCode runner work tracked by Issue #38. It defines an explicit DEV branch allowlist, builds an isolated process environment, and verifies that the executor and trusted publisher are sourced from one clean, immutable Git commit. It does not launch OpenCode or activate local execution.
 
 ## Objectives and Scope
 
-- Establish one reusable DEV base-ref policy for future local runner components.
+- Establish one reusable DEV base-ref policy for future local runner components.\n- Prevent executor and publisher source drift by requiring both scripts to come from the same full, reviewed commit in a clean runtime checkout.
 - Prevent the agent process from inheriting the operator's home-directory configuration or ambient credentials.
 - Keep provider API keys, GitHub credentials, cloud credentials, proxy credentials and publisher credentials out of the agent environment by default.
 - Add deterministic tests for accepted/rejected refs, directory isolation and environment filtering.
@@ -30,7 +30,7 @@ Added `scripts/runner/local_runtime_policy.py` with:
 
 Added `tests/test_local_runtime_policy.py` covering the branch allowlist, directory creation, credential and user-home filtering, and invalid/missing environment inputs.
 
-The helper is not yet wired into a launcher. That is deliberate: integration must follow the reviewed runtime-source pinning and trusted-publisher design rather than enabling a partial coordinator.
+The policy and runtime-source helpers are not yet wired into a launcher. That is deliberate: integration must follow the reviewed shared-lock and trusted-publisher design rather than enabling a partial coordinator.
 
 ## Files Changed
 
@@ -47,7 +47,7 @@ The existing MVP execution-reporting and CRCE services remain the intended repor
 ## Tests Executed
 
 - Inspected the target branch's existing execution-reporting, domain model, checkpoint snapshot, CI and OpenCode architecture interfaces.
-- Added seven deterministic pytest cases in `tests/test_local_runtime_policy.py`, including rejection of paths outside the isolated home and symlink escapes.
+- Added seven deterministic pytest cases in `tests/test_local_runtime_policy.py`, including rejection of paths outside the isolated home and symlink escapes. Added seven tests in `tests/test_runtime_bundle.py` for immutable commit identity, dirty checkout rejection, missing scripts, path traversal and symlink rejection.
 - No local Python test command was run. The initial five-test implementation passed the PR CI suite on Python 3.11, 3.12 and 3.13. The two additional regression tests covering out-of-root paths and symlink escapes also passed on Python 3.11, 3.12 and 3.13 in follow-up run 52504169088.
 
 ## Test Results
@@ -56,7 +56,7 @@ The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, 
 
 ## Static Analysis and Quality Checks
 
-The new module uses standard-library Python only and introduces no dependency. The new tests use the repository's existing pytest dependency. GitHub CI will run the full test suite and compile the repository sources.
+The new modules use standard-library Python only and introduce no dependency. The new tests use the repository's existing pytest dependency. GitHub CI will run the full test suite and compile the repository sources.
 
 ## Security and Secrets Checks
 
@@ -78,7 +78,7 @@ Initial CI run 52503593371 passed all four jobs. Follow-up run 52504169088 passe
 
 ## Known Limitations
 
-- The policy helpers are not yet integrated into `run_local.py` or another launcher.
+- The policy and runtime-source helpers are not yet integrated into a coordinator.\n- The immutable source check is a gate, not yet a launcher guarantee; the coordinator must create and use the verified checkout for both executor and publisher, and must keep it separate from the agent task worktree.
 - No shared lock, heartbeat, process supervision, trusted publisher, source-version pinning or durable local failure recovery is implemented by this PR.
 - No local runner was started.
 - No provider authentication or model invocation was attempted.
