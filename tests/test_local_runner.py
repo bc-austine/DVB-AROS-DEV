@@ -55,7 +55,10 @@ def test_publisher_environment_isolated_and_contains_only_its_own_token(
     assert publisher["GITHUB_REPOSITORY"] == "bc-austine/DVB-AROS-DEV"
     assert publisher["HOME"] != source["HOME"]
     assert publisher["USERPROFILE"] != source["USERPROFILE"]
-    assert publisher["GIT_CONFIG_VALUE_0"] == "!gh auth git-credential"
+    assert "[credential]" in Path(publisher["GIT_CONFIG_GLOBAL"]).read_text(encoding="utf-8")
+    assert "helper = !gh auth git-credential" in Path(publisher["GIT_CONFIG_GLOBAL"]).read_text(encoding="utf-8")
+    assert "GIT_CONFIG_COUNT" not in publisher
+    assert publisher["GIT_CONFIG_NOSYSTEM"] == "1"
     assert publisher["GIT_ALLOW_PROTOCOL"] == "https"
     assert publisher["PYTHONPATH"] == str(tmp_path / "runtime" / "src")
     assert "GITHUB_TOKEN" not in publisher
