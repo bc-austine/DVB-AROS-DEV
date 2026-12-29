@@ -59,15 +59,56 @@ def test_experiment_repository_view_expires_after_transaction(memory_database):
         escaped.get_or_raise("experiment")
 
 
-def test_experiment_audit_write_rolls_back_with_experiment_write(memory_database):
-    experiments, datasets, audit = _Repository(), _Repository(), _AuditRepository()
-    unit = SQLiteExperimentDomainUnitOfWork(
-        memory_database, experiments=experiments,
-        dataset_versions=datasets, audit_events=audit,
+def test_experiment_and_audit_persistence_roll_back_together(memory_database):
+    from datetime import datetime, timezone
+
+    from dvbaros.domain.enums import AuditActorType, AuditEventType
+    from dvbaros.domain.experiment import ExperimentRecord
+    from dvbaros.domain.models import AuditEvent, ExperimentSpecification
+    from dvbaros.persistence.experiment_repository import ExperimentRepository
+    from dvbaros.persistence.repositories import AuditEventRepository
+    from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    memory_database.initialize()
+    experiments = ExperimentRepository(memory_database)
+    datasets = DatasetVersionRepository(memory_database)
+    audit = AuditEventRepository(memory_database)
+    record = ExperimentRecord(
+        specification=ExperimentSpecification(
+            id="rollback-experiment",
+            objective="Verify atomic rollback",
+            code_commit="abc123",
+            dataset_reference="dataset-rollback",
+            dataset_version_id="dataset-version-rollback",
+            dataset_version="1",
+            dataset_hash="a" * 64,
+            dependency_specification_reference="requirements.lock",
+            environment_id="local-cpu",
+            created_at=now,
+        ),
+        updated_at=now,
     )
+    unit = SQLiteExperimentDomainUnitOfWork(
+        memory_database,
+        experiments=experiments,
+        dataset_versions=datasets,
+        audit_events=audit,
+    )
+
     with pytest.raises(RuntimeError, match="rollback sentinel"):
         with unit.transaction() as tx:
-            tx.experiments.add("experiment")
-            tx.audit_events.append("audit-event")
+            tx.experiments.add(record)
+            tx.audit_events.append(AuditEvent(
+                id="rollback-audit",
+                occurred_at=now,
+                event_type=AuditEventType.EXPERIMENT_CREATED,
+                actor_id="director",
+                actor_type=AuditActorType.UNKNOWN,
+                entity_type="experiment",
+                entity_id="rollback-experiment",
+            ))
             raise RuntimeError("rollback sentinel")
-    assert experiments.connections[0] is audit.connections[0]
+
+    assert experiments.get("rollback-experiment") is None
+    assert audit.list(entity_type="experiment", entity_id="rollback-experiment") == []
