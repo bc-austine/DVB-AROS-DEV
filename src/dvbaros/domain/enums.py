@@ -216,3 +216,60 @@ class AuditEventType(StrEnum):
     CHECKPOINT_RECORDED = "checkpoint.recorded"
     CHECKPOINT_RESTORED = "checkpoint.restored"
     HANDOVER_RECORDED = "handover.recorded"
+
+
+class ResearchProjectStatus(StrEnum):
+    DRAFT = "draft"
+    PLANNING = "planning"
+    ACTIVE = "active"
+    ON_HOLD = "on_hold"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    ARCHIVED = "archived"
+
+
+class ResearchObjectiveStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    DEFERRED = "deferred"
+    CANCELLED = "cancelled"
+
+
+class ResearchQuestionStatus(StrEnum):
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    ANSWERED = "answered"
+    NEEDS_REVISION = "needs_revision"
+    DEFERRED = "deferred"
+    CLOSED = "closed"
+
+
+class ResearchQuestionPriority(StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class MethodologyReviewStatus(StrEnum):
+    DRAFT = "draft"
+    IN_REVIEW = "in_review"
+    APPROVED = "approved"
+    REVISION_REQUIRED = "revision_required"
+    SUPERSEDED = "superseded"
+
+
+class ResearchMilestoneStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    BLOCKED = "blocked"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class DatasetIntegrityStatus(StrEnum):
+    REGISTERED = "registered"
+    LOCALLY_PRESENT = "locally_present"
+    INTEGRITY_VERIFIED = "integrity_verified"
+    SOURCE_AUTHENTICATED = "source_authenticated"
