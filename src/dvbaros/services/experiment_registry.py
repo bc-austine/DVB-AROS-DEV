@@ -91,6 +91,7 @@ class ExperimentRegistryService:
             return result
     def archive(self,experiment_id:str,*,actor_id:str,reason:str)->ExperimentRecord:
         now=self._now();safe_reason=_safe_reason(reason)
+        if safe_reason=="not provided":raise ValueError("archiving an experiment requires a reason")
         with self._database.transaction() as connection:
             record=self._repository.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason,connection=connection)
             self._audit.record(event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"reason":safe_reason},connection=connection)
