@@ -156,3 +156,55 @@ def test_state_roots_must_not_overlap(tmp_path: Path) -> None:
             tmp_path / "state" / "worktrees",
             tmp_path / "homes",
         )
+
+def test_monitor_terminates_process_tree_when_shared_lock_is_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Child:
+        pid = 4321
+
+        def poll(self):
+            return None
+
+    class Lease:
+        def heartbeat(self):
+            raise run_local.SharedLockError("owner changed")
+
+    ticks = iter([0.0, 0.0, 30.0, 30.0])
+    terminated = []
+    monkeypatch.setattr(run_local.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(run_local.time, "sleep", lambda _: None)
+    monkeypatch.setattr(run_local, "terminate_process_tree", lambda child: terminated.append(child.pid))
+
+    with pytest.raises(run_local.LocalRunnerError, match="ownership was lost"):
+        run_local.monitor_process(Child(), Lease(), timeout_seconds=120)
+
+    assert terminated == [4321]
+
+
+def test_monitor_terminates_process_tree_on_keyboard_interrupt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Child:
+        pid = 9876
+
+        def poll(self):
+            return None
+
+    class Lease:
+        def heartbeat(self):
+            return None
+
+    terminated = []
+    monkeypatch.setattr(run_local.time, "monotonic", lambda: 0.0)
+    monkeypatch.setattr(
+        run_local.time,
+        "sleep",
+        lambda _: (_ for _ in ()).throw(KeyboardInterrupt()),
+    )
+    monkeypatch.setattr(run_local, "terminate_process_tree", lambda child: terminated.append(child.pid))
+
+    with pytest.raises(KeyboardInterrupt):
+        run_local.monitor_process(Child(), Lease(), timeout_seconds=120)
+
+    assert terminated == [9876]
