@@ -66,3 +66,35 @@ def test_repository_cannot_bypass_lifecycle_and_secret_metadata_validation(mvp_h
     with pytest.raises(Exception):
         service.repository.update_evidence_metadata("exp-1",{"api_key":"test-secret"})
     assert service.get_or_raise("exp-1").specification.status is ExperimentStatus.PLANNED
+
+
+def test_experiment_audit_uses_injected_audit_service_providers(mvp_harness):
+    from dvbaros.persistence.repositories import AuditEventRepository
+    from dvbaros.services.audit_service import AuditService
+
+    _service(mvp_harness)  # seed the registered dataset/version fixtures
+    from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+
+    versions = DatasetVersionRepository(mvp_harness.database)
+    audit_repository = AuditEventRepository(mvp_harness.database)
+    audit = AuditService(
+        mvp_harness.database,
+        repository=audit_repository,
+        id_factory=lambda: "deterministic-experiment-audit",
+        clock=lambda: NOW,
+    )
+    service = ExperimentRegistryService(
+        mvp_harness.database,
+        dataset_versions=versions,
+        approvals=mvp_harness.approvals,
+        audit=audit,
+        clock=lambda: NOW,
+    )
+
+    service.create(_spec(), actor_id="director")
+
+    events = audit_repository.list(entity_type="experiment", entity_id="exp-1")
+    assert len(events) == 1
+    assert events[0].id == "deterministic-experiment-audit"
+    assert events[0].occurred_at == NOW
+
