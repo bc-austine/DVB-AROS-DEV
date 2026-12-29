@@ -184,7 +184,7 @@ def _git(cwd: Path, *args: str, input: bytes | None = None) -> bytes:
         capture_output=True,
         check=True,
     )
-    return result.stdout.strip()
+    return result.stdout
 
 
 def _make_real_checkpoint_repo(
