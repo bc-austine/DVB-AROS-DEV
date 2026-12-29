@@ -52,7 +52,7 @@ The existing MVP execution-reporting and CRCE services remain the intended repor
 
 ## Test Results
 
-The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The two newly added regression tests passed in follow-up run 52504169088 on Python 3.11, 3.12 and 3.13. The follow-up was a push-triggered run, so the PR-only completion-report validation job was skipped; the earlier PR-triggered run passed that validation job for the preceding report revision. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
+The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The two isolation regression tests passed in follow-up run 52504169088 on Python 3.11, 3.12 and 3.13. The first runtime-bundle test run exposed a fixture-escaping defect in five tests (174 passed, 5 failed); the fixture was corrected and the complete repository suite then passed in run 52504713339 on Python 3.11, 3.12 and 3.13 (179 passed on each version). This latest run was push-triggered, so the PR-only completion-report validation job was skipped; the earlier PR-triggered run passed that job for the preceding report revision. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
 
 ## Static Analysis and Quality Checks
 
@@ -74,7 +74,7 @@ The isolated home is created separately. The environment builder verifies that e
 
 PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 
-Initial CI run 52503593371 passed all four jobs. Follow-up run 52504169088 passed all three Python matrix jobs after the directory-containment and symlink-regression changes. Its PR-only completion-report validation job was skipped because the run was triggered by push; the preceding PR-triggered run passed that job. See https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371.
+Initial CI run 52503593371 passed all four jobs. Isolation hardening passed all three Python matrix jobs in run 52504169088. After fixing the runtime-bundle test fixture, all 179 repository tests passed on Python 3.11, 3.12 and 3.13 in run 52504713339. The latter two runs were push-triggered, so their PR-only completion-report validation job was skipped; the initial PR-triggered run passed that validation job for the earlier report revision.\n\n- Initial CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371\n- Isolation regression CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504169088\n- Runtime-bundle CI: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504713339
 
 ## Known Limitations
 
