@@ -217,6 +217,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
         the service's ``transition()`` method.
         """
         record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
+        record=ExperimentRecord.model_validate(record.model_dump(mode="python"))
         experiment_id = record.specification.id
         with self._transaction(connection) as active:
             row = active.execute(
@@ -314,6 +315,9 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
             if row is None:raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
             current=self._model(row)
             if current.archived_at is not None:raise ImmutableExperimentFieldError("experiment is already archived")
+            from dvbaros.redaction import redact_sensitive_text
+            archive_reason=redact_sensitive_text(archive_reason).strip()
+            if not archive_reason:raise ValueError("archive reason is required")
             updated=ExperimentRecord(specification=current.specification,updated_at=current.updated_at,started_at=current.started_at,ended_at=current.ended_at,evidence_metadata=current.evidence_metadata,archived_at=archived_at,archived_by=archived_by,archive_reason=archive_reason)
             active.execute("UPDATE experiment_records SET archived_at=?,archived_by=?,archive_reason=? WHERE id=?",( _utc_text(archived_at),archived_by,archive_reason,experiment_id))
             return updated
@@ -335,6 +339,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
     def add_result(
         self, result: ExperimentResult, *, connection: sqlite3.Connection | None = None
     ) -> ExperimentResult:
+        result=ExperimentResult.model_validate(result.model_dump(mode="python"))
         columns = ", ".join(self._RESULT_COLUMNS)
         placeholders = ", ".join(f":{column}" for column in self._RESULT_COLUMNS)
         sql = f"INSERT INTO experiment_results ({columns}) VALUES ({placeholders})"
@@ -363,6 +368,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
     def update_result(
         self, result: ExperimentResult, *, connection: sqlite3.Connection | None = None
     ) -> ExperimentResult:
+        result=ExperimentResult.model_validate(result.model_dump(mode="python"))
         assignments = ", ".join(
             f"{column} = :{column}" for column in self._RESULT_COLUMNS[1:]
         )
