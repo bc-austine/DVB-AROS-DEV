@@ -287,11 +287,10 @@ def monitor_process(
             if time.monotonic() >= next_heartbeat:
                 try:
                     lease.heartbeat()
-                except SharedLockError:
-                    terminate_process_tree(child)
+                except SharedLockError as exc:
                     raise LocalRunnerError(
                         "Shared lock ownership was lost; managed process tree terminated."
-                    )
+                    ) from exc
                 next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
             time.sleep(1)
     except BaseException:
