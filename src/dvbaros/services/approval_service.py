@@ -22,6 +22,7 @@ from dvbaros.domain.models import (
     utc_now,
 )
 from dvbaros.persistence.database import Database
+from dvbaros.persistence.ports import ApprovalDecisionRepositoryPort, ApprovalRequestRepositoryPort
 from dvbaros.persistence.repositories import (
     ApprovalDecisionRepository,
     ApprovalRequestRepository,
