@@ -1,4 +1,4 @@
-""""Governed persistent experiment registry.
+"""Governed persistent experiment registry.
 
 Experiment execution is an approval-gated action. Every experiment binds to an
 immutable registered dataset version. Records are archived, never physically
