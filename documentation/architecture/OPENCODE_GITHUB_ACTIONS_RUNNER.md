@@ -199,7 +199,7 @@ Not yet activated or end-to-end verified:
 The first activation must be a small, explicitly authorised DEV smoke task with a narrow allowed-path list and no production or external side effects. The Project Director must review the infrastructure PR before it is merged to the default branch.
 
 
-## 15. Authorised local workstation execution (activation gated)
+## 17. Authorised local workstation execution (activation gated)
 
 The Development Plane may support a local Windows, macOS or Linux workstation as an additional execution target. This is an extension of the Actions runner, not a replacement for it. GitHub Actions remains supported and continues to use ephemeral runners.
 
