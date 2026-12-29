@@ -105,7 +105,7 @@ class SQLiteResearchTransaction:
     evidence: BoundRepository
     project_task_links: BoundRepository
     question_task_links: BoundRepository
-    audit_events: _BoundAuditEvents
+    audit_events: _BoundAuditEvents | None = None
 
 
 class SQLiteResearchDomainUnitOfWork:
@@ -126,8 +126,10 @@ class SQLiteResearchDomainUnitOfWork:
         evidence: \1 | None = None,
         project_task_links: \1 | None = None,
         question_task_links: \1 | None = None,
-        audit_events: AuditEventRepositoryPort,
+        audit_events: AuditEventRepositoryPort | None = None,
     ) -> None:
+        if audit_events is None:
+            raise ValueError("audit_events repository is required")
         self._database = database
         self._repositories = {
             "projects": projects, "objectives": objectives, "questions": questions,
