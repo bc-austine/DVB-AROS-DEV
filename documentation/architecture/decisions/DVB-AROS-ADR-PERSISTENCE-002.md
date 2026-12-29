@@ -1,6 +1,6 @@
 # DVB-AROS-ADR-PERSISTENCE-002 — Transaction-Scoped Repository Composition
 
-- Status: Proposed — awaiting Project Director decision
+- Status: Accepted — Project Director approval recorded 29 December 2026
 - Date: 29 December 2026
 - Decision owners: Project Director (approval), Technical Lead & Solution Architect (technical review)
 - Scope: DEV persistence architecture; no production changes
@@ -163,4 +163,4 @@ Rejected. An ORM would not by itself resolve transaction ownership, governed ser
 
 ## 12. Governance
 
-This ADR is proposed, not accepted. The first implementation should be authorised only after technical review and Project Director decision. Any implementation must remain on DEV, zero-budget, with PRs draft/open/unmerged until explicitly approved. No production, merge, release, PostgreSQL provisioning or data migration is authorised by this design document.
+This ADR was accepted by the Project Director on 29 December 2026. The first implementation is authorised on DEV within the stated scope. PRs remain draft/open/unmerged until separately approved; no production, merge, release, PostgreSQL provisioning or data migration is authorised. Any implementation must remain on DEV, zero-budget, with PRs draft/open/unmerged until explicitly approved. No production, merge, release, PostgreSQL provisioning or data migration is authorised by this design document.
