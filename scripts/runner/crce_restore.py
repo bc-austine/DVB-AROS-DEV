@@ -221,12 +221,19 @@ def _validate_candidate(
             or not isinstance(metadata, dict)
             or metadata.get("execution_id") != execution_id
             or metadata.get("patch_sha256") != checkpoint_data.get("patch_sha256")
+            or metadata.get("changed_files") != checkpoint_data.get("changed_files")
+            or checkpoint_data.get("crce_bundle_reference")
+            != f"{branch_name}:{bundle_path}"
         ):
             raise CRCERestoreError("CRCE bundle identity does not match its checkpoint record.")
-        if report.get("task_id") != task_id or report.get("execution_id") != execution_id:
-            raise CRCERestoreError("Execution report identity does not match its checkpoint.")
-        if agent_result.get("status") not in _ALLOWED_RESUME_STATUSES:
-            raise CRCERestoreError("Checkpoint agent-result status is not resumable.")
+        if (
+            report.get("task_id") != task_id
+            or report.get("execution_id") != execution_id
+            or report.get("status") != checkpoint_data.get("status")
+        ):
+            raise CRCERestoreError("Execution report identity or status does not match its checkpoint.")
+        if agent_result.get("status") not in {*_ALLOWED_RESUME_STATUSES, "missing_or_invalid"}:
+            raise CRCERestoreError("Checkpoint agent-result status is invalid.")
 
         changed_files = checkpoint_data.get("changed_files")
         if not isinstance(changed_files, list) or any(not isinstance(x, str) for x in changed_files):
