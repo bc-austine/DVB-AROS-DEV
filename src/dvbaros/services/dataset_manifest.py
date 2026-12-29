@@ -14,7 +14,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any,Callable
 from dvbaros.domain.enums import AuditActorType,AuditEventType,DatasetIntegrityStatus
-from dvbaros.domain.dataset_manifest import DatasetManifest
+from dvbaros.domain.dataset_manifest import DatasetManifest,_reject_secret_like_values
+from dvbaros.domain.models import _reject_secret_like_json_keys
 from dvbaros.services.dataset_registry import DatasetManifestRegistry
 from dvbaros.domain.research_project import DatasetRecord,DatasetVersion,ProjectDatasetLink,QuestionDatasetLink
 from dvbaros.persistence.database import Database
@@ -67,6 +68,8 @@ def _canonical_value(value:Any)->str:
 def canonical_manifest_json(manifest:dict[str,Any])->str:
     if not isinstance(manifest,dict):raise TypeError("manifest must be a JSON object")
     payload={key:value for key,value in manifest.items() if key!="manifest_digest"}
+    _reject_secret_like_json_keys(payload)
+    _reject_secret_like_values(payload)
     return _canonical_value(payload)
 
 def canonical_manifest_digest(manifest:dict[str,Any])->str:
