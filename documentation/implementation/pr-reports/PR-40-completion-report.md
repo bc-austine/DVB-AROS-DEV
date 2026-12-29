@@ -207,8 +207,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 
 Issue #38 remains open. Remaining work includes:
 - Startup reconciliation of stale local run directories after a power loss or reboot;
-- live GitHub API lock acquisition/release validation;
-- live GitHub API lock acquisition/release validation;
+- Live GitHub API lock acquisition/release validation;
 - deterministic Windows/macOS/Linux process-lock and process-tree tests;
 - controlled Actions workflow smoke test after explicit approval;
 - controlled HP workstation smoke test after remote CI and governance review.
