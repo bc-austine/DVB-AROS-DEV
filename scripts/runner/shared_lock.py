@@ -303,6 +303,13 @@ def main() -> int:
     acquire.add_argument("--base-branch", required=True)
     acquire.add_argument("--lease-seconds", type=int, default=90)
 
+    verify = subparsers.add_parser("verify")
+    verify.add_argument("--repo", default=REPOSITORY)
+    verify.add_argument("--task-id", required=True)
+    verify.add_argument("--base-branch", required=True)
+    verify.add_argument("--owner-id", required=True)
+    verify.add_argument("--lock-sha", required=True)
+
     release = subparsers.add_parser("release")
     release.add_argument("--repo", default=REPOSITORY)
     release.add_argument("--owner-id", required=True)
@@ -324,6 +331,13 @@ def main() -> int:
         values = {"lock_owner_id": owner_id, "lock_sha": lock_sha}
         _write_outputs(values)
         print(json.dumps(values, sort_keys=True))
+        return 0
+    if args.command == "verify":
+        lease = GlobalLease(
+            args.repo, args.owner_id, args.task_id, args.base_branch, current_sha=args.lock_sha
+        )
+        lease.verify()
+        print("Shared DEV execution lock ownership verified.")
         return 0
     if args.command == "release":
         lease = GlobalLease(args.repo, args.owner_id, "workflow-release", "main", current_sha=args.lock_sha)
