@@ -39,13 +39,18 @@ The adapter owns the SQLite transaction and supplies bound repository views. App
 - Existing experiment governance tests, including approval-gated execution/archive and immutable dataset binding.
 - Regression test confirming injected AuditService ID factory and clock are used for experiment audit events.
 
-## Final Test Results
+## Test Results
 Final head: `e5279ea7c2a1e04159b3899c93a0e20ef7adde9f`.
 - Push workflow `52631280217`: Python 3.11, 3.12 and 3.13 each passed **326 tests**.
 - Pull-request workflow `52631285755`: PR completion-report validator passed; Python 3.11, 3.12 and 3.13 each passed **326 tests**.
 - Secret/local-database guard, Python compilation and OpenCode workflow YAML validation passed.
 - Each Python job emitted one non-failing Starlette/httpx TestClient deprecation warning.
 - No local workstation test result is claimed.
+
+## Static Analysis and Quality Checks
+- Python compilation passed on all three Python matrix versions in the recorded final implementation workflow.
+- Secret/local-database guard and OpenCode workflow YAML validation passed.
+- No separate lint or static type-check command is recorded; none is claimed.
 
 ## Technical Review
 A focused source-level review checked transaction ownership and shared connection use, view lifetime enforcement, rollback coverage, audit-provider injection, approval boundaries and immutable dataset-version binding. The review identified and prompted correction of the audit-provider bypass; the new regression test passes. No GitHub review submission or external independent reviewer approval is recorded.
@@ -55,6 +60,14 @@ No secrets, paid dependencies, external identity provider, network exposure or p
 
 ## CI/CD Evidence
 Both current-head workflows passed as recorded above. CI is not merge approval.
+
+## Outstanding Issues and Blockers
+- The PR completion-report validator on the latest documentation head requires the report headings to match the repository's required section names. This integration copy corrects the report structure; the integration branch must pass fresh PR CI before it is considered ready.
+- External independent review and Project Director merge acceptance remain outstanding.
+
+## Deviations from the Approved Task
+- No material scope deviation. The audit-provider injection correction was added after source review to preserve the configured AuditService repository, ID factory and clock.
+- The work remains SQLite-only and does not implement PostgreSQL or live experiment execution.
 
 ## Known Limitations
 - SQLite remains the only persistence adapter.
