@@ -48,11 +48,11 @@ The existing MVP execution-reporting and CRCE services remain the intended repor
 
 - Inspected the target branch's existing execution-reporting, domain model, checkpoint snapshot, CI and OpenCode architecture interfaces.
 - Added seven deterministic pytest cases in `tests/test_local_runtime_policy.py`, including rejection of paths outside the isolated home and symlink escapes.
-- No local Python test command was run. The initial five-test implementation passed the PR CI suite on Python 3.11, 3.12 and 3.13. Two additional regression tests now cover out-of-root paths and symlink escapes; their CI run is pending.
+- No local Python test command was run. The initial five-test implementation passed the PR CI suite on Python 3.11, 3.12 and 3.13. The two additional regression tests covering out-of-root paths and symlink escapes also passed on Python 3.11, 3.12 and 3.13 in follow-up run 52504169088.
 
 ## Test Results
 
-The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The two newly added regression tests require a fresh CI run. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
+The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The two newly added regression tests passed in follow-up run 52504169088 on Python 3.11, 3.12 and 3.13. The follow-up was a push-triggered run, so the PR-only completion-report validation job was skipped; the earlier PR-triggered run passed that validation job for the preceding report revision. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
 
 ## Static Analysis and Quality Checks
 
@@ -74,7 +74,7 @@ The isolated home is created separately. The environment builder verifies that e
 
 PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 
-Initial CI run 52503593371 passed all four jobs. A follow-up run for the directory-containment and symlink-regression changes is pending. See https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371.
+Initial CI run 52503593371 passed all four jobs. Follow-up run 52504169088 passed all three Python matrix jobs after the directory-containment and symlink-regression changes. Its PR-only completion-report validation job was skipped because the run was triggered by push; the preceding PR-triggered run passed that job. See https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371.
 
 ## Known Limitations
 
