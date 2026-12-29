@@ -17,8 +17,7 @@ from dvbaros.domain.models import (
     TaskDependency,
     utc_now,
 )
-from dvbaros.persistence.dependency_repository import TaskDependencyRepository
-from dvbaros.persistence.repositories import TaskRepository
+from dvbaros.persistence.ports import TaskDependencyRepositoryPort, TaskRepositoryPort
 from dvbaros.redaction import SafeMessageError
 from dvbaros.services.audit_service import AuditService
 
@@ -36,8 +35,8 @@ class TaskDependencyService:
 
     def __init__(
         self,
-        tasks: TaskRepository,
-        dependencies: TaskDependencyRepository,
+        tasks: TaskRepositoryPort,
+        dependencies: TaskDependencyRepositoryPort,
         audit: AuditService,
         *,
         id_factory: Callable[[], str] | None = None,
