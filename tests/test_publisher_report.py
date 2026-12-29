@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.services.execution_reporting import build_execution_report
 from scripts.runner.publish_execution import (
+    configure_trusted_git_environment,
     execution_environment_label,
     execution_run_reference,
 )
@@ -43,3 +44,24 @@ def test_actions_execution_report_links_to_its_real_run() -> None:
     assert execution_run_reference(report, REPOSITORY) == (
         "https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52506330471"
     )
+
+def test_trusted_publisher_resets_credentials_and_disables_git_hooks(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "credential.helper")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "unsafe-user-helper")
+
+    hooks = configure_trusted_git_environment(tmp_path)
+
+    assert hooks.is_dir()
+    assert list(hooks.iterdir()) == []
+    assert __import__("os").environ["GIT_CONFIG_COUNT"] == "3"
+    assert __import__("os").environ["GIT_CONFIG_KEY_0"] == "credential.helper"
+    assert __import__("os").environ["GIT_CONFIG_VALUE_0"] == ""
+    assert __import__("os").environ["GIT_CONFIG_KEY_1"] == "credential.helper"
+    assert __import__("os").environ["GIT_CONFIG_VALUE_1"] == "!gh auth git-credential"
+    assert __import__("os").environ["GIT_CONFIG_KEY_2"] == "core.hooksPath"
+    assert __import__("os").environ["GIT_CONFIG_VALUE_2"] == str(hooks)
+    assert __import__("os").environ["GIT_ALLOW_PROTOCOL"] == "https"
+    assert __import__("os").environ["GIT_TERMINAL_PROMPT"] == "0"
