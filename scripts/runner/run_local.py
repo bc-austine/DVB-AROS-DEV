@@ -306,6 +306,8 @@ def build_publisher_environment(
     data = _private_directory(home / "data")
     git_config = home / "gitconfig"
     git_config.write_text("", encoding="utf-8")
+    if os.name != "nt":
+        git_config.chmod(0o600)
     inherited_keys = {
         "PATH",
         "SYSTEMROOT",
