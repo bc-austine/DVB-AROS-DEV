@@ -46,7 +46,7 @@ class AuditService:
         correlation_id: str | None = None,
         event_id: str | None = None,
         occurred_at: datetime | None = None,
-        connection: sqlite3.Connection | None = None,
+        connection: PersistenceSession | None = None,
     ) -> AuditEvent:
         event = AuditEvent(
             id=event_id or self._id_factory(),
