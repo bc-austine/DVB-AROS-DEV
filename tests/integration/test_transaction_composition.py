@@ -98,11 +98,11 @@ def test_file_backed_transactions_own_distinct_thread_connections(tmp_path) -> N
 
         def connection_identity() -> int:
             with database.transaction() as connection:
-                return id(connection)
+                return connection
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             first, second = list(pool.map(lambda _: connection_identity(), range(2)))
-        assert first != second
+        assert first is not second
     finally:
         database.close()
 
