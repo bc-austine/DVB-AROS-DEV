@@ -86,6 +86,9 @@ def test_publisher_accepts_restore_record_only_for_same_task_and_base() -> None:
         "source_code_commit": "a" * 40,
         "base_commit": "b" * 40,
         "changed_files": ["src/example.py"],
+        "patch_applied": True,
+        "patch_sha256": "c" * 64,
+        "source_checkpoint_path": ".aros/checkpoints/task-123/11111111-1111-4111-8111-111111111111/checkpoint.json",
     }
     assert validate_restore_record(
         record,
