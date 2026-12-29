@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import sqlite3
 import uuid
 from datetime import datetime
 from typing import Callable
 
 from dvbaros.domain.enums import AuditActorType, AuditEventType
 from dvbaros.domain.models import AuditEvent, JsonObject, utc_now
+from dvbaros.persistence.contracts import PersistenceSession
 from dvbaros.persistence.database import Database
+from dvbaros.persistence.ports import AuditEventRepositoryPort
 from dvbaros.persistence.repositories import AuditEventRepository
 
 
