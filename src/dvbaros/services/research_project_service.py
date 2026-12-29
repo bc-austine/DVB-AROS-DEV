@@ -6,7 +6,7 @@ from typing import Callable
 from dvbaros.domain.enums import AuditActorType, AuditEventType, GatedActionType, ResearchProjectStatus
 from dvbaros.domain.research_project import PROJECT_TRANSITIONS, ResearchProject, transition_allowed
 from dvbaros.domain.models import utc_now
-from dvbaros.persistence.database import Database
+from dvbaros.persistence.contracts import UnitOfWork
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 from dvbaros.services.approval_service import ApprovalService, ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
@@ -16,7 +16,7 @@ def _safe_reason(value: str) -> str:
     return redact_sensitive_text(value).strip()[:200] or "not provided"
 
 class ResearchProjectService:
-    def __init__(self,database:Database,projects:ResearchProjectRepository,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None)->None:
+    def __init__(self,database:UnitOfWork,projects:ResearchProjectRepository,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None)->None:
         self._database=database;self._projects=projects;self._approvals=approvals;self._audit=audit
         self._id_factory=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
     def create(self,*,title:str,summary:str,domain:str,owner_id:str,scope:str,actor_id:str,project_id:str|None=None,metadata:dict|None=None,correlation_id:str|None=None)->ResearchProject:
