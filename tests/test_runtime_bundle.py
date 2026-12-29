@@ -15,11 +15,11 @@ def fake_git(monkeypatch: pytest.MonkeyPatch, *, commit: str = PIN, status: str 
     def run(command, **kwargs):
         args = command[1:]
         if args[:3] == ["rev-parse", "--verify", "HEAD"]:
-            return subprocess.CompletedProcess(command, 0, commit + "\\n", "")
+            return subprocess.CompletedProcess(command, 0, commit + "\n", "")
         if args[:2] == ["status", "--porcelain"]:
             return subprocess.CompletedProcess(command, 0, status, "")
         if args[:2] == ["ls-files", "--error-unmatch"]:
-            return subprocess.CompletedProcess(command, 0, args[-1] + "\\n", "")
+            return subprocess.CompletedProcess(command, 0, args[-1] + "\n", "")
         raise AssertionError(command)
 
     monkeypatch.setattr("scripts.runner.runtime_bundle.subprocess.run", run)
@@ -28,8 +28,8 @@ def fake_git(monkeypatch: pytest.MonkeyPatch, *, commit: str = PIN, status: str 
 def checkout(tmp_path: Path) -> Path:
     root = tmp_path / "runtime"
     (root / "scripts" / "runner").mkdir(parents=True)
-    (root / "scripts" / "runner" / "execute_opencode.py").write_text("# executor\\n")
-    (root / "scripts" / "runner" / "publish_execution.py").write_text("# publisher\\n")
+    (root / "scripts" / "runner" / "execute_opencode.py").write_text("# executor\n")
+    (root / "scripts" / "runner" / "publish_execution.py").write_text("# publisher\n")
     return root
 
 
@@ -95,7 +95,7 @@ def test_runtime_bundle_rejects_symlinked_runtime_script(
 ) -> None:
     root = checkout(tmp_path)
     target = tmp_path / "external.py"
-    target.write_text("# outside\\n")
+    target.write_text("# outside\n")
     executor = root / "scripts/runner/execute_opencode.py"
     executor.unlink()
     executor.symlink_to(target)
