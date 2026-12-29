@@ -84,3 +84,20 @@ def test_agent_environment_rejects_incomplete_or_relative_home(tmp_path: Path) -
     }
     with pytest.raises(LocalRuntimePolicyError):
         build_agent_environment({"PATH": "/usr/bin"}, layout)
+
+def test_agent_environment_rejects_directories_outside_isolated_home(tmp_path: Path) -> None:
+    layout = prepare_isolated_home(tmp_path / "isolated")
+    layout["config"] = str(tmp_path / "operator-config")
+    with pytest.raises(LocalRuntimePolicyError):
+        build_agent_environment({"PATH": "/usr/bin"}, layout)
+
+
+def test_agent_environment_rejects_symlink_escape(tmp_path: Path) -> None:
+    layout = prepare_isolated_home(tmp_path / "isolated")
+    outside = tmp_path / "outside-cache"
+    outside.mkdir()
+    cache = Path(layout["cache"])
+    cache.rmdir()
+    cache.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(LocalRuntimePolicyError):
+        build_agent_environment({"PATH": "/usr/bin"}, layout)
