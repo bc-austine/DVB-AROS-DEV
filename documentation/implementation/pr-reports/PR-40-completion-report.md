@@ -188,9 +188,9 @@ PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 - Runtime-bundle matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52504713339
 - Shared-lock and workflow matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52505378969
 - 202-test matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52507090192
-- 225-test matrix and pinned CLI verification: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52510272091
+- 225-test matrix, completion-report validation and pinned CLI verification: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52510564036
 
-The 225-test run passed on all three Python versions and the OpenCode CLI version job passed. That run's report-validation job identified a missing required architecture heading in the preceding report revision; this revision adds the required section. The next push-triggered CI run will validate this report revision.
+The push-triggered CI run 52510564036 validated this report revision successfully. All 225 tests passed on Python 3.11, 3.12 and 3.13; the OpenCode CLI 2.7.0 install/version check also passed without invoking a model.
 
 ## Known Limitations
 
