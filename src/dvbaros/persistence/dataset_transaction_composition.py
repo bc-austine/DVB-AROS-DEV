@@ -16,6 +16,8 @@ from dvbaros.persistence.ports import (
     DatasetVersionRepositoryPort,
     ProjectDatasetLinkRepositoryPort,
     QuestionDatasetLinkRepositoryPort,
+    ResearchProjectRepositoryPort,
+    ResearchQuestionRepositoryPort,
 )
 
 
@@ -67,6 +69,8 @@ class DatasetDomainTransaction:
     dataset_versions: _BoundDatasetRepository
     project_dataset_links: _BoundDatasetRepository
     question_dataset_links: _BoundDatasetRepository
+    projects: _BoundDatasetRepository | None
+    questions: _BoundDatasetRepository | None
     audit_events: _BoundAuditEvents
 
 
@@ -82,6 +86,8 @@ class SQLiteDatasetDomainUnitOfWork:
         project_dataset_links: ProjectDatasetLinkRepositoryPort,
         question_dataset_links: QuestionDatasetLinkRepositoryPort,
         audit_events: AuditEventRepositoryPort,
+        projects: ResearchProjectRepositoryPort | None = None,
+        questions: ResearchQuestionRepositoryPort | None = None,
     ) -> None:
         self._database = database
         self._repositories = {
@@ -89,6 +95,8 @@ class SQLiteDatasetDomainUnitOfWork:
             "dataset_versions": dataset_versions,
             "project_dataset_links": project_dataset_links,
             "question_dataset_links": question_dataset_links,
+            "projects": projects,
+            "questions": questions,
         }
         self._audit_events = audit_events
 
