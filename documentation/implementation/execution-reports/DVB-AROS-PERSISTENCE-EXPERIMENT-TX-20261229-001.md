@@ -39,7 +39,7 @@ This cleared the dataset slice's final-head CI gate. PR #53 remains draft/open/u
 - `documentation/implementation/pr-reports/PR-54-completion-report.md`
 
 ## Test Evidence
-Integration contract tests were added. Existing experiment governance tests are retained. Final-head GitHub Actions has not yet completed; no local workstation tests are claimed.
+Integration contract tests were added. Existing experiment governance tests are retained. Final-head GitHub Actions passed on commit `dfa232399d6175d6d4ae577a2be1afe796c57554` (push workflow `52629751459`; pull-request workflow `52629738802`). Python 3.11, 3.12 and 3.13 each passed 325 tests. The PR completion-report validator passed. Each Python job emitted one Starlette/httpx TestClient deprecation warning. No local workstation tests are claimed.
 
 ## Security and Governance
 No secrets, paid services, network exposure, external compute or production settings were added. Approval remains required before execution start and archival. Dataset version immutability and audit writes are preserved.
@@ -55,7 +55,7 @@ The preceding PR #53 CI failure was caused by omitted optional project/question 
 - No PostgreSQL adapter, schema change or migration.
 - No live experiment execution or external compute provisioning.
 - Approval authorisation and the subsequent experiment transaction are separate; no new idempotency/correlation mechanism is added.
-- Final-head CI and independent review for this experiment slice remain pending.
+- Final-head CI passed; independent technical review remains pending.
 
 ## Recovery Protocol
 - Execution ID and CRCE checkpoint above identify this slice.
@@ -65,4 +65,4 @@ The preceding PR #53 CI failure was caused by omitted optional project/question 
 - No production recovery action is applicable because PROD was not touched.
 
 ## Outcome
-Implementation and documentation are in progress on DEV. Final validation is pending. No merge, release, deployment, data migration, PostgreSQL provisioning or PROD change occurred.
+Implementation and documentation are committed on DEV. Final-head CI passed; independent technical review remains pending. No merge, release, deployment, data migration, PostgreSQL provisioning or PROD change occurred.
