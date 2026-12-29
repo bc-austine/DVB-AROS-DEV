@@ -33,16 +33,16 @@ The adapter owns the SQLite transaction and supplies bound repository views. App
 Added integration tests for shared connection identity, expired transaction handles and rollback. Existing experiment governance tests remain part of the suite.
 
 ## Test Results
-Final-head CI is pending. No local workstation test result is claimed.
+Final-head CI passed on commit `dfa232399d6175d6d4ae577a2be1afe796c57554`: push workflow `52629751459` and pull-request workflow `52629738802`; Python 3.11, 3.12 and 3.13 each passed 325 tests. The PR completion-report validator passed. No local workstation test result is claimed.
 
 ## Static Analysis and Quality Checks
-Python compilation, test matrix and report validation are pending CI.
+Python test matrix and report validation passed in GitHub Actions. No separate static type-check/lint job is claimed.
 
 ## Security and Secrets Checks
 No secrets, paid dependencies, external identity provider, network exposure or production configuration changes were added. Approval gating remains intact.
 
 ## CI/CD Evidence
-PR #53 prerequisite CI passed on its corrected final head. PR #54 final-head push and pull-request workflows are pending. CI is not merge approval.
+PR #53 prerequisite CI passed on its corrected final head. PR #54 final-head push workflow `52629751459` and pull-request workflow `52629738802` passed; each Python version (3.11, 3.12, 3.13) passed 325 tests. The completion-report validator passed. CI is not merge approval.
 
 ## Known Limitations
 - SQLite remains the only persistence adapter.
@@ -52,7 +52,7 @@ PR #53 prerequisite CI passed on its corrected final head. PR #54 final-head pus
 - Independent review is outstanding.
 
 ## Outstanding Issues and Blockers
-Final-head CI and independent technical review remain outstanding. Any CI failure must be diagnosed from job logs and corrected before review/merge consideration.
+Final-head CI passed. Independent technical review remains outstanding. Any CI failure must be diagnosed from job logs and corrected before review/merge consideration.
 
 ## Deviations from the Approved Task
 None intended. No schema or domain lifecycle semantics were changed.
