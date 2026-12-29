@@ -56,8 +56,8 @@ No credentials, secrets, network endpoints, database services or paid dependenci
 
 ## CI/CD Evidence
 
-- PR #48 latest validation: 307 tests passed on Python 3.11, 3.12 and 3.13; report validation passed. This is baseline evidence only.
-- PR #49 branch workflows: pending fresh validation.
+- Push workflow run 52624234773: Python 3.11, 3.12 and 3.13 passed, 310 tests per version.
+- Pull-request workflow run 52624250507: Python 3.11, 3.12 and 3.13 passed, 310 tests per version; PR completion-report validation passed.
 
 ## Known Limitations
 
