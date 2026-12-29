@@ -455,7 +455,15 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
             if not instruction:
                 raise LocalRunnerError("Task instruction file is empty.")
 
-            git_text(["git", "fetch", "origin", args.base_branch], cwd=workspace)
+            git_text(
+                [
+                    "git",
+                    "fetch",
+                    "origin",
+                    f"refs/heads/{args.base_branch}:refs/remotes/origin/{args.base_branch}",
+                ],
+                cwd=workspace,
+            )
             base_commit = git_text(["git", "rev-parse", f"origin/{args.base_branch}"], cwd=workspace)
             local_commit = git_text(["git", "rev-parse", "HEAD"], cwd=workspace)
             if local_commit != base_commit:
