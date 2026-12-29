@@ -189,8 +189,9 @@ PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 - Shared-lock and workflow matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52505378969
 - 202-test matrix: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52507090192
 - 225-test matrix, completion-report validation and pinned CLI verification: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52510564036
+- Follow-up report-revision validation: https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52510672536
 
-The push-triggered CI run 52510564036 validated this report revision successfully. All 225 tests passed on Python 3.11, 3.12 and 3.13; the OpenCode CLI 2.7.0 install/version check also passed without invoking a model.
+The push-triggered CI run 52510564036 passed report validation, all 225 tests on Python 3.11, 3.12 and 3.13, and the OpenCode CLI 2.7.0 install/version check. The subsequent report-evidence update was also validated successfully in run 52510672536.
 
 ## Known Limitations
 
