@@ -4,7 +4,7 @@
 - **Authorisation:** Project Director approval of proposed D1–D5 and DEV implementation, 2026-12-29
 - **Branch:** `feat/rpm-v4-implementation`
 - **Base:** `feat/phases-2-8-mvp-integration` (`bc3066f31465756139bb0fa9bdaf4852ebea3a9f`)
-- **Outcome:** partial — the approved first vertical slices are implemented and CI-validated; full product acceptance and deployment remain outstanding
+- **Outcome:** partial — the approved first vertical slices are implemented, CI-validated and submitted as draft PR #43; full product acceptance and deployment remain outstanding
 - **Budget:** zero; no new runtime dependency
 - **External effects:** no provider calls, external data downloads, paid services, release, deployment, merge, approval of a PR, or PROD access
 
@@ -40,7 +40,7 @@
 
 ## Validation evidence
 
-GitHub Actions run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) completed successfully on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
+GitHub Actions PR run [52545879583](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545879583) completed successfully on PR head `fe8440aabeea0c0740886bc2d54c34cebf3db123`; PR completion-report validation also passed. The preceding push run [52545333252](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52545333252) also passed on implementation commit `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
 
 | Validation | Python 3.11 | Python 3.12 | Python 3.13 |
 |---|---:|---:|---:|
@@ -74,7 +74,7 @@ No local test execution is claimed. The PR-completion-report job was skipped bec
 
 ## Recovery and checkpoint
 
-- **Last CI-validated implementation checkpoint:** `a6fc678c28d0677fd27e092b313af09f9ae2bf4b`.
-- This execution report and the implementation documentation are committed on the same DEV branch.
+- **Last CI-validated implementation checkpoint:** `fe8440aabeea0c0740886bc2d54c34cebf3db123` (PR #43 head).
+- This execution report and the implementation documentation are committed on the same DEV branch. PR #43 is open, draft and unmerged for independent technical review.
 - Resume from `feat/rpm-v4-implementation`; do not merge, release, deploy or modify PROD without separate Project Director approval.
 - Current outcome remains **partial**, not production-ready.
