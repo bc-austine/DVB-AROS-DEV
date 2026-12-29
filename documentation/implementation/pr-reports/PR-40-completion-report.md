@@ -18,7 +18,7 @@ This PR adds the first small, fail-closed policy layer for the local OpenCode ru
 - Isolated OpenCode home and XDG/Windows config, data, cache and state locations.
 - Minimal inherited environment containing only selected process/OS essentials.
 - No provider secret is allowlisted in this initial policy.
-- Fail-closed validation for missing PATH, incomplete isolated-home configuration and relative paths.
+- Fail-closed validation for missing PATH, incomplete isolated-home configuration, relative paths, directories outside the isolated home, and symlink escapes.
 
 ## Implementation Details
 
@@ -47,12 +47,12 @@ The existing MVP execution-reporting and CRCE services remain the intended repor
 ## Tests Executed
 
 - Inspected the target branch's existing execution-reporting, domain model, checkpoint snapshot, CI and OpenCode architecture interfaces.
-- Added five deterministic pytest cases in `tests/test_local_runtime_policy.py`.
-- No local Python test command was run. The new tests are submitted for execution by PR CI.
+- Added seven deterministic pytest cases in `tests/test_local_runtime_policy.py`, including rejection of paths outside the isolated home and symlink escapes.
+- No local Python test command was run. The initial five-test implementation passed the PR CI suite on Python 3.11, 3.12 and 3.13. Two additional regression tests now cover out-of-root paths and symlink escapes; their CI run is pending.
 
 ## Test Results
 
-Test outcomes are pending GitHub Actions. No test pass is claimed until CI reports the result. No local workstation or OpenCode process test was performed.
+The initial implementation passed GitHub Actions on Python 3.11, 3.12 and 3.13, including report validation, secret/database checks, compilation, workflow YAML validation and the deterministic test suite. The two newly added regression tests require a fresh CI run. No local workstation test is claimed. No local workstation or OpenCode process test was performed.
 
 ## Static Analysis and Quality Checks
 
@@ -68,13 +68,13 @@ The environment builder allowlists OS/process variables and deliberately exclude
 - proxy variables that may contain credentials;
 - inherited HOME/USERPROFILE values.
 
-The isolated home is created separately and the helper rejects incomplete or relative paths. This is a policy primitive, not yet proof of complete runtime isolation: the eventual launcher must use it, pin the executable/runtime source, and test the actual child process environment and filesystem visibility.
+The isolated home is created separately. The environment builder verifies that each config/data/cache/state directory resolves to its exact dedicated child path and rejects symlink escapes. This is a policy primitive, not yet proof of complete runtime isolation: the eventual launcher must use it, pin the executable/runtime source, and test the actual child process environment and filesystem visibility.
 
 ## CI/CD Evidence
 
 PR #40: https://github.com/bc-austine/DVB-AROS-DEV/pull/40
 
-GitHub Actions validation is pending at report creation. Check the PR's current checks for final results. This report must be updated if checks fail or additional validation is performed.
+Initial CI run 52503593371 passed all four jobs. A follow-up run for the directory-containment and symlink-regression changes is pending. See https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52503593371.
 
 ## Known Limitations
 
