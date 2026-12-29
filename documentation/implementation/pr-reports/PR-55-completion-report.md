@@ -28,16 +28,13 @@ SQLite remains the current MVP adapter. Repository and unit-of-work contracts es
 No new test code was added by the consolidation-only documentation changes. The included source PR heads have their own recorded GitHub Actions results, listed in the consolidation execution report. Those results do not substitute for fresh integration-branch CI.
 
 ## Test Results
-Initial integration PR workflow `52633022366`:
-- Python 3.11: passed.
-- Python 3.12: passed.
-- Python 3.13: passed.
-- PR completion-report validation: failed because this required PR #55 completion report was not yet present at the initial run.
-
-A fresh workflow run is expected after this report is added. Do not treat the initial run as a fully passing integration result.
+- Initial integration PR workflow `52633022366`: Python 3.11, 3.12 and 3.13 passed; the completion-report validator failed because this PR #55 report had not yet been added.
+- Follow-up integration PR workflow `52633602422` on code/documentation checkpoint `44174a3e7e43b114c93942ff8192aae29ed709ec`: completion-report validation passed; Python 3.11, 3.12 and 3.13 each passed **326 tests**.
+- Each Python job emitted one non-failing Starlette/httpx TestClient deprecation warning.
+- The follow-up run passed on the complete integration tree before this final report-only evidence update. No application source or test code changed after that tested checkpoint.
 
 ## Static Analysis and Quality Checks
-The included source PR CI jobs report Python compilation, secret/local-database guard and OpenCode workflow YAML validation where those jobs completed successfully. No separate consolidated lint or static type-check run is claimed. Fresh integration CI remains authoritative.
+The included source PR CI jobs report Python compilation, secret/local-database guard and OpenCode workflow YAML validation where those jobs completed successfully. No separate consolidated lint or static type-check run is claimed. Fresh integration CI passed on checkpoint `44174a3e7e43b114c93942ff8192aae29ed709ec` as recorded above. This report update is documentation-only; any later code change requires a new matrix run.
 
 ## Security and Secrets Checks
 The source stack preserves approval gates, audit handling, immutable dataset versions and DEV/PROD separation. No secrets, paid services, new runtime dependency, external identity provider, production credentials or production data were introduced by the consolidation-only changes.
