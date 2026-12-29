@@ -6,6 +6,7 @@ The coordinator must call them before starting any agent process.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Mapping
 
@@ -36,6 +37,19 @@ _SAFE_INHERITED_ENV = frozenset(
         "TERM",
     }
 )
+
+
+PINNED_OPENCODE_VERSION = "2.7.0"
+
+
+def validate_opencode_version(version_output: str) -> str:
+    """Require the exact CLI version shared by the Actions and local runners."""
+    pattern = rf"(?:^|[^0-9A-Za-z.+-]){re.escape(PINNED_OPENCODE_VERSION)}(?:$|[^0-9A-Za-z.+-])"
+    if not isinstance(version_output, str) or not re.search(pattern, version_output.strip()):
+        raise LocalRuntimePolicyError(
+            f"OpenCode CLI must be version {PINNED_OPENCODE_VERSION}."
+        )
+    return PINNED_OPENCODE_VERSION
 
 
 class LocalRuntimePolicyError(ValueError):
