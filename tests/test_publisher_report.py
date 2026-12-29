@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import os
 
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.services.execution_reporting import build_execution_report
@@ -56,7 +57,7 @@ def test_trusted_publisher_resets_credentials_and_disables_git_hooks(
 
     assert hooks.is_dir()
     assert list(hooks.iterdir()) == []
-    assert __import__("os").environ["GIT_CONFIG_COUNT"] == "3"
+    assert os.environ["GIT_CONFIG_COUNT"] == "3"
     assert __import__("os").environ["GIT_CONFIG_KEY_0"] == "credential.helper"
     assert __import__("os").environ["GIT_CONFIG_VALUE_0"] == ""
     assert __import__("os").environ["GIT_CONFIG_KEY_1"] == "credential.helper"
