@@ -4,11 +4,11 @@ import pytest
 from dvbaros.domain.enums import GatedActionType,MethodologyReviewStatus,ResearchMilestoneStatus,ResearchQuestionStatus,TaskStatus,ApprovalDecision
 from dvbaros.domain.models import Task
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
-from dvbaros.persistence.research_asset_repositories import ResearchObjectiveRepository,ResearchQuestionRepository,ResearchMethodologyRepository,ResearchMilestoneRepository,MilestoneDependencyRepository,MilestoneTaskLinkRepository
+from dvbaros.persistence.research_asset_repositories import ResearchObjectiveRepository,ResearchQuestionRepository,ResearchMethodologyRepository,ResearchMilestoneRepository,MilestoneDependencyRepository,MilestoneTaskLinkRepository,ProjectTaskLinkRepository,QuestionTaskLinkRepository
 from dvbaros.persistence.repositories import TaskRepository
 from dvbaros.persistence.evidence_repository import EvidenceRepository
 from dvbaros.services.research_project_service import ResearchProjectService
-from dvbaros.services.research_child_services import ResearchObjectiveService,ResearchQuestionService,ResearchMethodologyService,ResearchMilestoneService,MilestoneCompletionBlockedError
+from dvbaros.services.research_child_services import ResearchObjectiveService,ResearchQuestionService,ResearchMethodologyService,ResearchMilestoneService,ResearchTaskLinkService,MilestoneCompletionBlockedError
 from dvbaros.services.approval_service import ApprovalDeniedError
 from dvbaros.persistence.research_asset_repositories import ResearchMethodologyRepository
 NOW=datetime(2026,12,29,12,0,tzinfo=timezone.utc)
@@ -102,3 +102,15 @@ def test_milestone_completion_exception_requires_approval_and_records_blockers(m
     assert completed.status is ResearchMilestoneStatus.COMPLETED
     event=next(event for event in mvp_harness.audit.list_recent(limit=100) if event.entity_id==milestone.id and event.event_type.value=="research_milestone.transitioned" and event.metadata.get("to_status")=="completed")
     assert event.metadata["blockers"]==["task:blocked"]
+
+    
+def test_research_project_and_question_task_links_are_explicit_and_audited(mvp_harness):
+    _project(mvp_harness)
+    question=ResearchQuestionService(mvp_harness.database,ResearchProjectRepository(mvp_harness.database),ResearchQuestionRepository(mvp_harness.database),mvp_harness.audit,id_factory=lambda:"q1",clock=lambda:NOW).create(project_id="p1",question="Why?",rationale="Need answer",actor_id="director")
+    task=Task(id="t-link",title="Investigation",description="Investigate",status=TaskStatus.READY,created_at=NOW,updated_at=NOW)
+    TaskRepository(mvp_harness.database).add(task)
+    service=ResearchTaskLinkService(mvp_harness.database,ResearchProjectRepository(mvp_harness.database),ResearchQuestionRepository(mvp_harness.database),TaskRepository(mvp_harness.database),ProjectTaskLinkRepository(mvp_harness.database),QuestionTaskLinkRepository(mvp_harness.database),mvp_harness.audit,id_factory=iter(["project-link","question-link"]).__next__,clock=lambda:NOW)
+    project_link=service.link_task_to_project(project_id="p1",task_id=task.id,actor_id="director")
+    question_link=service.link_task_to_question(question_id=question.id,task_id=task.id,actor_id="director")
+    assert ProjectTaskLinkRepository(mvp_harness.database).list_for_parent("p1")==[project_link]
+    assert QuestionTaskLinkRepository(mvp_harness.database).list_for_parent("q1")==[question_link]
