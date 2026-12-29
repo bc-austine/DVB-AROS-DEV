@@ -48,3 +48,32 @@ This is the first implementation slice, not completion of PostgreSQL portability
 ## Acceptance position
 
 Phase 1 acceptance is limited to a structural unit-of-work contract, selected service dependency inversion and regression tests. The architecture is not yet PostgreSQL-ready for deployment; the remaining repository and connection lifecycle work must be completed first.
+
+
+## Phase 2B — Research-domain, dataset, experiment, workforce and continuity ports
+
+A further additive slice defines runtime-checkable repository capability contracts for the remaining persisted research assets and supporting operational records:
+
+- Research objectives, questions, methodology versions and milestones.
+- Dataset records and immutable dataset versions.
+- Project/task, question/task, milestone/task, milestone dependency, project/dataset and question/dataset associations.
+- Experiment records and experiment results.
+- Stable specialist identities.
+- Checkpoints and handover packages.
+
+The current SQLite implementations are covered by structural conformance tests. Research child application services now type their injected repositories against the capability contracts. SpecialistRegistry now depends on SpecialistRepositoryPort. ExperimentRegistryService now accepts DatasetVersionRepositoryPort and an injectable ExperimentRepositoryPort, retaining its existing SQLite default construction for compatibility.
+
+The dataset-version port deliberately does not expose update: dataset versions remain immutable and are added as new versions. The experiment port exposes the governed lifecycle, result, evidence-metadata and archive operations used by ExperimentRegistryService. No persistence behaviour or approval policy was relaxed.
+
+## Phase 2B limitations
+
+SQLite remains the only implemented persistence adapter. Existing repository classes still contain SQLite SQL, row mapping, sqlite3 connection annotations and integrity-error handling. Most repository methods still accept connection parameters rather than transaction-scoped repository instances. ExperimentRegistryService retains a SQLite default adapter for compatibility, although the repository can now be injected. Checkpoint and handover ports are defined and tested, but this slice does not claim that all continuity orchestration services have been fully inverted. No PostgreSQL adapter, database migration, concurrency redesign or API connection-ownership fix is included.
+
+## Updated portability work sequence
+
+1. Complete typed capability coverage and verify application-service dependency inversion.
+2. Design transaction-scoped repository composition and remove raw connection parameters from application-facing repository contracts.
+3. Isolate SQLite SQL, row conversion, transaction and exception handling inside a dedicated adapter boundary.
+4. Resolve connection ownership and concurrency with explicit tests, including API request execution.
+5. Define backend-neutral persistence contract tests and assess PostgreSQL compatibility.
+6. Only then implement a PostgreSQL adapter under separate authorisation; provisioning and production cutover remain separately gated.

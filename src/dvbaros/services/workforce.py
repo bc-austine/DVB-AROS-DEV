@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from dvbaros.domain.enums import SpecialistStatus
 from dvbaros.domain.models import Specialist, Task
-from dvbaros.persistence.specialist_repository import SpecialistRepository
+from dvbaros.persistence.ports import SpecialistRepositoryPort
 from dvbaros.redaction import SafeMessageError
 
 
@@ -31,7 +31,7 @@ class WorkforceError(SafeMessageError):
 class SpecialistRegistry:
     """Register stable identities and produce bounded task assignments."""
 
-    def __init__(self, specialists: SpecialistRepository) -> None:
+    def __init__(self, specialists: SpecialistRepositoryPort) -> None:
         self._specialists = specialists
 
     def register(self, specialist: Specialist) -> Specialist:

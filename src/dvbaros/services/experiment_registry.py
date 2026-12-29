@@ -14,7 +14,7 @@ from dvbaros.domain.models import ExperimentResult,ExperimentSpecification,_to_u
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.experiment_repository import ExperimentRepository
 from dvbaros.persistence.errors import ImmutableExperimentFieldError
-from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+from dvbaros.persistence.ports import DatasetVersionRepositoryPort, ExperimentRepositoryPort
 from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
 from dvbaros.redaction import redact_sensitive_text
@@ -24,12 +24,13 @@ def _safe_reason(value:str)->str:
 
 class ExperimentRegistryService:
     """Create, retrieve, update, execute, evidence and archive experiment records."""
-    def __init__(self,database:Database,*,dataset_versions:DatasetVersionRepository,approvals:ApprovalService,audit:AuditService,clock=utc_now):
+    def __init__(self,database:Database,*,dataset_versions:DatasetVersionRepositoryPort,approvals:ApprovalService,audit:AuditService,repository:ExperimentRepositoryPort|None=None,clock=utc_now):
         self._database=database;self._dataset_versions=dataset_versions;self._approvals=approvals;self._audit=audit;self._clock=clock
-        self._repository=ExperimentRepository(database)
-        ExperimentRepository.ensure_schema(database)
+        self._repository=repository or ExperimentRepository(database)
+        if repository is None:
+            ExperimentRepository.ensure_schema(database)
     @property
-    def repository(self)->ExperimentRepository:return self._repository
+    def repository(self)->ExperimentRepositoryPort:return self._repository
     def _now(self)->datetime:return _to_utc(self._clock())
     def _validate_dataset_binding(self,specification:ExperimentSpecification)->None:
         if not specification.dataset_version_id:

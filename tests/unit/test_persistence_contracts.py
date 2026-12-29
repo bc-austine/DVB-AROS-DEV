@@ -9,6 +9,22 @@ from dvbaros.persistence.ports import (
     ApprovalRequestRepositoryPort,
     AuditEventRepositoryPort,
     EvidenceRepositoryPort,
+    ExperimentRepositoryPort,
+    DatasetRecordRepositoryPort,
+    DatasetVersionRepositoryPort,
+    HandoverPackageRepositoryPort,
+    CheckpointRepositoryPort,
+    MilestoneDependencyRepositoryPort,
+    MilestoneTaskLinkRepositoryPort,
+    ProjectDatasetLinkRepositoryPort,
+    ProjectTaskLinkRepositoryPort,
+    QuestionDatasetLinkRepositoryPort,
+    QuestionTaskLinkRepositoryPort,
+    ResearchMethodologyRepositoryPort,
+    ResearchMilestoneRepositoryPort,
+    ResearchObjectiveRepositoryPort,
+    ResearchQuestionRepositoryPort,
+    SpecialistRepositoryPort,
     ResearchProjectRepositoryPort,
     TaskDependencyRepositoryPort,
     TaskRepositoryPort,
@@ -22,6 +38,26 @@ from dvbaros.persistence.repositories import (
     TaskRepository,
 )
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
+from dvbaros.persistence.research_asset_repositories import (
+    DatasetRecordRepository,
+    DatasetVersionRepository,
+    MilestoneDependencyRepository,
+    MilestoneTaskLinkRepository,
+    ProjectDatasetLinkRepository,
+    ProjectTaskLinkRepository,
+    QuestionDatasetLinkRepository,
+    QuestionTaskLinkRepository,
+    ResearchMethodologyRepository,
+    ResearchMilestoneRepository,
+    ResearchObjectiveRepository,
+    ResearchQuestionRepository,
+)
+from dvbaros.persistence.experiment_repository import ExperimentRepository
+from dvbaros.persistence.specialist_repository import SpecialistRepository
+from dvbaros.persistence.continuity_repository import (
+    CheckpointRepository,
+    HandoverPackageRepository,
+)
 
 
 def test_sqlite_database_satisfies_unit_of_work_contract() -> None:
@@ -92,5 +128,48 @@ def test_sqlite_core_repositories_satisfy_capability_ports() -> None:
         assert isinstance(AuditEventRepository(database), AuditEventRepositoryPort)
         assert isinstance(TaskDependencyRepository(database), TaskDependencyRepositoryPort)
         assert isinstance(EvidenceRepository(database), EvidenceRepositoryPort)
+    finally:
+        database.close()
+
+
+
+def test_sqlite_research_asset_repositories_satisfy_capability_ports() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        assert isinstance(ResearchObjectiveRepository(database), ResearchObjectiveRepositoryPort)
+        assert isinstance(ResearchQuestionRepository(database), ResearchQuestionRepositoryPort)
+        assert isinstance(ResearchMethodologyRepository(database), ResearchMethodologyRepositoryPort)
+        assert isinstance(ResearchMilestoneRepository(database), ResearchMilestoneRepositoryPort)
+        assert isinstance(DatasetRecordRepository(database), DatasetRecordRepositoryPort)
+        assert isinstance(DatasetVersionRepository(database), DatasetVersionRepositoryPort)
+        assert isinstance(ProjectTaskLinkRepository(database), ProjectTaskLinkRepositoryPort)
+        assert isinstance(QuestionTaskLinkRepository(database), QuestionTaskLinkRepositoryPort)
+        assert isinstance(MilestoneTaskLinkRepository(database), MilestoneTaskLinkRepositoryPort)
+        assert isinstance(MilestoneDependencyRepository(database), MilestoneDependencyRepositoryPort)
+        assert isinstance(ProjectDatasetLinkRepository(database), ProjectDatasetLinkRepositoryPort)
+        assert isinstance(QuestionDatasetLinkRepository(database), QuestionDatasetLinkRepositoryPort)
+    finally:
+        database.close()
+
+
+def test_sqlite_workforce_and_continuity_repositories_satisfy_capability_ports() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        assert isinstance(SpecialistRepository(database), SpecialistRepositoryPort)
+        assert isinstance(CheckpointRepository(database), CheckpointRepositoryPort)
+        assert isinstance(HandoverPackageRepository(database), HandoverPackageRepositoryPort)
+    finally:
+        database.close()
+
+
+
+def test_sqlite_experiment_repository_satisfies_capability_port() -> None:
+    database = Database(":memory:")
+    try:
+        database.initialize()
+        repository = ExperimentRepository(database)
+        assert isinstance(repository, ExperimentRepositoryPort)
     finally:
         database.close()
