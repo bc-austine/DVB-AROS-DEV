@@ -266,11 +266,6 @@ class DatasetRegistryService:
         """Atomically register the dataset record, immutable version and audit events."""
         if record.id != manifest.dataset_id:
             raise ValueError("dataset record id must match the manifest dataset id")
-        existing = self._records.get(record.id)
-        if existing is not None and (
-            existing.title != record.title or existing.domain != record.domain
-        ):
-            raise ValueError("registered dataset identity does not match the manifest record")
         version = self._build_version(
             dataset_id=record.id, version=manifest.version, manifest=manifest,
             manifest_schema_version=manifest.schema_version, actor_id=actor_id,
@@ -278,12 +273,17 @@ class DatasetRegistryService:
             retrieved_at=manifest.retrieval_timestamp,
         )
         with self._transactions.transaction() as tx:
-            if tx.dataset_records.get(record.id) is None:
+            existing = tx.dataset_records.get(record.id)
+            if existing is None:
                 tx.dataset_records.add(record)
                 self._append_audit(
                     tx, event_type=AuditEventType.DATASET_RECORD_CREATED,
                     actor_id=record.created_by, entity_type="dataset_record",
                     entity_id=record.id, metadata={"domain": record.domain},
+                )
+            elif existing.title != record.title or existing.domain != record.domain:
+                raise ValueError(
+                    "registered dataset identity does not match the manifest record"
                 )
             self._register_version_in_transaction(tx, version)
         return version
