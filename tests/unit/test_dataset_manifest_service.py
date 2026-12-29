@@ -66,7 +66,7 @@ def test_dataset_versions_can_be_linked_to_projects_and_questions_with_audit(mem
     projects.add(ResearchProject(id="p",title="Study",summary="Summary",domain="computing",owner_id="owner",scope="Scope"))
     questions.add(ResearchQuestion(id="q",project_id="p",question="Why?",rationale="Need answer"))
     manifest=DatasetManifest.model_validate(make_payload(dataset_id="DS-LINK-001"))
-    records.add(DatasetRecord(id=manifest.dataset_id,title="Dataset",description="Fixture",domain="computing",created_by="owner"))
+    records.add(DatasetRecord(id=manifest.dataset_id,title=manifest.title,description=manifest.provenance,domain="computing",created_by="owner"))
     service=DatasetRegistryService(memory_database,records,versions,projects=projects,questions=questions,project_links=project_links,question_links=question_links,audit=audit,id_factory=iter(["dv","pd","qd"]).__next__)
     version=service.register_manifest(record=records.get_or_raise(manifest.dataset_id),manifest=manifest,actor_id="owner")
     project_link=service.link_to_project(project_id="p",dataset_version_id=version.id,purpose="primary analysis input",actor_id="owner",provenance={"source":"approved dataset catalogue"})
