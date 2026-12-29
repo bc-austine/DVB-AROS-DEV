@@ -28,7 +28,7 @@ def test_acquire_creates_one_atomic_shared_ref_and_verifies_owner(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls = []
-    refs = iter([None, {"object": {"sha": LOCK_SHA}}])
+    refs = iter([None, {"object": {"sha": LOCK_SHA}}, {"object": {"sha": LOCK_SHA}}])
 
     def fake_gh(repo, method, endpoint, payload=None):
         calls.append((method, endpoint, payload))
@@ -84,6 +84,7 @@ def test_acquire_advances_a_released_lock_with_compare_and_swap(
     refs = iter(
         [
             {"object": {"sha": LOCK_SHA}},
+            {"object": {"sha": NEXT_SHA}},
             {"object": {"sha": NEXT_SHA}},
         ]
     )
@@ -161,6 +162,8 @@ def test_heartbeat_uses_non_force_update_and_advances_owned_sha(
     refs = iter(
         [
             {"object": {"sha": LOCK_SHA}},
+            {"object": {"sha": LOCK_SHA}},
+            {"object": {"sha": NEXT_SHA}},
             {"object": {"sha": NEXT_SHA}},
         ]
     )
