@@ -85,8 +85,8 @@ class ApprovalService:
     def __init__(
         self,
         database: Database,
-        requests: ApprovalRequestRepository | None = None,
-        decisions: ApprovalDecisionRepository | None = None,
+        requests: ApprovalRequestRepositoryPort | None = None,
+        decisions: ApprovalDecisionRepositoryPort | None = None,
         audit: AuditService | None = None,
         *,
         authority_verifier: ProjectDirectorAuthorityVerifier | None = None,
