@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import os
 
+import pytest
+
 from dvbaros.domain.enums import ExecutionStatus
 from dvbaros.services.execution_reporting import build_execution_report
 from scripts.runner.publish_execution import (
