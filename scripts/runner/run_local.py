@@ -27,6 +27,7 @@ _RUNNER_ROOT = Path(__file__).resolve().parents[2]
 if str(_RUNNER_ROOT) not in sys.path:
     sys.path.insert(0, str(_RUNNER_ROOT))
 
+from scripts.runner import crce_restore as crce_restore_module  # noqa: E402
 from scripts.runner import local_runtime_policy as local_runtime_policy_module  # noqa: E402
 from scripts.runner import runtime_bundle as runtime_bundle_module  # noqa: E402
 from scripts.runner import shared_lock as shared_lock_module  # noqa: E402
@@ -37,6 +38,10 @@ from scripts.runner.local_runtime_policy import (  # noqa: E402
     prepare_isolated_home,
     validate_dev_base_ref,
     validate_opencode_version,
+)
+from scripts.runner.crce_restore import (  # noqa: E402
+    CRCERestoreError,
+    restore_latest_checkpoint,
 )
 from scripts.runner.runtime_bundle import (  # noqa: E402
     RuntimeBundleError,
@@ -62,6 +67,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--base-branch", default=BASE_BRANCH)
     parser.add_argument("--max-files", type=int, default=10)
     parser.add_argument("--timeout-seconds", type=int, default=1800)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Restore the latest durable incomplete CRCE checkpoint for this exact task and base commit.",
+    )
     parser.add_argument("--output-root", type=Path, default=Path.home() / ".dvbaros" / "runs")
     parser.add_argument("--worktree-root", type=Path, default=Path.home() / ".dvbaros" / "worktrees")
     parser.add_argument(
@@ -486,6 +496,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 (Path(local_runtime_policy_module.__file__).resolve(), bundle.policy),
                 (Path(shared_lock_module.__file__).resolve(), bundle.lock),
                 (Path(runtime_bundle_module.__file__).resolve(), bundle.verifier),
+                (Path(crce_restore_module.__file__).resolve(), bundle.crce_restore),
             )
             if any(source.read_bytes() != pinned.read_bytes() for source, pinned in running_sources):
                 raise RuntimeBundleError(
@@ -513,6 +524,26 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
 
             task_slug = re.sub(r"[^A-Za-z0-9._-]+", "-", args.task_id).strip("-._")[:48]
             task_branch = f"aros/local/{task_slug}-{execution_id[:8]}"
+            restore_result = None
+            effective_instruction_path = instruction_path
+            if args.resume:
+                restore_result = restore_latest_checkpoint(
+                    workspace,
+                    task_worktree,
+                    task_id=args.task_id,
+                    task_slug=task_slug,
+                    base_commit=base_commit,
+                    allowed_paths=allowed_paths,
+                    max_files=args.max_files,
+                    output_dir=output_dir,
+                    runtime_src=runtime_src,
+                )
+                resume_context = restore_result.resume_context_path.read_text(encoding="utf-8")
+                effective_instruction_path = output_dir / "effective-instruction.md"
+                effective_instruction_path.write_text(
+                    instruction + "\\n\\n" + resume_context,
+                    encoding="utf-8",
+                )
             write_json(
                 output_dir / "local-coordinator-start.json",
                 {
@@ -525,6 +556,10 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     "opencode_version": PINNED_OPENCODE_VERSION,
                     "started_at": datetime.now(timezone.utc).isoformat(),
                     "environment": "authorised-local-workstation",
+                    "resume_requested": args.resume,
+                    "restored_checkpoint_id": (
+                        restore_result.checkpoint_id if restore_result is not None else None
+                    ),
                 },
             )
 
@@ -536,7 +571,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                 "--execution-id",
                 execution_id,
                 "--instruction-file",
-                str(instruction_path),
+                str(effective_instruction_path),
                 "--base-commit",
                 base_commit,
                 "--branch",
@@ -675,7 +710,10 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                         "interrupted"
                         if isinstance(exc, KeyboardInterrupt)
                         else "blocked"
-                        if isinstance(exc, (SharedLockBusy, LocalRuntimePolicyError))
+                        if isinstance(
+                            exc,
+                            (SharedLockBusy, LocalRuntimePolicyError, CRCERestoreError),
+                        )
                         else "failed"
                     ),
                     reason=type(exc).__name__,
@@ -748,7 +786,14 @@ def main() -> int:
     except KeyboardInterrupt:
         print("Local runner interrupted; managed child processes were stopped.", file=sys.stderr)
         return 130
-    except (LocalRunnerError, LocalRuntimePolicyError, RuntimeBundleError, SharedLockError, OSError) as exc:
+    except (
+        LocalRunnerError,
+        LocalRuntimePolicyError,
+        RuntimeBundleError,
+        CRCERestoreError,
+        SharedLockError,
+        OSError,
+    ) as exc:
         print(f"Local runner stopped safely: {exc}", file=sys.stderr)
         return 2
 
