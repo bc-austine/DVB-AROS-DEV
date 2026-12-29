@@ -192,19 +192,19 @@ def _validate_candidate(
         code_commit = checkpoint_data.get("code_commit")
         if not isinstance(code_commit, str) or not _FULL_SHA.fullmatch(code_commit):
             continue
-        if not subprocess.run(
+        if subprocess.run(
             ["git", "merge-base", "--is-ancestor", base_commit, code_commit],
             cwd=workspace,
             capture_output=True,
             check=False,
-        ).returncode == 0:
+        ).returncode != 0:
             continue
-        if not subprocess.run(
+        if subprocess.run(
             ["git", "merge-base", "--is-ancestor", code_commit, remote_ref],
             cwd=workspace,
             capture_output=True,
             check=False,
-        ).returncode == 0:
+        ).returncode != 0:
             continue
 
         bundle_path = f"{checkpoint_dir}/crce-bundle.json"
