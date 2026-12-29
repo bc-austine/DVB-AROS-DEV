@@ -228,7 +228,7 @@ def _validate_candidate(
             or metadata.get("execution_id") != execution_id
             or metadata.get("patch_sha256") != checkpoint_data.get("patch_sha256")
             or metadata.get("changed_files") != checkpoint_data.get("changed_files")
-            or metadata.get("status") != checkpoint_data.get("status")
+            or metadata.get("execution_status") != checkpoint_data.get("status")
             or checkpoint_data.get("crce_bundle_reference")
             != f"{branch_name}:{bundle_path}"
         ):
