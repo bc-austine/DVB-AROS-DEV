@@ -34,7 +34,7 @@ The implementation follows accepted ADR PERSISTENCE-002 and reuses the connectio
 Added integration coverage for atomic child/audit commit, rollback and escaped-handle invalidation. Existing service tests cover objectives, question lifecycle and answer revision history, methodology versioning and approval, milestone dependency cycles, required tasks/evidence, exception approvals and reopening history. Exact automated outcomes are pending final-head GitHub Actions.
 
 ## Test Results
-Pending final-head validation. Required checks: Python 3.11, 3.12 and 3.13, and PR completion-report validation. No local workstation tests are claimed.
+Pull-request workflow [52627432082](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627432082) passed on head `e03066237cc0b87eec88189dc3c1eae82a27a401`: Python 3.11, 3.12 and 3.13 each passed 318 tests; PR completion-report validation passed. Push workflow [52627418238](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52627418238) also passed the three-version 318-test matrix. One warning per Python test job; no failures. Compilation, tracked-secret/local-database checks and OpenCode workflow YAML validation passed. No local workstation tests are claimed.
 
 ## Static Analysis and Quality Checks
 Compilation and repository CI checks will be recorded from the final-head workflow. No separate static type-check or lint result is claimed.
