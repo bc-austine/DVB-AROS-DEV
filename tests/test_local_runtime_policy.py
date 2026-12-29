@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from scripts.runner.local_runtime_policy import (
+    LocalRuntimePolicyError,
+    build_agent_environment,
+    prepare_isolated_home,
+    validate_dev_base_ref,
+)
+
+
+def test_dev_base_allowlist_accepts_only_explicit_refs() -> None:
+    assert validate_dev_base_ref("feat/phases-2-8-mvp-integration") == (
+        "feat/phases-2-8-mvp-integration"
+    )
+    assert validate_dev_base_ref("main") == "main"
+    for ref in ("feature/other", "feat/opencode-local-runtime", "release/prod", "../main", ""):
+        with pytest.raises(LocalRuntimePolicyError):
+            validate_dev_base_ref(ref)
+
+
+def test_isolated_home_creates_separate_config_data_cache_and_state(tmp_path: Path) -> None:
+    layout = prepare_isolated_home(tmp_path / "opencode-home")
+    assert set(layout) == {"home", "config", "data", "cache", "state"}
+    assert all(Path(path).is_dir() for path in layout.values())
+    assert len(set(layout.values())) == len(layout)
+
+
+def test_agent_environment_does_not_inherit_credentials_or_user_home(tmp_path: Path) -> None:
+    layout = prepare_isolated_home(tmp_path / "isolated")
+    source = {
+        "PATH": "/usr/bin",
+        "HOME": "/home/operator",
+        "USERPROFILE": "C:\\Users\\operator",
+        "GH_TOKEN": "github-secret",
+        "GITHUB_TOKEN": "github-secret",
+        "GROQ_API_KEY": "provider-secret",
+        "OPENAI_API_KEY": "provider-secret",
+        "OPENCODE_CONFIG": "/home/operator/.config/opencode/opencode.json",
+        "AWS_ACCESS_KEY_ID": "cloud-secret",
+        "HTTP_PROXY": "http://user:password@example.invalid",
+        "LANG": "en_GB.UTF-8",
+    }
+
+    env = build_agent_environment(source, layout)
+
+    assert env["PATH"] == "/usr/bin"
+    assert env["HOME"] == layout["home"]
+    assert env["USERPROFILE"] == layout["home"]
+    assert env["XDG_CONFIG_HOME"] == layout["config"]
+    assert env["XDG_DATA_HOME"] == layout["data"]
+    assert env["XDG_CACHE_HOME"] == layout["cache"]
+    assert env["LANG"] == "en_GB.UTF-8"
+    for key in (
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "GROQ_API_KEY",
+        "OPENAI_API_KEY",
+        "OPENCODE_CONFIG",
+        "AWS_ACCESS_KEY_ID",
+        "HTTP_PROXY",
+    ):
+        assert key not in env
+
+
+def test_agent_environment_fails_closed_without_path(tmp_path: Path) -> None:
+    layout = prepare_isolated_home(tmp_path / "isolated")
+    with pytest.raises(LocalRuntimePolicyError):
+        build_agent_environment({"HOME": "/home/operator"}, layout)
+
+
+def test_agent_environment_rejects_incomplete_or_relative_home(tmp_path: Path) -> None:
+    with pytest.raises(LocalRuntimePolicyError):
+        build_agent_environment({"PATH": "/usr/bin"}, {"home": str(tmp_path)})
+    layout = {
+        "home": "relative/home",
+        "config": str(tmp_path / "config"),
+        "data": str(tmp_path / "data"),
+        "cache": str(tmp_path / "cache"),
+        "state": str(tmp_path / "state"),
+    }
+    with pytest.raises(LocalRuntimePolicyError):
+        build_agent_environment({"PATH": "/usr/bin"}, layout)
