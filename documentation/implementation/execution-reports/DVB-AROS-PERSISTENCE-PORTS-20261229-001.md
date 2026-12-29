@@ -14,13 +14,14 @@ The Project Director approved the persistence portability ADR and authorised pro
 ## Implementation completed
 
 - Added structural protocols for UnitOfWork, PersistenceSession, PersistenceCursor and PersistenceRow.
+- Added ResearchProjectRepositoryPort and inverted the project service and research child service dependency on the concrete project repository.
 - Exported persistence contracts from the package.
 - Changed ResearchProjectService, research child services and TaskOrchestrator constructor dependencies from the concrete Database type to UnitOfWork.
-- Added unit tests for structural conformance of the existing SQLite Database and transaction rollback.
+- Added unit tests for structural conformance of the existing SQLite Database, the SQLite project repository and transaction rollback.
 
 ## Git change summary
 
-- Added src/dvbaros/persistence/contracts.py.
+- Added src/dvbaros/persistence/contracts.py and src/dvbaros/persistence/ports.py.
 - Added tests/unit/test_persistence_contracts.py.
 - Updated src/dvbaros/persistence/__init__.py.
 - Updated src/dvbaros/services/research_project_service.py.
