@@ -101,6 +101,8 @@ class GatedActionType(StrEnum):
     RESEARCH_PROJECT_ACTIVATION = "research_project_activation"
     RESEARCH_PROJECT_SCOPE_CHANGE = "research_project_scope_change"
     RESEARCH_PROJECT_COMPLETION = "research_project_completion"
+    RESEARCH_METHODOLOGY_APPROVAL = "research_methodology_approval"
+    MILESTONE_COMPLETION_EXCEPTION = "milestone_completion_exception"
 
 
 class EvidenceStatus(StrEnum):
@@ -222,6 +224,15 @@ class AuditEventType(StrEnum):
     RESEARCH_PROJECT_CREATED = "research_project.created"
     RESEARCH_PROJECT_TRANSITIONED = "research_project.transitioned"
     RESEARCH_PROJECT_SCOPE_CHANGED = "research_project.scope_changed"
+    RESEARCH_OBJECTIVE_CREATED = "research_objective.created"
+    RESEARCH_QUESTION_CREATED = "research_question.created"
+    RESEARCH_QUESTION_TRANSITIONED = "research_question.transitioned"
+    RESEARCH_METHODOLOGY_CREATED = "research_methodology.created"
+    RESEARCH_METHODOLOGY_REVIEWED = "research_methodology.reviewed"
+    RESEARCH_MILESTONE_CREATED = "research_milestone.created"
+    RESEARCH_MILESTONE_TRANSITIONED = "research_milestone.transitioned"
+    RESEARCH_MILESTONE_DEPENDENCY_ADDED = "research_milestone.dependency_added"
+    RESEARCH_MILESTONE_TASK_LINKED = "research_milestone.task_linked"
 
 
 class ResearchProjectStatus(StrEnum):
