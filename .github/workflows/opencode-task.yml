@@ -144,11 +144,33 @@ jobs:
           echo "Installed OpenCode CLI: $version"
           [[ "$version" == *"2.7.0"* ]] || { echo "OpenCode CLI version does not match the reviewed pin."; exit 1; }
 
-      - name: Prepare isolated OpenCode home
+      - name: Prepare isolated OpenCode home and credential-free Git environment
         shell: bash
         run: |
-          mkdir -p "${RUNNER_TEMP}/opencode-home"
-          echo "HOME=${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
+          set -euo pipefail
+          home="${RUNNER_TEMP}/opencode-home"
+          mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/config/gh"
+          : > "$home/gitconfig"
+          chmod 700 "$home" "$home/config" "$home/data" "$home/cache" "$home/state"
+          chmod 600 "$home/gitconfig"
+          {
+            echo "HOME=$home"
+            echo "USERPROFILE=$home"
+            echo "XDG_CONFIG_HOME=$home/config"
+            echo "XDG_DATA_HOME=$home/data"
+            echo "XDG_CACHE_HOME=$home/cache"
+            echo "XDG_STATE_HOME=$home/state"
+            echo "GH_CONFIG_DIR=$home/config/gh"
+            echo "GIT_CONFIG_GLOBAL=$home/gitconfig"
+            echo "GIT_CONFIG_NOSYSTEM=1"
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=credential.helper"
+            echo "GIT_CONFIG_VALUE_0="
+            echo "GIT_CONFIG_KEY_1=core.sshCommand"
+            echo "GIT_CONFIG_VALUE_1="
+            echo "GIT_ALLOW_PROTOCOL=file"
+            echo "GIT_TERMINAL_PROMPT=0"
+          } >> "$GITHUB_ENV"
 
       - name: Prepare task instruction
         env:
