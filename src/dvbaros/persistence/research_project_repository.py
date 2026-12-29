@@ -22,6 +22,7 @@ class ResearchProjectRepository:
         data["metadata"]=json.loads(data["metadata"])
         return ResearchProject.model_validate(data)
     def add(self,project:ResearchProject,*,connection:sqlite3.Connection|None=None)->ResearchProject:
+        project=ResearchProject.model_validate(project.model_dump(mode="python"))
         sql=f"INSERT INTO research_projects ({', '.join(self._COLUMNS)}) VALUES ({', '.join(':'+x for x in self._COLUMNS)})"
         if connection is None:
             with self._database.transaction() as active:return self.add(project,connection=active)
@@ -50,6 +51,7 @@ class ResearchProjectRepository:
             with self._database.transaction() as active:return self.list(status=status,owner_id=owner_id,domain=domain,limit=limit,offset=offset,connection=active)
         return [self._model(row) for row in connection.execute(sql,params).fetchall()]
     def update(self,project:ResearchProject,*,connection:sqlite3.Connection|None=None)->ResearchProject:
+        project=ResearchProject.model_validate(project.model_dump(mode="python"))
         assignments=", ".join(f"{key}=:{key}" for key in self._COLUMNS[1:])
         if connection is None:
             with self._database.transaction() as active:return self.update(project,connection=active)
