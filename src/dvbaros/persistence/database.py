@@ -207,6 +207,11 @@ class Database:
             self._connection = self._open_connection(self._target, uri=self._uri)
         return self._connection
 
+    @property
+    def current_connection(self) -> sqlite3.Connection | None:
+        """Return this thread's active transaction connection, if one exists."""
+        return getattr(self._local, "connection", None)
+
     @contextmanager
     def _transaction(self, begin_statement: str) -> Iterator[sqlite3.Connection]:
         """Own one thread-local connection; nested scopes use savepoints."""
