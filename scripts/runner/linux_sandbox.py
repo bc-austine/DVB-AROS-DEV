@@ -102,13 +102,9 @@ def build_sandbox_command(
         "--ro-bind",
         "/",
         "/",
-        "--dir",
-        "/workspace",
         "--bind",
         str(workspace.resolve()),
         "/workspace",
-        "--dir",
-        "/opt/opencode",
         "--ro-bind",
         str(resolved_opencode),
         "/opt/opencode/opencode",
@@ -120,8 +116,6 @@ def build_sandbox_command(
         if not resolved_python_env.is_dir():
             raise LinuxSandboxError("Python environment root is not an existing directory.")
         args.extend([
-            "--dir",
-            "/opt/python-env",
             "--ro-bind",
             str(resolved_python_env),
             "/opt/python-env",
@@ -132,8 +126,6 @@ def build_sandbox_command(
     # This prevents the host source path from disappearing before bubblewrap
     # can bind it into the sandbox.
     args.extend([
-        "--dir",
-        "/.aros-isolated-home-source",
         "--bind",
         str(isolated_home.resolve()),
         "/.aros-isolated-home-source",
