@@ -13,6 +13,7 @@ _REQUIRED_RUNTIME_FILES = (
     "scripts/runner/run_local.py",
     "scripts/runner/local_runtime_policy.py",
     "scripts/runner/shared_lock.py",
+    "scripts/runner/runtime_bundle.py",
     "scripts/runner/execute_opencode.py",
     "scripts/runner/publish_execution.py",
 )
@@ -31,6 +32,7 @@ class RuntimeBundle:
     coordinator: Path
     policy: Path
     lock: Path
+    verifier: Path
     executor: Path
     publisher: Path
 
@@ -78,8 +80,9 @@ def verify_runtime_bundle(
     coordinator_path: str = _REQUIRED_RUNTIME_FILES[0],
     policy_path: str = _REQUIRED_RUNTIME_FILES[1],
     lock_path: str = _REQUIRED_RUNTIME_FILES[2],
-    executor_path: str = _REQUIRED_RUNTIME_FILES[3],
-    publisher_path: str = _REQUIRED_RUNTIME_FILES[4],
+    verifier_path: str = _REQUIRED_RUNTIME_FILES[3],
+    executor_path: str = _REQUIRED_RUNTIME_FILES[4],
+    publisher_path: str = _REQUIRED_RUNTIME_FILES[5],
 ) -> RuntimeBundle:
     """Require a clean checkout and byte-exact trusted runner files at one full commit SHA."""
     if not isinstance(expected_commit, str) or not _COMMIT_SHA.fullmatch(expected_commit):
@@ -97,7 +100,14 @@ def verify_runtime_bundle(
         raise RuntimeBundleError("Pinned runner checkout is dirty; refusing mixed runtime sources.")
 
     resolved: list[Path] = []
-    for raw_path in (coordinator_path, policy_path, lock_path, executor_path, publisher_path):
+    for raw_path in (
+        coordinator_path,
+        policy_path,
+        lock_path,
+        verifier_path,
+        executor_path,
+        publisher_path,
+    ):
         relative = _safe_relative_path(raw_path)
         candidate = root.joinpath(*relative.parts)
         if candidate.is_symlink() or not candidate.is_file():
@@ -117,7 +127,9 @@ def verify_runtime_bundle(
         resolved.append(actual_path)
 
     if len(set(resolved)) != len(resolved):
-        raise RuntimeBundleError("Trusted coordinator, policy, lock, executor and publisher files must be distinct.")
+        raise RuntimeBundleError(
+            "Trusted coordinator, policy, lock, verifier, executor and publisher files must be distinct."
+        )
 
     return RuntimeBundle(
         root=root,
@@ -125,6 +137,7 @@ def verify_runtime_bundle(
         coordinator=resolved[0],
         policy=resolved[1],
         lock=resolved[2],
-        executor=resolved[3],
-        publisher=resolved[4],
+        verifier=resolved[3],
+        executor=resolved[4],
+        publisher=resolved[5],
     )
