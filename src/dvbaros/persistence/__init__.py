@@ -7,7 +7,15 @@ from dvbaros.persistence.continuity_repository import (
 from dvbaros.persistence.contracts import PersistenceCursor, PersistenceRow, PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
 from dvbaros.persistence.dependency_repository import TaskDependencyRepository
-from dvbaros.persistence.ports import ResearchProjectRepositoryPort
+from dvbaros.persistence.ports import (
+    ApprovalDecisionRepositoryPort,
+    ApprovalRequestRepositoryPort,
+    AuditEventRepositoryPort,
+    EvidenceRepositoryPort,
+    ResearchProjectRepositoryPort,
+    TaskDependencyRepositoryPort,
+    TaskRepositoryPort,
+)
 from dvbaros.persistence.errors import (
     DuplicateRecordError,
     RecordNotFoundError,
@@ -24,12 +32,16 @@ from dvbaros.persistence.specialist_repository import SpecialistRepository
 
 __all__ = [
     "ApprovalDecisionRepository",
+    "ApprovalDecisionRepositoryPort",
     "ApprovalRequestRepository",
+    "ApprovalRequestRepositoryPort",
     "AuditEventRepository",
+    "AuditEventRepositoryPort",
     "CheckpointRepository",
     "Database",
     "DuplicateRecordError",
     "EvidenceRepository",
+    "EvidenceRepositoryPort",
     "HandoverPackageRepository",
     "PersistenceCursor",
     "PersistenceRow",
@@ -40,6 +52,8 @@ __all__ = [
     "SchemaVersionError",
     "SpecialistRepository",
     "TaskDependencyRepository",
+    "TaskDependencyRepositoryPort",
     "TaskRepository",
+    "TaskRepositoryPort",
     "UnitOfWork",
 ]

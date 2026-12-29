@@ -21,8 +21,7 @@ from dvbaros.domain.enums import (
 )
 from dvbaros.domain.models import JsonObject, Task, utc_now
 from dvbaros.persistence.contracts import UnitOfWork
-from dvbaros.persistence.evidence_repository import EvidenceRepository
-from dvbaros.persistence.repositories import TaskRepository
+from dvbaros.persistence.ports import EvidenceRepositoryPort, TaskRepositoryPort
 from dvbaros.redaction import SafeMessageError, redact_sensitive_text
 from dvbaros.services.approval_service import ApprovalService
 from dvbaros.services.audit_service import AuditService
@@ -84,11 +83,11 @@ class TaskOrchestrator:
     def __init__(
         self,
         database: UnitOfWork,
-        tasks: TaskRepository,
+        tasks: TaskRepositoryPort,
         dependencies: TaskDependencyService,
         approvals: ApprovalService,
         audit: AuditService,
-        evidence: EvidenceRepository,
+        evidence: EvidenceRepositoryPort,
         *,
         id_factory: Callable[[], str] | None = None,
         clock: Callable[[], datetime] | None = None,
