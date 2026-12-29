@@ -221,7 +221,12 @@ jobs:
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
       crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
-      - name: Verify runtime commit and shared lock before publisher checkout
+      - name: Check out authorised base branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_ref }}
+          persist-credentials: true
+      - name: Verify runtime commit and shared lock before publication
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
@@ -232,11 +237,6 @@ jobs:
           [[ "$checked_out_sha" == "$GITHUB_SHA" ]] || { echo "Publisher checkout differs from the workflow's pinned runtime commit."; exit 1; }
           current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
           [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing publication."; exit 1; }
-      - name: Check out authorised base branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.base_ref }}
-          persist-credentials: true
 
       - name: Set up Python
         uses: actions/setup-python@v5
