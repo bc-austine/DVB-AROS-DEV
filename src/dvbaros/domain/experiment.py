@@ -120,4 +120,6 @@ class ExperimentRecord(FoundationModel):
                 raise ValueError("archived experiments require timestamp, actor and reason")
             if status not in TERMINAL_EXPERIMENT_STATUSES:
                 raise ValueError("only terminal experiments may be archived")
+            if self.ended_at is not None and self.archived_at < self.ended_at:
+                raise ValueError("archived_at must not precede experiment end")
         return self
