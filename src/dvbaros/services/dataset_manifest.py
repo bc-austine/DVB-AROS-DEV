@@ -45,7 +45,7 @@ def _canonical_number(value:int|float)->str:
         exponent=int(exponent_text)
     mantissa=mantissa.rstrip("0").rstrip(".") if "." in mantissa else mantissa
     sign="+" if exponent>=0 else "-"
-    return f"{mantissa}e{sign if exponent>=0 else ''}{abs(exponent)}"
+    return f"{mantissa}e{sign}{abs(exponent)}"
 
 def _canonical_value(value:Any)->str:
     if value is None:return "null"
