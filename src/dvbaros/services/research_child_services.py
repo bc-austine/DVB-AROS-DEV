@@ -56,10 +56,10 @@ class ResearchQuestionService:
             self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=item.id,metadata={"project_id":project_id},connection=c)
         return item
     def transition(self,question_id:str,target:ResearchQuestionStatus,*,actor_id:str,reason:str,outcome_summary:str|None=None,evidence_references:list[str]|None=None)->ResearchQuestion:
-        current=self._questions.get_or_raise(question_id)
-        if not transition_allowed(QUESTION_TRANSITIONS,current.status,target):raise ValueError("invalid research question transition")
-        updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
         with self._database.transaction() as c:
+            current=self._questions.get_or_raise(question_id,connection=c)
+            if not transition_allowed(QUESTION_TRANSITIONS,current.status,target):raise ValueError("invalid research question transition")
+            updated=ResearchQuestion.model_validate({**current.model_dump(),"status":target,"outcome_summary":outcome_summary if outcome_summary is not None else current.outcome_summary,"evidence_references":evidence_references if evidence_references is not None else current.evidence_references,"updated_at":self._clock()})
             self._questions.update(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_QUESTION_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_question",entity_id=question_id,metadata={"from_status":current.status.value,"to_status":target.value,"reason":_reason(reason),"previous_outcome_summary":current.outcome_summary,"previous_evidence_references":current.evidence_references,"new_outcome_summary":updated.outcome_summary,"new_evidence_references":updated.evidence_references},connection=c)
         return updated
