@@ -137,7 +137,7 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         )
 
     @app.get("/api/v1/portfolio", response_model=ProjectPortfolio, tags=["research"])
-    def get_portfolio(request: Request) -> ProjectPortfolio:
+    async def get_portfolio(request: Request) -> ProjectPortfolio:
         """Return a factual portfolio snapshot from persisted project records."""
         repository: ResearchProjectRepository = request.app.state.project_repository
         from dvbaros.domain.enums import ResearchProjectStatus
@@ -157,7 +157,7 @@ def create_app(*, database_path: str | Path | None = None) -> FastAPI:
         )
 
     @app.get("/api/v1/projects/{project_id}/report", response_model=ProjectReport, tags=["research"])
-    def get_project_report(project_id: str, request: Request) -> ProjectReport:
+    async def get_project_report(project_id: str, request: Request) -> ProjectReport:
         """Return the existing persisted project reporting snapshot."""
         from dvbaros.persistence.errors import RecordNotFoundError
         try:
