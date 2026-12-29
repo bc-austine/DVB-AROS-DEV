@@ -95,6 +95,8 @@ def list_checkpoint_refs(task_slug: str) -> tuple[tuple[str, str], ...]:
 
     if not isinstance(pages, list):
         raise CRCERestoreError("GitHub returned an invalid checkpoint branch listing.")
+    if pages and isinstance(pages[0], dict):
+        pages = [pages]
     refs: list[tuple[str, str]] = []
     prefix = f"refs/heads/aros/checkpoint/{task_slug}-"
     for page in pages:
@@ -226,6 +228,7 @@ def _validate_candidate(
             or metadata.get("execution_id") != execution_id
             or metadata.get("patch_sha256") != checkpoint_data.get("patch_sha256")
             or metadata.get("changed_files") != checkpoint_data.get("changed_files")
+            or metadata.get("status") != checkpoint_data.get("status")
             or checkpoint_data.get("crce_bundle_reference")
             != f"{branch_name}:{bundle_path}"
         ):
@@ -347,6 +350,14 @@ def _apply_patch(
         raise CRCERestoreError("Restored patch file set differs from its checkpoint manifest.")
 
 
+def _text_items(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, str)]
+    return []
+
+
 def restore_latest_checkpoint(
     workspace: Path,
     task_workspace: Path,
@@ -450,9 +461,9 @@ def restore_latest_checkpoint(
     report = candidate.report
     agent_result = candidate.agent_result
     summary = str(agent_result.get("summary") or report.get("summary") or "No prior summary recorded.")
-    blockers = agent_result.get("blockers", report.get("blockers", []))
-    tests = agent_result.get("tests_executed", report.get("tests_executed", []))
-    limitations = agent_result.get("limitations", [])
+    blockers = _text_items(agent_result.get("blockers", report.get("blockers", [])))
+    tests = _text_items(agent_result.get("tests_executed", report.get("tests_executed", [])))
+    limitations = _text_items(agent_result.get("limitations", []))
     context_lines = [
         "# Restored DVB-AROS checkpoint context",
         "",
@@ -471,11 +482,11 @@ def restore_latest_checkpoint(
         "## Outstanding blockers",
         "",
     ]
-    context_lines.extend(f"- {item}" for item in blockers if isinstance(item, str))
+    context_lines.extend(f"- {item}" for item in blockers)
     context_lines.extend(["", "## Tests previously executed", ""])
-    context_lines.extend(f"- {item}" for item in tests if isinstance(item, str))
+    context_lines.extend(f"- {item}" for item in tests)
     context_lines.extend(["", "## Limitations previously recorded", ""])
-    context_lines.extend(f"- {item}" for item in limitations if isinstance(item, str))
+    context_lines.extend(f"- {item}" for item in limitations)
     context_lines.extend(
         [
             "",
