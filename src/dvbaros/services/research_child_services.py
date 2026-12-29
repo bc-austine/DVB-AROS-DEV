@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Callable
 from dvbaros.domain.enums import (
-    AuditActorType,AuditEventType,ApprovalDecision,EvidenceStatus,GatedActionType,
+    AuditEventType,ApprovalDecision,EvidenceStatus,GatedActionType,
     MethodologyReviewStatus,ResearchMilestoneStatus,ResearchObjectiveStatus,
     ResearchQuestionStatus,TaskStatus,
 )
@@ -14,9 +14,8 @@ from dvbaros.domain.research_project import (
     ProjectTaskLink,QuestionDatasetLink,QuestionTaskLink,ResearchMethodologyVersion,
     ResearchMilestone,ResearchObjective,ResearchQuestion,transition_allowed,
 )
-from dvbaros.domain.models import AuditEvent, utc_now
+from dvbaros.domain.models import utc_now
 from dvbaros.persistence.contracts import UnitOfWork
-from dvbaros.persistence.repositories import AuditEventRepository
 from dvbaros.persistence.research_transaction_composition import SQLiteResearchDomainUnitOfWork
 from dvbaros.persistence.ports import (
     DatasetRecordRepositoryPort, EvidenceRepositoryPort, MilestoneDependencyRepositoryPort,
@@ -32,11 +31,10 @@ from dvbaros.redaction import SafeMessageError,redact_sensitive_text
 
 def _reason(value:str)->str:return redact_sensitive_text(value).strip()[:200] or "not provided"
 
-def _record_event(tx, *, event_type:AuditEventType, actor_id:str, entity_type:str, entity_id:str, metadata:dict, occurred_at:datetime)->None:
-    tx.audit_events.append(AuditEvent(
-        id=str(uuid.uuid4()), occurred_at=occurred_at, event_type=event_type,
-        actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
-        entity_type=entity_type, entity_id=entity_id, metadata=metadata,
+def _record_event(tx, audit:AuditService, *, event_type:AuditEventType, actor_id:str, entity_type:str, entity_id:str, metadata:dict, occurred_at:datetime)->None:
+    tx.audit_events.append(audit.create_event(
+        event_type=event_type, actor_id=actor_id, entity_type=entity_type,
+        entity_id=entity_id, metadata=metadata, occurred_at=occurred_at,
     ))
 
 class MilestoneCompletionBlockedError(SafeMessageError):
@@ -46,20 +44,20 @@ class ResearchObjectiveService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,objectives:ResearchObjectiveRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._objectives=objectives;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
-        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,objectives=objectives,audit_events=AuditEventRepository(database))
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,objectives=objectives,audit_events=audit.repository)
     def create(self,*,project_id:str,title:str,description:str,success_criteria:list[str],actor_id:str)->ResearchObjective:
         item=ResearchObjective(id=self._id(),project_id=project_id,title=title,description=description,success_criteria=success_criteria,created_at=self._clock(),updated_at=self._clock())
         with self._transactions.transaction() as tx:
             tx.projects.get_or_raise(project_id)
             tx.objectives.add(item)
-            _record_event(tx,event_type=AuditEventType.RESEARCH_OBJECTIVE_CREATED,actor_id=actor_id,entity_type="research_objective",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
+            _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_OBJECTIVE_CREATED,actor_id=actor_id,entity_type="research_objective",entity_id=item.id,metadata={"project_id":project_id},occurred_at=self._clock())
         return item
 
 class ResearchQuestionService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
-        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,audit_events=AuditEventRepository(database))
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,audit_events=audit.repository)
     def create(self,*,project_id:str,question:str,rationale:str,actor_id:str,acceptance_criteria:list[str]|None=None)->ResearchQuestion:
         item=ResearchQuestion(id=self._id(),project_id=project_id,question=question,rationale=rationale,acceptance_criteria=acceptance_criteria or [],created_at=self._clock(),updated_at=self._clock())
         with self._transactions.transaction() as tx:
@@ -82,7 +80,7 @@ class ResearchMethodologyService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,methods:ResearchMethodologyRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._methods=methods;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
-        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,methodologies=methods,audit_events=AuditEventRepository(database))
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,methodologies=methods,audit_events=audit.repository)
     def create_version(self,*,project_id:str,title:str,approach:str,planned_methods:list[str],created_by:str,assumptions:list[str]|None=None,constraints:list[str]|None=None,extension_data:dict|None=None)->ResearchMethodologyVersion:
         with self._transactions.transaction() as tx:
             tx.projects.get_or_raise(project_id)
@@ -111,7 +109,7 @@ class ResearchMilestoneService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,milestones:ResearchMilestoneRepositoryPort,dependencies:MilestoneDependencyRepositoryPort,links:MilestoneTaskLinkRepositoryPort,tasks:TaskRepositoryPort,evidence:EvidenceRepositoryPort,approvals:ApprovalService,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._milestones=milestones;self._dependencies=dependencies;self._links=links;self._tasks=tasks;self._evidence=evidence;self._approvals=approvals;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
-        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,milestones=milestones,milestone_dependencies=dependencies,milestone_task_links=links,tasks=tasks,evidence=evidence,audit_events=AuditEventRepository(database))
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,milestones=milestones,milestone_dependencies=dependencies,milestone_task_links=links,tasks=tasks,evidence=evidence,audit_events=audit.repository)
     def create(self,*,project_id:str,title:str,description:str,actor_id:str,target_date=None,acceptance_criteria:list[str]|None=None,completion_evidence_required:bool=False)->ResearchMilestone:
         item=ResearchMilestone(id=self._id(),project_id=project_id,title=title,description=description,target_date=target_date,acceptance_criteria=acceptance_criteria or [],completion_evidence_required=completion_evidence_required,created_at=self._clock(),updated_at=self._clock())
         with self._transactions.transaction() as tx:
@@ -189,7 +187,7 @@ class ResearchTaskLinkService:
     def __init__(self,database:UnitOfWork,projects:ResearchProjectRepositoryPort,questions:ResearchQuestionRepositoryPort,tasks:TaskRepositoryPort,project_links:ProjectTaskLinkRepositoryPort,question_links:QuestionTaskLinkRepositoryPort,audit:AuditService,*,id_factory:Callable[[],str]|None=None,clock:Callable[[],datetime]|None=None):
         self._database=database;self._projects=projects;self._questions=questions;self._tasks=tasks;self._project_links=project_links;self._question_links=question_links;self._audit=audit
         self._id=id_factory or (lambda:str(uuid.uuid4()));self._clock=clock or utc_now
-        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,tasks=tasks,project_task_links=project_links,question_task_links=question_links,audit_events=AuditEventRepository(database))
+        self._transactions=SQLiteResearchDomainUnitOfWork(database,projects=projects,questions=questions,tasks=tasks,project_task_links=project_links,question_task_links=question_links,audit_events=audit.repository)
     def link_task_to_project(self,*,project_id:str,task_id:str,actor_id:str,relationship_type:str="supports",provenance:dict|None=None):
         from dvbaros.domain.research_project import ProjectTaskLink
         link=ProjectTaskLink(id=self._id(),project_id=project_id,task_id=task_id,relationship_type=relationship_type,created_at=self._clock(),created_by=actor_id,provenance=provenance or {})
