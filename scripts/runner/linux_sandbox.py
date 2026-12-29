@@ -103,6 +103,8 @@ def build_sandbox_command(
         "/",
         "/",
         "--tmpfs",
+        "/var/tmp",
+        "--dir",
         "/var/tmp/dvbaros-workspace",
         "--bind",
         str(workspace.resolve()),
