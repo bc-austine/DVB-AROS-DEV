@@ -13,6 +13,7 @@ from dvbaros.domain.experiment import TERMINAL_EXPERIMENT_STATUSES,ExperimentLif
 from dvbaros.domain.models import ExperimentResult,ExperimentSpecification,_to_utc,utc_now
 from dvbaros.persistence.database import Database
 from dvbaros.persistence.experiment_repository import ExperimentRepository
+from dvbaros.persistence.errors import ImmutableExperimentFieldError
 from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
 from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
 from dvbaros.services.audit_service import AuditService
@@ -80,6 +81,7 @@ class ExperimentRegistryService:
     def record_evidence(self,experiment_id:str,*,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
         with self._repository.transaction() as connection:
             record=self._repository.get_or_raise(experiment_id,connection=connection)
+            if record.archived_at is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
             if record.specification.status is ExperimentStatus.PLANNED or record.started_at is None:
                 raise ExperimentLifecycleError("pre-run evidence must be recorded separately; experiment execution has not started")
             existing=self._repository.get_result(experiment_id,connection=connection)
