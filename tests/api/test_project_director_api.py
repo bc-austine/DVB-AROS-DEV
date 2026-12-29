@@ -2,27 +2,34 @@ from fastapi.testclient import TestClient
 
 from dvbaros.api.app import create_app
 from dvbaros.domain.research_project import ResearchProject
+from dvbaros.persistence.database import Database
 from dvbaros.persistence.research_project_repository import ResearchProjectRepository
 
 
-def test_health_and_readiness():
-    with TestClient(create_app(database_path=":memory:")) as client:
+def test_health_and_readiness(tmp_path):
+    database_path = tmp_path / "api-health.db"
+    with TestClient(create_app(database_path=database_path)) as client:
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/ready").json() == {"status": "ready"}
 
 
-def test_project_list_and_detail_are_read_only():
-    app = create_app(database_path=":memory:")
-    with TestClient(app) as client:
-        repository = app.state.project_repository
-        repository.add(ResearchProject(
-            id="p-1",
-            title="Research project",
-            summary="A test project",
-            domain="general",
-            owner_id="director",
-            scope="Test scope",
-        ))
+def test_project_list_and_detail_are_read_only(tmp_path):
+    # Seed through a separate connection before TestClient starts the app.
+    # The application owns and uses its SQLite connection in its worker thread.
+    database_path = tmp_path / "api-projects.db"
+    seed_database = Database(database_path)
+    seed_database.initialize()
+    ResearchProjectRepository(seed_database).add(ResearchProject(
+        id="p-1",
+        title="Research project",
+        summary="A test project",
+        domain="general",
+        owner_id="director",
+        scope="Test scope",
+    ))
+    seed_database.close()
+
+    with TestClient(create_app(database_path=database_path)) as client:
         listed = client.get("/api/v1/projects")
         assert listed.status_code == 200
         assert listed.json()["returned"] == 1
@@ -36,7 +43,7 @@ def test_project_list_and_detail_are_read_only():
         assert missing.status_code == 404
 
 
-def test_invalid_status_is_rejected():
-    with TestClient(create_app(database_path=":memory:")) as client:
+def test_invalid_status_is_rejected(tmp_path):
+    with TestClient(create_app(database_path=tmp_path / "api-invalid-status.db")) as client:
         response = client.get("/api/v1/projects?status=not-a-status")
         assert response.status_code == 422
