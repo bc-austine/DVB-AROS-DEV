@@ -1,0 +1,49 @@
+"""Research project repository and governance service tests."""
+from datetime import datetime,timezone
+import pytest
+from dvbaros.domain.enums import GatedActionType,ResearchProjectStatus,AuditEventType
+from dvbaros.persistence.research_project_repository import ResearchProjectRepository
+from dvbaros.services.research_project_service import ResearchProjectService
+from dvbaros.services.approval_service import ApprovalDeniedError
+from conftest import TestOnlyPrincipal
+NOW=datetime(2026,12,29,12,0,tzinfo=timezone.utc)
+
+def _service(h):
+    return ResearchProjectService(h.database,ResearchProjectRepository(h.database),h.approvals,h.audit,id_factory=lambda:"project-1",clock=lambda:NOW)
+
+def _approved_request(h,action,ref):
+    request=h.approvals.create_request(action_type=action,action_reference=ref,requested_by="director",reason="approved test action")
+    h.approvals.record_decision(request_id=request.id,decision="approved",principal=TestOnlyPrincipal(),reason="test-only approval")
+    return request.id
+
+def test_project_creation_persists_and_audits(mvp_harness):
+    service=_service(mvp_harness)
+    project=service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Bounded",actor_id="director")
+    assert service.get(project.id)==project
+    assert mvp_harness.audit.list_recent(limit=1)[0].event_type is AuditEventType.RESEARCH_PROJECT_CREATED
+
+def test_activation_requires_matching_project_director_approval(mvp_harness):
+    service=_service(mvp_harness)
+    service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Bounded",actor_id="director")
+    with pytest.raises(ApprovalDeniedError):
+        service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
+    service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
+    request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_ACTIVATION,"project-1")
+    active=service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate",request_id=request)
+    assert active.status is ResearchProjectStatus.ACTIVE
+
+def test_scope_change_requires_approval_and_is_audited(mvp_harness):
+    service=_service(mvp_harness)
+    service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Old",actor_id="director")
+    request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_SCOPE_CHANGE,"project-1")
+    updated=service.change_scope("project-1","New",actor_id="director",reason="scope approved",request_id=request)
+    assert updated.scope=="New"
+    assert mvp_harness.audit.list_recent(limit=1)[0].event_type is AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED
+
+def test_repository_filtering_and_duplicate_rejection(mvp_harness):
+    from dvbaros.persistence.errors import DuplicateRecordError
+    service=_service(mvp_harness)
+    project=service.create(title="Study",summary="Summary",domain="computing",owner_id="director",scope="Bounded",actor_id="director")
+    repo=ResearchProjectRepository(mvp_harness.database)
+    assert repo.list(status=ResearchProjectStatus.DRAFT,owner_id="director")==[project]
+    with pytest.raises(DuplicateRecordError):repo.add(project)
