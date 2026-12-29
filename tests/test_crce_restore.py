@@ -2,11 +2,17 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
+from dvbaros.persistence.continuity_repository import CheckpointRepository
+from dvbaros.persistence.database import Database
+from dvbaros.services.checkpoint_snapshot import CheckpointSnapshotService
 from scripts.runner import crce_restore
+from scripts.runner.crce_restore import restore_latest_checkpoint
 
 
 TASK_ID = "task-123"
@@ -159,3 +165,198 @@ def test_parse_timestamp_requires_valid_timezone_aware_value(timestamp: object) 
 def test_parse_timestamp_normalises_utc() -> None:
     parsed = crce_restore._parse_timestamp("2026-12-29T11:00:00+01:00")
     assert parsed.isoformat() == "2026-12-29T10:00:00+00:00"
+
+BASE_BRANCH = "feat/phases-2-8-mvp-integration"
+
+
+def _git(cwd: Path, *args: str, input: bytes | None = None) -> bytes:
+    result = subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        input=input,
+        capture_output=True,
+        check=True,
+    )
+    return result.stdout.strip()
+
+
+def _make_real_checkpoint_repo(
+    tmp_path: Path,
+    *,
+    status: str = "partial",
+    tamper_patch_digest: bool = False,
+    include_agent_result: bool = True,
+):
+    bare = tmp_path / "remote.git"
+    seed = tmp_path / "seed"
+    _git(tmp_path, "init", "--bare", str(bare))
+    _git(tmp_path, "clone", str(bare), str(seed))
+    _git(seed, "config", "user.name", "DVB-AROS Test")
+    _git(seed, "config", "user.email", "test@example.invalid")
+    _git(seed, "checkout", "-b", BASE_BRANCH)
+    (seed / "src").mkdir()
+    (seed / "src" / "example.py").write_text('VALUE = "base"\\n', encoding="utf-8")
+    _git(seed, "add", "src/example.py")
+    _git(seed, "commit", "-m", "base")
+    base_commit = _git(seed, "rev-parse", "HEAD").decode().strip()
+    _git(seed, "push", "origin", f"HEAD:refs/heads/{BASE_BRANCH}")
+
+    execution_id = str(uuid.uuid4())
+    branch_name = f"aros/checkpoint/{TASK_SLUG}-abcdef12"
+    _git(seed, "checkout", "-b", branch_name)
+    (seed / "src" / "example.py").write_text('VALUE = "resumed"\\n', encoding="utf-8")
+    _git(seed, "add", "src/example.py")
+    _git(seed, "commit", "-m", "partial task change")
+    code_commit = _git(seed, "rev-parse", "HEAD").decode().strip()
+    patch = _git(seed, "diff", "--binary", base_commit, code_commit, "--", "src/example.py")
+    patch_digest = hashlib.sha256(patch).hexdigest()
+    stored_digest = (
+        ("0" if patch_digest[0] != "0" else "1") + patch_digest[1:]
+        if tamper_patch_digest
+        else patch_digest
+    )
+
+    checkpoint_dir = Path(".aros") / "checkpoints" / TASK_SLUG / execution_id
+    checkpoint_path = checkpoint_dir / "checkpoint.json"
+    bundle_path = checkpoint_dir / "crce-bundle.json"
+    changed_files = ["src/example.py"]
+    checkpoint_data = {
+        "schema_version": 1,
+        "task_id": TASK_ID,
+        "execution_id": execution_id,
+        "branch": branch_name,
+        "base_commit": base_commit,
+        "code_commit": code_commit,
+        "status": status,
+        "changed_files": changed_files,
+        "patch_sha256": stored_digest,
+        "patch_available": True,
+        "checkpoint_durable": True,
+        "published_at": datetime.now(timezone.utc).isoformat(),
+        "crce_bundle_reference": f"{branch_name}:{bundle_path.as_posix()}",
+    }
+    source_db = Database(":memory:")
+    bundle = CheckpointSnapshotService.create_bundle(
+        source_db,
+        task_id=TASK_ID,
+        job_id=execution_id,
+        code_commit=code_commit,
+        location=f"github:{crce_restore.REPOSITORY}:{branch_name}:{checkpoint_dir.as_posix()}",
+        summary="The task was partially completed and needs continuation.",
+        from_specialist_id="opencode",
+        to_specialist_id="technical_reviewer",
+        context_reference=f"{branch_name}:{checkpoint_path.as_posix()}",
+        metadata={
+            "execution_id": execution_id,
+            "status": status,
+            "patch_sha256": stored_digest,
+            "changed_files": changed_files,
+        },
+    )
+    source_db.close()
+
+    full_dir = seed / checkpoint_dir
+    full_dir.mkdir(parents=True)
+    (full_dir / "checkpoint.json").write_text(json.dumps(checkpoint_data), encoding="utf-8")
+    (full_dir / "crce-bundle.json").write_text(json.dumps(bundle), encoding="utf-8")
+    report = {
+        "task_id": TASK_ID,
+        "execution_id": execution_id,
+        "status": status,
+        "summary": "The task was partially completed and needs continuation.",
+        "blockers": ["One integration test remains."],
+        "tests_executed": ["pytest tests/unit"],
+    }
+    (full_dir / "execution-report.json").write_text(json.dumps(report), encoding="utf-8")
+    if include_agent_result:
+        agent_result = {
+            "status": status,
+            "summary": report["summary"],
+            "blockers": report["blockers"],
+            "tests_executed": report["tests_executed"],
+            "limitations": ["Windows smoke test pending."],
+        }
+        (full_dir / "agent-result.json").write_text(json.dumps(agent_result), encoding="utf-8")
+    (full_dir / "changes.patch").write_bytes(patch)
+    _git(seed, "add", str(checkpoint_dir))
+    _git(seed, "commit", "-m", "publish durable CRCE checkpoint")
+    branch_sha = _git(seed, "rev-parse", "HEAD").decode().strip()
+    _git(seed, "push", "origin", f"HEAD:refs/heads/{branch_name}")
+
+    workspace = tmp_path / "workspace"
+    _git(tmp_path, "clone", str(bare), str(workspace))
+    _git(workspace, "checkout", "-b", BASE_BRANCH, f"origin/{BASE_BRANCH}")
+    task_workspace = tmp_path / "task-worktree"
+    _git(workspace, "worktree", "add", "--detach", str(task_workspace), base_commit)
+    return {
+        "workspace": workspace,
+        "task_workspace": task_workspace,
+        "base_commit": base_commit,
+        "branch": branch_name,
+        "branch_sha": branch_sha,
+        "runtime_src": Path(__file__).resolve().parents[1] / "src",
+    }
+
+
+def _restore_real_checkpoint(repo, tmp_path: Path, **overrides):
+    values = {
+        "workspace": repo["workspace"],
+        "task_workspace": repo["task_workspace"],
+        "task_id": TASK_ID,
+        "task_slug": TASK_SLUG,
+        "base_commit": repo["base_commit"],
+        "allowed_paths": ("src/**", "tests/**"),
+        "max_files": 10,
+        "output_dir": tmp_path / "restore-output",
+        "runtime_src": repo["runtime_src"],
+        "branch_refs": ((f"refs/heads/{repo['branch']}", repo["branch_sha"]),),
+    }
+    values.update(overrides)
+    return restore_latest_checkpoint(**values)
+
+
+def test_restore_real_checkpoint_applies_patch_and_imports_crce(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path)
+    result = _restore_real_checkpoint(repo, tmp_path)
+
+    assert result.patch_applied is True
+    assert result.changed_files == ("src/example.py",)
+    assert (repo["task_workspace"] / "src/example.py").read_text(encoding="utf-8") == 'VALUE = "resumed"\\n'
+    assert result.restore_record_path.is_file()
+    assert "One integration test remains." in result.resume_context_path.read_text(encoding="utf-8")
+
+    database = Database(str(tmp_path / "restore-output" / "crce-restore.sqlite"))
+    restored = CheckpointRepository(database).get(result.checkpoint_id)
+    assert restored is not None
+    assert restored.status.value == "restored"
+    database.close()
+
+
+def test_restore_real_checkpoint_accepts_missing_agent_result(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path, include_agent_result=False)
+    result = _restore_real_checkpoint(repo, tmp_path)
+    assert result.patch_applied is True
+
+
+def test_restore_real_checkpoint_rejects_completed_checkpoint(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path, status="completed")
+    with pytest.raises(crce_restore.CRCERestoreError, match="No incomplete checkpoint"):
+        _restore_real_checkpoint(repo, tmp_path)
+
+
+def test_restore_real_checkpoint_rejects_base_mismatch(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path)
+    with pytest.raises(crce_restore.CRCERestoreError, match="exact DEV base commit"):
+        _restore_real_checkpoint(repo, tmp_path, base_commit="f" * 40)
+
+
+def test_restore_real_checkpoint_rejects_patch_digest_tampering(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path, tamper_patch_digest=True)
+    with pytest.raises(crce_restore.CRCERestoreError, match="digest does not match"):
+        _restore_real_checkpoint(repo, tmp_path)
+
+
+def test_restore_real_checkpoint_rejects_out_of_scope_changes(tmp_path: Path) -> None:
+    repo = _make_real_checkpoint_repo(tmp_path)
+    with pytest.raises(crce_restore.CRCERestoreError, match="file scope"):
+        _restore_real_checkpoint(repo, tmp_path, allowed_paths=("docs/**",))
