@@ -1,0 +1,97 @@
+"""Governed persistent experiment registry.
+
+Experiment execution is an approval-gated action. Every experiment binds to an
+immutable registered dataset version. Records are archived, never physically
+deleted, and evidence cannot be attached before an execution has started.
+"""
+from __future__ import annotations
+from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
+from dvbaros.domain.enums import AuditActorType,AuditEventType,ExperimentStatus,GatedActionType,VerificationStatus
+from dvbaros.domain.experiment import TERMINAL_EXPERIMENT_STATUSES,ExperimentLifecycleError,ExperimentRecord,validate_transition
+from dvbaros.domain.models import ExperimentResult,ExperimentSpecification,_to_utc,utc_now
+from dvbaros.persistence.database import Database
+from dvbaros.persistence.experiment_repository import ExperimentRepository
+from dvbaros.persistence.research_asset_repositories import DatasetVersionRepository
+from dvbaros.services.approval_service import ApprovalService,ApprovalDeniedError
+from dvbaros.services.audit_service import AuditService
+from dvbaros.redaction import redact_sensitive_text
+
+def _safe_reason(value:str)->str:
+    return redact_sensitive_text(value).strip()[:200] or "not provided"
+
+class ExperimentRegistryService:
+    """Create, retrieve, update, execute, evidence and archive experiment records."""
+    def __init__(self,database:Database,*,dataset_versions:DatasetVersionRepository,approvals:ApprovalService,audit:AuditService,clock=utc_now):
+        self._database=database;self._dataset_versions=dataset_versions;self._approvals=approvals;self._audit=audit;self._clock=clock
+        self._repository=ExperimentRepository(database)
+        ExperimentRepository.ensure_schema(database)
+    @property
+    def repository(self)->ExperimentRepository:return self._repository
+    def _now(self)->datetime:return _to_utc(self._clock())
+    def _validate_dataset_binding(self,specification:ExperimentSpecification)->None:
+        if not specification.dataset_version_id:
+            raise ExperimentLifecycleError("experiment must bind to a registered immutable dataset version")
+        dataset=self._dataset_versions.get_or_raise(specification.dataset_version_id)
+        if specification.dataset_reference!=dataset.dataset_id or specification.dataset_version!=dataset.version or specification.dataset_hash!=dataset.manifest_digest:
+            raise ExperimentLifecycleError("experiment dataset reference, version and digest must match its registered dataset version")
+    def create(self,specification:ExperimentSpecification,*,actor_id:str)->ExperimentRecord:
+        if specification.status is not ExperimentStatus.PLANNED:
+            raise ExperimentLifecycleError("a new experiment must start in the planned state")
+        self._validate_dataset_binding(specification)
+        record=ExperimentRecord(specification=specification,updated_at=specification.created_at)
+        with self._database.transaction() as connection:
+            self._repository.add(record,connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_CREATED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=specification.id,metadata={"dataset_version_id":specification.dataset_version_id},connection=connection)
+        return record
+    def get(self,experiment_id:str)->ExperimentRecord|None:return self._repository.get(experiment_id)
+    def get_or_raise(self,experiment_id:str)->ExperimentRecord:return self._repository.get_or_raise(experiment_id)
+    def list(self,*,status:ExperimentStatus|str|None=None,dataset_reference:str|None=None,dataset_version:str|None=None,environment_id:str|None=None,limit:int=100,offset:int=0)->list[ExperimentRecord]:
+        return self._repository.list(status=status,dataset_reference=dataset_reference,dataset_version=dataset_version,environment_id=environment_id,limit=limit,offset=offset)
+    def update(self,record:ExperimentRecord)->ExperimentRecord:
+        self._validate_dataset_binding(record.specification)
+        return self._repository.update(record)
+    def _upsert_result(self,record:ExperimentRecord,*,metrics:dict[str,int|float|str]|None,evidence_locations:Sequence[str]|None,metadata:dict[str,Any]|None,verification_status:VerificationStatus,verified_by:str|None,created_at:datetime,connection)->ExperimentResult:
+        if record.started_at is None:raise ExperimentLifecycleError("an experiment result requires an actual execution start")
+        existing=self._repository.get_result(record.specification.id,connection=connection)
+        if existing is None:
+            result=ExperimentResult(id=f"{record.specification.id}-result",experiment_id=record.specification.id,status=record.specification.status,metrics=metrics or {},evidence_locations=list(evidence_locations or []),started_at=record.started_at,ended_at=record.ended_at,verification_status=verification_status,verified_by=verified_by,created_at=created_at,metadata=metadata or {})
+            return self._repository.add_result(result,connection=connection)
+        updated=existing.model_copy(update={"status":record.specification.status,"metrics":existing.metrics if metrics is None else metrics,"evidence_locations":existing.evidence_locations if evidence_locations is None else list(evidence_locations),"ended_at":record.ended_at,"verification_status":verification_status,"verified_by":verified_by,"metadata":existing.metadata if metadata is None else metadata})
+        self._repository.update_result(updated,connection=connection)
+        return updated
+    def transition(self,experiment_id:str,target:ExperimentStatus,*,actor_id:str,reason:str,request_id:str|None=None,metrics:dict[str,int|float|str]|None=None,evidence_locations:Sequence[str]|None=None,metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentRecord:
+        if target is ExperimentStatus.RUNNING:
+            if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id):
+                raise ApprovalDeniedError("experiment execution requires a matching recorded approval")
+        with self._repository.transaction() as connection:
+            current=self._repository.get_or_raise(experiment_id,connection=connection)
+            validate_transition(current.specification.status,target)
+            now=self._now();started=current.started_at;ended=current.ended_at
+            if target is ExperimentStatus.RUNNING and started is None:started=now
+            if target in TERMINAL_EXPERIMENT_STATUSES and ended is None:ended=now
+            self._repository.update_status(experiment_id,target,updated_at=now,started_at=started,ended_at=ended,connection=connection)
+            updated=self._repository.get_or_raise(experiment_id,connection=connection)
+            if updated.started_at is not None:
+                self._upsert_result(updated,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=now,connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_TRANSITIONED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"from_status":current.specification.status.value,"to_status":target.value,"reason":_safe_reason(reason),"approval_request_id":request_id if target is ExperimentStatus.RUNNING else None},connection=connection)
+            return self._repository.get_or_raise(experiment_id,connection=connection)
+    def record_evidence(self,experiment_id:str,*,metrics:dict[str,int|float|str],evidence_locations:Sequence[str]=(),metadata:dict[str,Any]|None=None,verification_status:VerificationStatus=VerificationStatus.NOT_REVIEWED,verified_by:str|None=None)->ExperimentResult:
+        with self._repository.transaction() as connection:
+            record=self._repository.get_or_raise(experiment_id,connection=connection)
+            if record.specification.status is ExperimentStatus.PLANNED or record.started_at is None:
+                raise ExperimentLifecycleError("pre-run evidence must be recorded separately; experiment execution has not started")
+            existing=self._repository.get_result(experiment_id,connection=connection)
+            if existing is None:raise ExperimentLifecycleError("experiment result record is missing")
+            result=self._upsert_result(record,metrics=metrics,evidence_locations=evidence_locations,metadata=metadata,verification_status=verification_status,verified_by=verified_by,created_at=existing.created_at,connection=connection)
+            if metadata:
+                evidence_metadata=dict(record.evidence_metadata);evidence_metadata.update(metadata)
+                self._repository.update_evidence_metadata(experiment_id,evidence_metadata,connection=connection)
+            return result
+    def archive(self,experiment_id:str,*,actor_id:str,reason:str)->ExperimentRecord:
+        now=self._now();safe_reason=_safe_reason(reason)
+        with self._database.transaction() as connection:
+            record=self._repository.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason,connection=connection)
+            self._audit.record(event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,actor_type=AuditActorType.UNKNOWN,entity_type="experiment",entity_id=experiment_id,metadata={"reason":safe_reason},connection=connection)
+            return self._repository.get_or_raise(experiment_id,connection=connection)
