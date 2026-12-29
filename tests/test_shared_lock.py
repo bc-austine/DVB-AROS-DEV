@@ -117,6 +117,8 @@ def test_acquire_released_lock_race_fails_closed(
     monkeypatch.setattr(shared_lock, "_create_lock_commit", lambda repo, parent, record: NEXT_SHA)
 
     def fail_patch(repo, method, endpoint, payload=None):
+        if method == "GET":
+            return {"object": {"sha": BASE_SHA}}
         raise SharedLockError("non-fast-forward")
 
     monkeypatch.setattr(shared_lock, "_gh", fail_patch)
