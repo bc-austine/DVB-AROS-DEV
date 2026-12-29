@@ -29,7 +29,7 @@ class ResearchProjectService:
         with self._transactions.transaction() as tx:
             tx.projects.add(project)
             tx.audit_events.append(AuditEvent(
-                id=self._id_factory(), occurred_at=self._clock(),
+                id=str(uuid.uuid4()), occurred_at=self._clock(),
                 event_type=AuditEventType.RESEARCH_PROJECT_CREATED,
                 actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
                 entity_type="research_project", entity_id=project.id,
@@ -56,7 +56,7 @@ class ResearchProjectService:
             updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
             tx.projects.update_lifecycle(updated)
             tx.audit_events.append(AuditEvent(
-                id=self._id_factory(), occurred_at=self._clock(),
+                id=str(uuid.uuid4()), occurred_at=self._clock(),
                 event_type=AuditEventType.RESEARCH_PROJECT_TRANSITIONED,
                 actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
                 entity_type="research_project", entity_id=project_id,
@@ -72,7 +72,7 @@ class ResearchProjectService:
             updated=ResearchProject.model_validate({**project.model_dump(),"scope":new_scope,"updated_at":self._clock()})
             tx.projects.update_governed(updated)
             tx.audit_events.append(AuditEvent(
-                id=self._id_factory(), occurred_at=self._clock(),
+                id=str(uuid.uuid4()), occurred_at=self._clock(),
                 event_type=AuditEventType.RESEARCH_PROJECT_SCOPE_CHANGED,
                 actor_id=actor_id, actor_type=AuditActorType.UNKNOWN,
                 entity_type="research_project", entity_id=project_id,
