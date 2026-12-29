@@ -39,7 +39,7 @@ No runtime tests were added or claimed because this PR is documentation-only. Th
 
 ## Test Results
 
-CI validation for this documentation-only branch is pending. The parent branch's latest PR workflow run 52624409408 passed all three Python versions and PR completion-report validation.
+PR workflow run 52624695219 passed on Python 3.11, 3.12 and 3.13 with 310 tests passing per version; PR completion-report validation passed. Each Python test job emitted one warning, with no test failures.
 
 ## Static Analysis and Quality Checks
 
@@ -52,7 +52,7 @@ No credentials, secrets, endpoints, dependencies, runtime code or configuration 
 ## CI/CD Evidence
 
 - Parent PR #49 workflow run 52624409408: Python 3.11, 3.12 and 3.13 passed with 310 tests per version; PR completion-report validation passed.
-- PR #50 branch workflow validation: pending.
+- PR #50 workflow run 52624695219: all Python versions passed; PR completion-report validation passed.
 
 ## Known Limitations
 
