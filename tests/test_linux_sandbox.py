@@ -122,6 +122,13 @@ def test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts(
     if not bwrap:
         pytest.skip("bubblewrap is not installed")
 
+    # setup-python prepends its dynamically linked interpreter under /opt.
+    # The sandbox intentionally hides /opt, so use Ubuntu's system interpreter
+    # for this namespace probe; the test is about mount isolation, not Python.
+    system_python = Path("/usr/bin/python3")
+    if not system_python.is_file():
+        pytest.skip("system Python is unavailable for the bubblewrap probe")
+
     host_sentinel = Path.home() / ".dvbaros-host-home-sentinel"
     workspace = tmp_path / "workspace"
     isolated_home = tmp_path / "isolated-home"
@@ -143,7 +150,7 @@ def test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts(
             workspace=workspace,
             isolated_home=isolated_home,
             bwrap_path=bwrap,
-            opencode_path=shutil.which("python3"),
+            opencode_path=str(system_python),
         )
         result = subprocess.run(
             command,
