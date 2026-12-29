@@ -80,6 +80,8 @@ jobs:
           BASE_BRANCH: ${{ inputs.base_ref }}
         run: |
           set -euo pipefail
+          [[ "$GITHUB_REF_NAME" == "$BASE_BRANCH" ]] || { echo "Dispatch the workflow from the authorised base branch."; exit 2; }
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "Workflow bootstrap checkout is not pinned to the dispatch SHA."; exit 2; }
           python scripts/runner/shared_lock.py acquire --repo "${GITHUB_REPOSITORY}" --task-id "$TASK_ID" --base-branch "$BASE_BRANCH"
 
   agent:
@@ -107,13 +109,15 @@ jobs:
         with:
           ref: ${{ inputs.base_ref }}
           persist-credentials: false
-      - name: Verify shared lock ownership before agent execution
+      - name: Verify runtime commit and shared lock before agent execution
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
         shell: bash
         run: |
           set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]] || { echo "Agent checkout differs from the workflow's pinned runtime commit."; exit 1; }
           current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
           [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing agent execution."; exit 1; }
 
@@ -217,13 +221,15 @@ jobs:
       checkpoint_path: ${{ steps.publish.outputs.checkpoint_path }}
       crce_bundle_path: ${{ steps.publish.outputs.crce_bundle_path }}
     steps:
-      - name: Verify shared lock ownership before publisher checkout
+      - name: Verify runtime commit and shared lock before publisher checkout
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
         shell: bash
         run: |
           set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]] || { echo "Publisher checkout differs from the workflow's pinned runtime commit."; exit 1; }
           current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
           [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing publication."; exit 1; }
       - name: Check out authorised base branch
