@@ -414,6 +414,27 @@ def main() -> int:
     checkpoint_data["published_at"] = datetime.now(timezone.utc).isoformat()
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    restore_record_path = artifact_dir / "crce-restore.json"
+    if restore_record_path.is_file():
+        try:
+            restore_record = json.loads(restore_record_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit("CRCE restore record is unreadable; refusing publication.") from exc
+        if (
+            not isinstance(restore_record, dict)
+            or restore_record.get("schema_version") != 1
+            or restore_record.get("status") != "restored"
+            or restore_record.get("task_id") != args.task_id
+            or restore_record.get("base_commit") != checkpoint_data.get("base_commit")
+            or not restore_record.get("checkpoint_id")
+            or not restore_record.get("source_code_commit")
+        ):
+            raise SystemExit("CRCE restore record identity is invalid; refusing publication.")
+        restore_relative = checkpoint_dir / "restore-record.json"
+        checkpoint_data["restored_from_checkpoint_id"] = restore_record["checkpoint_id"]
+        checkpoint_data["restore_reference"] = f"{branch}:{restore_relative.as_posix()}"
+        shutil.copyfile(restore_record_path, restore_relative)
+
     write_json(report_rel, report_data)
     write_json(checkpoint_rel, checkpoint_data)
     if agent_result_path.is_file():
@@ -435,6 +456,8 @@ def main() -> int:
         "opencode_event_count": report.opencode_event_count,
         "opencode_tool_call_count": report.opencode_tool_call_count,
         "github_run_id": report.github_run_id,
+        "restored_from_checkpoint_id": checkpoint_data.get("restored_from_checkpoint_id"),
+        "restore_reference": checkpoint_data.get("restore_reference"),
     }
     crce_bundle = CheckpointSnapshotService.create_bundle(
         Database(":memory:"),
