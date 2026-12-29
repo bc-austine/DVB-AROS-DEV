@@ -155,7 +155,7 @@ No local Python test command or workstation smoke test was performed. All test e
 
 ## Test Results
 
-The earlier full repository suite contained 225 tests, all of which passed on Python 3.11, 3.12 and 3.13 in run 52510272091. CRCE restore regression tests have since been added; their updated result will be recorded after the current CI run passes.
+The expanded repository suite contains 244 tests. All 244 passed on Python 3.11, 3.12 and 3.13 in PR-triggered run 52512524348 (commit ed01d5b5b076274594057058fe6e5eb2f9cb28a5). This includes the CRCE restore integration and tamper-detection tests.
 
 The test matrix covers shared-lock contention and compare-and-swap behaviour, owner verification, local OS-lock exclusion, isolated-home path containment, symlink rejection, byte-exact runtime source pinning, publisher credential boundaries, local-versus-Actions report identity, interruption handling and process-tree termination.
 
@@ -199,7 +199,7 @@ The push-triggered CI run 52510564036 passed report validation, all 225 tests on
 - The GitHub Actions shared-lock workflow has not been manually dispatched. Live GitHub API lock acquisition/release and end-to-end workflow behaviour remain unverified.
 - The local OS lock and process scan have been tested in Linux CI only. Windows and macOS execution remain unverified.
 - If the coordinator process itself is forcibly terminated or the workstation loses power, a local fallback file may not be written. The coordinator handles child failure and interruption while it remains alive, but an independent local supervisor is still outstanding.
-- CRCE restoration is implemented behind the explicit `--resume` option. Under both locks, the coordinator discovers only durable incomplete checkpoints for the exact task and base commit, validates branch ancestry and bundle/report identity, verifies the patch digest and allowed paths, applies the patch to the isolated task worktree, imports the CRCE bundle through `CheckpointSnapshotService.restore_bundle`, and supplies a resume-context file to the agent. Dedicated restore regression tests have been added; their CI result is pending.
+- CRCE restoration is implemented behind the explicit `--resume` option. Under both locks, the coordinator discovers only durable incomplete checkpoints for the exact task and base commit, validates branch ancestry and bundle/report identity, verifies the patch digest and allowed paths, applies the patch to the isolated task worktree, imports the CRCE bundle through `CheckpointSnapshotService.restore_bundle`, and supplies a resume-context file to the agent. Dedicated integration and tamper-detection tests passed in the 244-test matrix.
 - No controlled workstation smoke test has been performed.
 - The local runner requires the workstation checkout to be clean and exactly at the fetched remote MVP base commit. It does not auto-stash, reset, merge or pull the user's checkout.
 
@@ -219,7 +219,7 @@ This implementation remains within the existing PR #40. It does not port PR #3 w
 
 ## Handover and Recommended Next Steps
 
-1. Complete the CRCE restore and independent local fallback/supervisor work.
+1. Complete the independent local fallback/supervisor work.
 2. Add Windows and macOS CI coverage for local locking, process detection and process-tree termination.
 3. Validate the shared-lock workflow through a controlled Actions dispatch only after explicit Project Director approval.
 4. Once remote implementation and CI are complete, request a controlled HP workstation smoke test with explicit approval.
@@ -228,4 +228,4 @@ This implementation remains within the existing PR #40. It does not port PR #3 w
 ## Approval Required
 
 PR #40 remains a draft proposal for independent review. It must not be approved or merged without explicit Project Director authorisation. Local OpenCode execution remains inactive. No release, deployment, PROD operation or DEV-to-PROD promotion occurred.
-\n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with nine deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps and UTC normalisation. CI validation is pending for this follow-up commit.\n
+\n\n## CRCE Restore Regression Tests (Follow-up)\n\nAdded `tests/test_crce_restore.py` with integration and deterministic cases covering task-scoped checkpoint branch selection, valid durable checkpoint acceptance, patch digest tampering, CRCE bundle identity mismatch, timezone-aware publication timestamps, UTC normalisation, CRCE database import and rejection of invalid or out-of-scope restore data. The expanded suite passed all 244 tests on Python 3.11, 3.12 and 3.13 in run 52512524348.\n
