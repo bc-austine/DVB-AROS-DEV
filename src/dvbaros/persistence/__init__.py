@@ -6,6 +6,10 @@ from dvbaros.persistence.continuity_repository import (
 )
 from dvbaros.persistence.contracts import PersistenceCursor, PersistenceRow, PersistenceSession, UnitOfWork
 from dvbaros.persistence.database import Database, SCHEMA_VERSION
+from dvbaros.persistence.research_transaction_composition import (
+    ResearchDomainTransaction,
+    SQLiteResearchDomainUnitOfWork,
+)
 from dvbaros.persistence.transaction_composition import (
     PersistenceTransaction,
     SQLiteProjectAuditUnitOfWork,
@@ -84,6 +88,8 @@ __all__ = [
     "PersistenceSession",
     "PersistenceTransaction",
     "SQLiteProjectAuditUnitOfWork",
+    "ResearchDomainTransaction",
+    "SQLiteResearchDomainUnitOfWork",
     "ResearchProjectRepositoryPort",
     "RecordNotFoundError",
     "SCHEMA_VERSION",
