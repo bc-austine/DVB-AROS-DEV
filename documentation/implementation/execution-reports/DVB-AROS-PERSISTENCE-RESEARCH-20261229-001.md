@@ -41,7 +41,12 @@ The Project Director authorised continuation of persistence portability implemen
 
 New runtime structural conformance tests cover the research asset repositories, specialist and continuity repositories, and experiment repository. The existing unit-of-work and core task/governance repository conformance tests remain.
 
-Fresh GitHub Actions validation for this branch is pending at report creation. Earlier PR #48 workflows passed 307 tests on Python 3.11, 3.12 and 3.13, but those runs do not validate this branch. No local workstation tests are claimed.
+Fresh GitHub Actions validation passed on the PR branch head 5a83a03ce6994322031cb8787eaeaccda2317d43:
+- Push workflow run 52624234773: Python 3.11, 3.12 and 3.13 each passed with 310 tests.
+- Pull-request workflow run 52624250507: Python 3.11, 3.12 and 3.13 each passed with 310 tests; PR completion-report validation passed.
+- Source compilation, tracked-secret/local-database check and OpenCode workflow YAML validation passed.
+- Each Python job reported one warning; no test failures were reported.
+- No local workstation tests are claimed.
 
 ## Known limitations
 
@@ -49,7 +54,7 @@ SQLite remains the only persistence adapter. Repository implementations still co
 
 ## Failure diagnostics
 
-No fresh CI result is yet available for this branch. Earlier green PR #48 workflows do not validate this branch. Any failure must be diagnosed from the exact failing job and logs, repaired on this branch, and reflected in this report before the slice is described as validated.
+Both fresh branch workflows completed successfully. No failed jobs were reported. The single warning in each Python test job is retained in the CI output; the tests passed.
 
 ## Governance and production impact
 
