@@ -8,6 +8,7 @@ from dvbaros.services.execution_reporting import build_execution_report
 from scripts.runner.publish_execution import (
     configure_trusted_git_environment,
     fallback_execution_status,
+    validate_restore_record,
     execution_environment_label,
     execution_run_reference,
 )
@@ -72,3 +73,39 @@ def test_publisher_fallback_preserves_interrupted_outcome() -> None:
     assert fallback_execution_status("failure", "interrupted") is ExecutionStatus.INTERRUPTED
     assert fallback_execution_status("cancelled", "") is ExecutionStatus.INTERRUPTED
     assert fallback_execution_status("failure", "") is ExecutionStatus.FAILED
+
+def test_publisher_accepts_restore_record_only_for_same_task_and_base() -> None:
+    record = {
+        "schema_version": 1,
+        "status": "restored",
+        "task_id": "task-123",
+        "checkpoint_id": "checkpoint-123",
+        "source_branch": "aros/checkpoint/task-123-abcdef12",
+        "source_code_commit": "a" * 40,
+        "base_commit": "b" * 40,
+        "changed_files": ["src/example.py"],
+    }
+    assert validate_restore_record(
+        record,
+        task_id="task-123",
+        base_commit="b" * 40,
+    ) == record
+
+
+def test_publisher_rejects_restore_record_from_another_task_or_branch() -> None:
+    record = {
+        "schema_version": 1,
+        "status": "restored",
+        "task_id": "task-123",
+        "checkpoint_id": "checkpoint-123",
+        "source_branch": "aros/checkpoint/another-task-abcdef12",
+        "source_code_commit": "a" * 40,
+        "base_commit": "b" * 40,
+        "changed_files": ["src/example.py"],
+    }
+    with pytest.raises(ValueError, match="provenance"):
+        validate_restore_record(
+            record,
+            task_id="task-123",
+            base_commit="b" * 40,
+        )
