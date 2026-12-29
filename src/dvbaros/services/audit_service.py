@@ -17,7 +17,7 @@ class AuditService:
     def __init__(
         self,
         database: Database,
-        repository: AuditEventRepository | None = None,
+        repository: AuditEventRepositoryPort | None = None,
         *,
         id_factory: Callable[[], str] | None = None,
         clock: Callable[[], datetime] | None = None,
@@ -28,7 +28,7 @@ class AuditService:
         self._clock = clock or utc_now
 
     def append(
-        self, event: AuditEvent, *, connection: sqlite3.Connection | None = None
+        self, event: AuditEvent, *, connection: PersistenceSession | None = None
     ) -> AuditEvent:
         """Append an event, optionally inside a caller-owned unit of work."""
         return self._repository.append(event, connection=connection)
