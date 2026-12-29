@@ -16,7 +16,7 @@ def test_manifest_canonicalisation_ignores_object_insertion_order_and_digest_fie
 def test_manifest_canonicalisation_uses_utf16_key_order_and_ecmascript_number_format():
     value={"\U0001f600":"emoji","\ue000":"private-use","small":1e-7,"threshold":1e-6,"large":1e21,"whole":1.0}
     canonical=canonical_manifest_json(value)
-    assert canonical.index('"\ue000"')<canonical.index('"\U0001f600"')
+    assert canonical.index('"\U0001f600"')<canonical.index('"\ue000"')
     assert '"small":1e-7' in canonical
     assert '"threshold":0.000001' in canonical
     assert '"large":1e+21' in canonical
