@@ -116,6 +116,51 @@ jobs:
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Exercise real bubblewrap namespace
         run: python -m pytest -q tests/test_linux_sandbox.py::test_real_bubblewrap_namespace_hides_host_home_and_limits_writable_mounts
+      - name: Set up Node.js for pinned OpenCode runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned OpenCode CLI
+        run: npm install --global @opencode/cli@2.7.0
+      - name: Launch actual OpenCode binary inside bubblewrap
+        shell: bash
+        run: |
+          python - <<'PY'
+          import shutil
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          from scripts.runner.linux_sandbox import build_sandbox_command
+
+          executable = shutil.which("opencode")
+          if not executable:
+              raise SystemExit("Pinned OpenCode executable was not found.")
+          with tempfile.TemporaryDirectory(prefix="aros-bwrap-opencode-") as root:
+              root_path = Path(root)
+              workspace = root_path / "workspace"
+              isolated_home = root_path / "isolated-home"
+              workspace.mkdir()
+              isolated_home.mkdir()
+              command = build_sandbox_command(
+                  [executable, "--version"],
+                  workspace=workspace,
+                  isolated_home=isolated_home,
+                  opencode_path=executable,
+              )
+              result = subprocess.run(
+                  command,
+                  capture_output=True,
+                  text=True,
+                  timeout=30,
+                  check=False,
+              )
+              if result.returncode:
+                  raise SystemExit(result.stderr or result.stdout or "Sandboxed OpenCode failed.")
+              print(result.stdout.strip())
+              if "2.7.0" not in result.stdout:
+                  raise SystemExit("Sandboxed OpenCode version did not match 2.7.0.")
+          PY
 
   runner-platform:
     name: Local runner platform tests (${{ matrix.os }})
