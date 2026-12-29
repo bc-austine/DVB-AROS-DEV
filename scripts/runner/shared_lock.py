@@ -25,7 +25,7 @@ REPOSITORY = "bc-austine/DVB-AROS-DEV"
 LOCK_REF = "heads/aros-coordination/opencode-active"
 LOCK_PATH = ".aros-coordination/lock.json"
 LOCK_REF_API_PATH = f"git/ref/{quote(LOCK_REF, safe='')}"
-ALLOWED_BASE_REFS = frozenset({"main", "feat/phases-2-8-mvp-integration"})
+ALLOWED_BASE_REFS = frozenset({"feat/phases-2-8-mvp-integration"})
 _TASK_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
@@ -316,6 +316,8 @@ def main() -> int:
     release = subparsers.add_parser("release")
     release.add_argument("--repo", default=REPOSITORY)
     release.add_argument("--owner-id", required=True)
+    release.add_argument("--task-id", required=True)
+    release.add_argument("--base-branch", required=True)
     release.add_argument("--lock-sha", required=True)
 
     recover = subparsers.add_parser("recover")
@@ -343,7 +345,7 @@ def main() -> int:
         print("Shared DEV execution lock ownership verified.")
         return 0
     if args.command == "release":
-        lease = GlobalLease(args.repo, args.owner_id, "workflow-release", "main", current_sha=args.lock_sha)
+        lease = GlobalLease(args.repo, args.owner_id, args.task_id, args.base_branch, current_sha=args.lock_sha)
         lease.release()
         print("Shared DEV execution lock released.")
         return 0
