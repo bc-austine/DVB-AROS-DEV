@@ -85,7 +85,8 @@ class ResearchMethodologyService:
         if target is MethodologyReviewStatus.APPROVED:
             if not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id):
                 raise ApprovalDeniedError("methodology approval requires a matching recorded approval")
-        updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock(),"reviewed_by":reviewer_id,"created_at":current.created_at})
+        reviewed=target in {MethodologyReviewStatus.APPROVED,MethodologyReviewStatus.REVISION_REQUIRED,MethodologyReviewStatus.SUPERSEDED}
+        updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
         with self._database.transaction() as c:
             self._methods.update(updated,connection=c)
             self._audit.record(event_type=AuditEventType.RESEARCH_METHODOLOGY_REVIEWED,actor_id=reviewer_id,actor_type=AuditActorType.UNKNOWN,entity_type="research_methodology_version",entity_id=methodology_id,metadata={"from_status":current.review_status.value,"to_status":target.value,"reason":_reason(reason)},connection=c)
@@ -145,7 +146,7 @@ class ResearchMilestoneService:
         if not transition_allowed(MILESTONE_TRANSITIONS,current.status,target):raise ValueError("invalid milestone transition")
         blockers=self._completion_blockers(current,evidence_reference) if target is ResearchMilestoneStatus.COMPLETED else []
         if blockers:
-            if not exception_reason or not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id):
+            if not exception_reason or _reason(exception_reason) == "not provided" or not request_id or not self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id):
                 raise MilestoneCompletionBlockedError("milestone completion conditions are not satisfied")
         completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
         updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
