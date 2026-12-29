@@ -402,7 +402,6 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
     publisher_worktree: Path | None = None
     base_commit: str | None = None
     preserve_worktrees = False
-    published = False
 
     local_lock = LocalProcessLock(lock_path)
     lease = GlobalLease(REPOSITORY, execution_id, args.task_id, args.base_branch)
@@ -597,7 +596,6 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                     "Trusted publisher failed; local evidence and worktrees were preserved."
                 )
 
-            published = True
             for worktree in (task_worktree, publisher_worktree, runtime_worktree):
                 _remove_worktree(workspace, worktree)
             return 0 if agent_exit == 0 else 1
@@ -625,7 +623,7 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
         finally:
             try:
                 lease.release()
-            except SharedLockError:
+            except SharedLockError as exc:
                 if output_dir is not None:
                     write_local_fallback(
                         output_dir,
@@ -636,8 +634,11 @@ def run_local(args: argparse.Namespace, workspace: Path, allowed_paths: tuple[st
                         base_commit=base_commit,
                     )
                 preserve_worktrees = True
+                raise LocalRunnerError(
+                    "Shared lock release could not be confirmed; local worktrees were preserved."
+                ) from exc
     finally:
-        if published or not preserve_worktrees:
+        if not preserve_worktrees:
             for worktree in (task_worktree, publisher_worktree, runtime_worktree):
                 _remove_worktree(workspace, worktree)
         local_lock.release()
