@@ -244,6 +244,8 @@ class AuditEventType(StrEnum):
     EXPERIMENT_CREATED = "experiment.created"
     EXPERIMENT_TRANSITIONED = "experiment.transitioned"
     EXPERIMENT_ARCHIVED = "experiment.archived"
+    EXPERIMENT_UPDATED = "experiment.updated"
+    EXPERIMENT_EVIDENCE_RECORDED = "experiment.evidence_recorded"
 
 
 class ResearchProjectStatus(StrEnum):
