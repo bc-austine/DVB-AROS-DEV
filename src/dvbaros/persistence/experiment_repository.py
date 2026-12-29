@@ -223,6 +223,8 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
             if row is None:
                 raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
             persisted = self._params(self._model(row))
+            if persisted["archived_at"] is not None:
+                raise ImmutableExperimentFieldError("archived experiments are immutable")
             proposed = self._params(record)
             if any(
                 persisted[column] != proposed[column]
@@ -299,6 +301,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
             row=active.execute("SELECT * FROM experiment_records WHERE id = ?",(experiment_id,)).fetchone()
             if row is None:raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
             current=self._model(row)
+            if current.archived_at is not None:raise ImmutableExperimentFieldError("archived experiments are immutable")
             validated=ExperimentRecord(specification=current.specification,updated_at=current.updated_at,started_at=current.started_at,ended_at=current.ended_at,evidence_metadata=evidence_metadata,archived_at=current.archived_at,archived_by=current.archived_by,archive_reason=current.archive_reason)
             active.execute("UPDATE experiment_records SET evidence_metadata = ? WHERE id = ?",(_json(validated.evidence_metadata),experiment_id))
 
@@ -308,6 +311,7 @@ class ExperimentRepository(BaseRepository[ExperimentRecord]):
             row=active.execute("SELECT * FROM experiment_records WHERE id = ?",(experiment_id,)).fetchone()
             if row is None:raise RecordNotFoundError(f"experiment {experiment_id!r} not found")
             current=self._model(row)
+            if current.archived_at is not None:raise ImmutableExperimentFieldError("experiment is already archived")
             updated=ExperimentRecord(specification=current.specification,updated_at=current.updated_at,started_at=current.started_at,ended_at=current.ended_at,evidence_metadata=current.evidence_metadata,archived_at=archived_at,archived_by=archived_by,archive_reason=archive_reason)
             active.execute("UPDATE experiment_records SET archived_at=?,archived_by=?,archive_reason=? WHERE id=?",( _utc_text(archived_at),archived_by,archive_reason,experiment_id))
             return updated
