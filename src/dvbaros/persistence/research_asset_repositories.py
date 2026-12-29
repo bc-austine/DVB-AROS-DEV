@@ -99,6 +99,10 @@ class ResearchMilestoneRepository(_JsonEntityRepository[ResearchMilestone]):
     def update(self,record:ResearchMilestone,*,connection:sqlite3.Connection|None=None)->ResearchMilestone:
         current=self.get_or_raise(record.id,connection=connection)
         if current.status is not record.status:raise ValueError("milestone lifecycle changes must use ResearchMilestoneService.transition")
+        if current.completed_at!=record.completed_at or current.completion_evidence_reference!=record.completion_evidence_reference:
+            raise ValueError("milestone completion history must be changed through ResearchMilestoneService.transition")
+        if current.project_id!=record.project_id or current.created_at!=record.created_at:
+            raise ValueError("milestone identity and ownership are immutable")
         return super().update(record,connection=connection)
     def _update_lifecycle(self,record:ResearchMilestone,*,connection:sqlite3.Connection)->ResearchMilestone:
         return super().update(record,connection=connection)

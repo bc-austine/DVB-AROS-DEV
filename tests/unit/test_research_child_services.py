@@ -87,6 +87,10 @@ def test_milestone_dependencies_cycle_and_required_task_completion(mvp_harness):
     assert event.metadata["previous_completed_at"]==completed.completed_at.isoformat()
     assert event.metadata["previous_completion_evidence_reference"]=="evidence-verified"
     assert reopened.completed_at is None
+    with pytest.raises(ValueError,match="completion history"):
+        ResearchMilestoneRepository(mvp_harness.database).update(reopened.model_copy(update={"completion_evidence_reference":"tampered"}))
+    with pytest.raises(ValueError,match="completion history"):
+        ResearchMilestoneRepository(mvp_harness.database).update(reopened.model_copy(update={"completed_at":completed.completed_at}))
 
 def test_optional_tasks_do_not_block_but_required_evidence_does(mvp_harness):
     _project(mvp_harness);service=_milestones(mvp_harness)
