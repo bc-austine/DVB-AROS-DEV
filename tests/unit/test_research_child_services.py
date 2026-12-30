@@ -187,3 +187,37 @@ def test_milestone_exception_approval_is_checked_inside_mutation_transaction(mvp
     completed=service.transition(milestone.id,ResearchMilestoneStatus.COMPLETED,actor_id="director",reason="exception",exception_reason="accepted risk",request_id=request.id)
     assert completed.status is ResearchMilestoneStatus.COMPLETED
     assert len(observed)==1 and observed[0] is not None
+
+
+def test_milestone_exception_without_request_is_denied_and_audited(mvp_harness):
+    from dvbaros.domain.enums import AuditEventType
+
+    _project(mvp_harness)
+    service = _milestones(mvp_harness)
+    milestone = service.create(
+        project_id="p1", title="Missing approval", description="Blocked", actor_id="director"
+    )
+    task = Task(
+        id="missing-approval-task", title="Blocked", description="Required",
+        status=TaskStatus.READY, created_at=NOW, updated_at=NOW,
+    )
+    TaskRepository(mvp_harness.database).add(task)
+    service.link_task(milestone.id, task.id, actor_id="director")
+    service.transition(
+        milestone.id, ResearchMilestoneStatus.IN_PROGRESS,
+        actor_id="director", reason="start",
+    )
+
+    with pytest.raises(MilestoneCompletionBlockedError):
+        service.transition(
+            milestone.id, ResearchMilestoneStatus.COMPLETED,
+            actor_id="director", reason="exception requested",
+            exception_reason="Project Director accepted residual risk",
+        )
+
+    assert any(
+        event.event_type is AuditEventType.GATED_ACTION_DENIED
+        and event.entity_id == milestone.id
+        for event in mvp_harness.audit.list_recent(limit=30)
+    )
+    assert service._milestones.get_or_raise(milestone.id).status is ResearchMilestoneStatus.IN_PROGRESS
