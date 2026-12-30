@@ -180,9 +180,9 @@ class ResearchMilestoneService:
             if not transition_allowed(MILESTONE_TRANSITIONS,current.status,target):raise ValueError("invalid milestone transition")
             blockers=self._completion_blockers(current,evidence_reference,transaction=tx) if target is ResearchMilestoneStatus.COMPLETED else []
             if blockers:
-                if not exception_reason or _reason(exception_reason)=="not provided" or not request_id:
+                if not exception_reason or _reason(exception_reason)=="not provided":
                     raise MilestoneCompletionBlockedError("milestone completion conditions are not satisfied")
-                authorised=self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id)
+                authorised=self._approvals.authorize_gated_action(request_id=request_id or "",action_type=GatedActionType.MILESTONE_COMPLETION_EXCEPTION,action_reference=milestone_id,actor_id=actor_id)
             if authorised:
                 completed_at=self._clock() if target is ResearchMilestoneStatus.COMPLETED else None
                 updated=ResearchMilestone.model_validate({**current.model_dump(),"status":target,"completed_at":completed_at,"completion_evidence_reference":evidence_reference if target is ResearchMilestoneStatus.COMPLETED else None,"updated_at":self._clock()})
