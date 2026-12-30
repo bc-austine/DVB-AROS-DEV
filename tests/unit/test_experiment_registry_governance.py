@@ -26,6 +26,8 @@ def test_experiment_execution_requires_approval_and_history_is_archived_not_dele
     service=_service(mvp_harness);created=service.create(_spec(),actor_id="director")
     with pytest.raises(ApprovalDeniedError):
         service.transition(created.specification.id,ExperimentStatus.RUNNING,actor_id="director",reason="start")
+    from dvbaros.domain.enums import AuditEventType
+    assert any(event.event_type is AuditEventType.GATED_ACTION_DENIED and event.entity_id == "exp-1" for event in mvp_harness.audit.list_recent(limit=20))
     request=mvp_harness.approvals.create_request(action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference="exp-1",requested_by="director",reason="approved local experiment")
     mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="test-only approval")
     running=service.transition("exp-1",ExperimentStatus.RUNNING,actor_id="director",reason="approved start",request_id=request.id)
