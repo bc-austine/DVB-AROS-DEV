@@ -1,0 +1,166 @@
+name: Project Director Approval Attestation
+
+on:
+  workflow_dispatch:
+    inputs:
+      action_type:
+        description: "Consequential action being considered (this workflow records approval only)"
+        required: true
+        type: choice
+        options: [merge_dev_pr, promote_dev_to_prod, deploy_prod, submit_kaggle, publish_external, other]
+      action_reference:
+        description: "Exact PR number, release identifier, mission ID, or action reference"
+        required: true
+        type: string
+      target_commit:
+        description: "Full lowercase 40-character commit SHA to which this decision applies"
+        required: true
+        type: string
+      decision:
+        description: "Project Director decision"
+        required: true
+        type: choice
+        options: [approve, reject]
+      reason:
+        description: "Decision rationale and any conditions (do not include secrets)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  attest:
+    name: Verify Director identity and record decision
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Enforce Project Director GitHub identity
+        env:
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+          EXPECTED_DIRECTOR: bc-austine
+          EXPECTED_DIRECTOR_ID: "123967618"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$ACTOR" != "$EXPECTED_DIRECTOR" ||
+                "$TRIGGERING_ACTOR" != "$EXPECTED_DIRECTOR" ||
+                "$ACTOR_ID" != "$EXPECTED_DIRECTOR_ID" ]]; then
+            echo "::error::Only the configured Project Director account may create or re-run an approval attestation."
+            exit 1
+          fi
+
+      - name: Validate decision reference
+        env:
+          TARGET_COMMIT: ${{ inputs.target_commit }}
+          ACTION_REFERENCE: ${{ inputs.action_reference }}
+          REASON: ${{ inputs.reason }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::target_commit must be a full lowercase 40-character SHA."
+            exit 1
+          }
+          python - <<'PY'
+          import os
+          import sys
+
+          reference = os.environ["ACTION_REFERENCE"]
+          reason = os.environ["REASON"]
+          if not reference or not reference.strip() or reference != reference.strip():
+              sys.exit("::error::action_reference must be non-empty and have no leading/trailing whitespace.")
+          if len(reference) > 200:
+              sys.exit("::error::action_reference must not exceed 200 characters.")
+          if not reason or not reason.strip():
+              sys.exit("::error::reason must contain non-whitespace text.")
+          if len(reason) > 2000:
+              sys.exit("::error::reason must not exceed 2000 characters.")
+          PY
+
+      - name: Check out the exact reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_commit }}
+          persist-credentials: false
+
+      - name: Write approval decision evidence
+        env:
+          ACTION_TYPE: ${{ inputs.action_type }}
+          ACTION_REFERENCE: ${{ inputs.action_reference }}
+          TARGET_COMMIT: ${{ inputs.target_commit }}
+          DECISION: ${{ inputs.decision }}
+          REASON: ${{ inputs.reason }}
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p director-approval-evidence
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          evidence = {
+              "schema_version": 1,
+              "recorded_at": datetime.now(timezone.utc).isoformat(),
+              "decision": os.environ["DECISION"],
+              "action_type": os.environ["ACTION_TYPE"],
+              "action_reference": os.environ["ACTION_REFERENCE"],
+              "target_commit": os.environ["TARGET_COMMIT"],
+              "reason": os.environ["REASON"],
+              "project_director": {
+                  "github_login": os.environ["ACTOR"],
+                  "github_actor_id": os.environ["ACTOR_ID"],
+              },
+              "github": {
+                  "repository": os.environ["REPOSITORY"],
+                  "workflow_ref": os.environ["WORKFLOW_REF"],
+                  "run_id": os.environ["RUN_ID"],
+                  "run_attempt": os.environ["RUN_ATTEMPT"],
+              },
+              "scope": "This attestation applies only to the exact action_reference and target_commit above.",
+              "side_effects_performed": False,
+          }
+          Path("director-approval-evidence/decision.json").write_text(
+              json.dumps(evidence, indent=2, sort_keys=True) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload decision evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: director-approval-${{ github.run_id }}-${{ github.run_attempt }}
+          path: director-approval-evidence/decision.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish non-sensitive decision summary
+        env:
+          ACTION_TYPE: ${{ inputs.action_type }}
+          DECISION: ${{ inputs.decision }}
+          TARGET_COMMIT: ${{ inputs.target_commit }}
+          ACTOR: ${{ github.actor }}
+        shell: bash
+        run: |
+          {
+            echo "## Project Director approval attestation"
+            echo
+            echo "- Decision: `$DECISION`"
+            echo "- Action type: `$ACTION_TYPE`"
+            echo "- Exact commit: `$TARGET_COMMIT`"
+            echo "- Identity: `$ACTOR`"
+            echo "- Full action reference and rationale: retained in the workflow artefact; do not enter secrets or sensitive information."
+            echo "- Side effects: none"
+          } >> "$GITHUB_STEP_SUMMARY"
