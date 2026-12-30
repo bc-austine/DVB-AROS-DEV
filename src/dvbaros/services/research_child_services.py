@@ -104,7 +104,7 @@ class ResearchMethodologyService:
                 _record_event(tx,self._audit,event_type=AuditEventType.RESEARCH_METHODOLOGY_CREATED,actor_id=reviewer_id,entity_type="research_methodology_version",entity_id=result.id,metadata={"project_id":current.project_id,"version":version,"revision_of":current.id},occurred_at=self._clock())
             else:
                 if target is MethodologyReviewStatus.APPROVED:
-                    authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id)
+                    authorised=self._approvals.authorize_gated_action(request_id=request_id or "",action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=methodology_id,actor_id=reviewer_id)
                 if authorised:
                     reviewed=target in {MethodologyReviewStatus.APPROVED,MethodologyReviewStatus.REVISION_REQUIRED,MethodologyReviewStatus.SUPERSEDED}
                     updated=ResearchMethodologyVersion.model_validate({**current.model_dump(),"review_status":target,"reviewed_at":self._clock() if reviewed else current.reviewed_at,"reviewed_by":reviewer_id if reviewed else current.reviewed_by,"created_at":current.created_at})
