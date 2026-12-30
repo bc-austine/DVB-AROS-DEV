@@ -45,6 +45,8 @@ def test_methodology_versions_are_monotonic_and_approval_gated(mvp_harness,test_
     in_review=service.review(first.id,MethodologyReviewStatus.IN_REVIEW,reviewer_id="reviewer",reason="submit")
     with pytest.raises(ApprovalDeniedError):
         service.review(in_review.id,MethodologyReviewStatus.APPROVED,reviewer_id="director",reason="approve")
+    from dvbaros.domain.enums import AuditEventType
+    assert any(event.event_type is AuditEventType.GATED_ACTION_DENIED and event.entity_id == first.id for event in mvp_harness.audit.list_recent(limit=20))
     request=mvp_harness.approvals.create_request(action_type=GatedActionType.RESEARCH_METHODOLOGY_APPROVAL,action_reference=first.id,requested_by="director",reason="approve method")
     mvp_harness.approvals.record_decision(request_id=request.id,decision=ApprovalDecision.APPROVED,principal=test_director_principal,reason="test")
     approved=service.review(in_review.id,MethodologyReviewStatus.APPROVED,reviewer_id="director",reason="approved",request_id=request.id)
