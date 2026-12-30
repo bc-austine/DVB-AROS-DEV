@@ -50,7 +50,7 @@ class ResearchProjectService:
             if not transition_allowed(PROJECT_TRANSITIONS,project.status,target):
                 raise ValueError(f"invalid research project transition: {project.status.value} -> {target.value}")
             if gate is not None:
-                authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=gate,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id)
+                authorised=self._approvals.authorize_gated_action(request_id=request_id or "",action_type=gate,action_reference=project_id,actor_id=actor_id,correlation_id=correlation_id)
             if authorised:
                 updated=ResearchProject.model_validate({**project.model_dump(),"status":target,"updated_at":self._clock()})
                 tx.projects.update_lifecycle(updated)
