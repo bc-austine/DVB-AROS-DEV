@@ -98,3 +98,11 @@ No dependency, credential, secret, production configuration or database schema c
 
 ## Outcome
 The technical review identified and remediated API execution, audit-provider composition and dataset registration race issues, with regression tests added. PR #55 remains open/draft/unmerged. Final latest-head CI and the Project Director's merge decision remain outstanding. The remaining portability, approval-timing and API-security observations must be resolved or explicitly accepted before any wider operational use. No merge, release, deployment, production access, PostgreSQL provisioning or data migration occurred.
+
+
+## Final Examination Addendum — 30 December 2026
+This addendum supersedes the earlier approval-timing observation above. A subsequent review identified that several missing-request paths could deny a protected operation without recording a denial audit event. The project, experiment, methodology and milestone exception paths were corrected to call the approval service with a non-matching empty request identifier, ensuring that the denial event is recorded in the same active SQLite transaction. Regression assertions were added for these paths.
+
+Final examination details, including the transaction-bound approval review, API and persistence limitations, and final-head validation, are recorded in `documentation/implementation/execution-reports/DVB-AROS-PR55-FINAL-EXAM-20261230-001.md`.
+
+Final-head PR CI run `52681876200` passed 338 tests on each of Python 3.11, 3.12 and 3.13. The PR completion-report validator, source compilation, tracked-secret/local-database guard and OpenCode workflow YAML validation passed. The earlier statement that approval expiry is checked outside some mutation transactions is no longer current for the covered governed paths. The SQLite concurrency limitation, unauthenticated read-only API restriction, transitional persistence boundary and absence of external independent review remain.
