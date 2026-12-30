@@ -46,7 +46,8 @@ The full GitHub Actions workflow is the authoritative validation environment. In
 - Python 3.13: **341 passed, 1 warning**.
 - PR completion-report validator: passed.
 - Source compilation, tracked-secret/local-database guard and OpenCode workflow YAML validation: passed.
-- The final-head run including the newly added integrated demo is pending.
+- Final-head PR workflow [52683466676](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52683466676): all four required jobs passed, including the integrated local MVP demonstration.
+- Push workflow [52683459347](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52683459347): test matrix and integrated demonstration passed.
 
 ## Static Analysis and Quality Checks
 Configured CI checks include Python source compilation, tracked-secret/local-database guard, OpenCode workflow YAML validation and deterministic pytest suite. No separate linter or type checker is claimed.
@@ -55,7 +56,7 @@ Configured CI checks include Python source compilation, tracked-secret/local-dat
 No credentials, secrets, network calls, subprocess execution, new dependencies or external service integrations are introduced. The dispatch change strengthens the existing approval boundary by preventing unauthorised dependency side effects. No production credentials or resources are accessed.
 
 ## CI/CD Evidence
-Initial code-head CI passed in run 52683322112. The workflow was then extended with a branch-scoped demo job; final-head CI is pending. CI success is not merge approval.
+Final-head PR workflow 52683466676 passed the Python 3.11/3.12/3.13 matrix (341 tests per version), PR completion-report validator, compilation, tracked-secret/local-database guard, OpenCode workflow YAML validation and integrated local MVP demonstration. Push workflow 52683459347 also passed the matrix and demonstration. CI success is not merge approval.
 
 ## Known Limitations
 - SQLite rowid ordering is specific to the current SQLite persistence adapter.
