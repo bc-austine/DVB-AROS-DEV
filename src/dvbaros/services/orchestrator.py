@@ -228,6 +228,14 @@ class TaskOrchestrator:
             raise InvalidTransitionError(
                 f"task {task_id!r} must be READY to dispatch, not {task.status.value}"
             )
+        # Authorise before dependency evaluation can mutate task state. An
+        # unauthorised caller must not force a READY task to become BLOCKED.
+        self._require_approval(
+            request_id=request_id,
+            task_id=task_id,
+            actor_id=actor_id,
+            correlation_id=correlation_id,
+        )
         blockers = self._dependencies.check(
             task_id, actor_id=actor_id, correlation_id=correlation_id
         )
@@ -240,12 +248,6 @@ class TaskOrchestrator:
                 correlation_id=correlation_id,
             )
             raise TaskBlockedError(f"task {task_id!r} is blocked by {blockers}")
-        self._require_approval(
-            request_id=request_id,
-            task_id=task_id,
-            actor_id=actor_id,
-            correlation_id=correlation_id,
-        )
         assigned = Task.model_validate(
             {**task.model_dump(), "owner_specialist_id": specialist_id}
         )
