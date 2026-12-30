@@ -27,6 +27,7 @@ def test_activation_requires_matching_project_director_approval(mvp_harness,test
     service.transition("project-1",ResearchProjectStatus.PLANNING,actor_id="director",reason="plan")
     with pytest.raises(ApprovalDeniedError):
         service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate")
+    assert any(event.event_type is AuditEventType.GATED_ACTION_DENIED and event.entity_id == "project-1" for event in mvp_harness.audit.list_recent(limit=20))
     request=_approved_request(mvp_harness,GatedActionType.RESEARCH_PROJECT_ACTIVATION,"project-1",test_director_principal)
     active=service.transition("project-1",ResearchProjectStatus.ACTIVE,actor_id="director",reason="activate",request_id=request)
     assert active.status is ResearchProjectStatus.ACTIVE
