@@ -86,7 +86,7 @@ class ExperimentRegistryService:
             current=tx.experiments.get_or_raise(experiment_id)
             validate_transition(current.specification.status,target)
             if target is ExperimentStatus.RUNNING:
-                authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id)
+                authorised=self._approvals.authorize_gated_action(request_id=request_id or "",action_type=GatedActionType.EXPERIMENT_EXECUTION,action_reference=experiment_id,actor_id=actor_id)
             if authorised:
                 now=self._now();started=current.started_at;ended=current.ended_at
                 if target is ExperimentStatus.RUNNING and started is None:started=now
@@ -123,7 +123,7 @@ class ExperimentRegistryService:
         result=None
         with self._unit_of_work.transaction() as tx:
             tx.experiments.get_or_raise(experiment_id)
-            authorised=bool(request_id) and self._approvals.authorize_gated_action(request_id=request_id,action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id)
+            authorised=self._approvals.authorize_gated_action(request_id=request_id or "",action_type=GatedActionType.EXPERIMENT_ARCHIVAL,action_reference=experiment_id,actor_id=actor_id)
             if authorised:
                 tx.experiments.archive(experiment_id,archived_at=now,archived_by=actor_id,archive_reason=safe_reason)
                 self._record_tx_audit(tx,event_type=AuditEventType.EXPERIMENT_ARCHIVED,actor_id=actor_id,entity_id=experiment_id,metadata={"reason":safe_reason,"approval_request_id":request_id})
