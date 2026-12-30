@@ -71,12 +71,12 @@ Do not implement autonomous multi-agent execution, live model-provider calls, qu
 
 ## Development Plane OpenCode runner rules
 
-The approved OpenCode runner architecture is defined in `documentation/architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md` and ADR-0006.
+The approved OpenCode runner architecture and its gated local-workstation extension are defined in `documentation/architecture/OPENCODE_GITHUB_ACTIONS_RUNNER.md`, ADR-0006 and ADR-0007.
 
-- OpenCode runs only in ephemeral GitHub Actions `ubuntu-latest` runners; never use Codespaces or a persistent Operations Plane host for this workflow.
+- OpenCode may run in either ephemeral GitHub Actions `ubuntu-latest` runners or an explicitly authorised Development Plane local workstation using the governed local coordinator. A local workstation is not an Operations Plane host. Local execution remains disabled until its implementation, shared-lock safeguards, security isolation and acceptance tests have passed and the Project Director explicitly authorises activation. Never use Codespaces or a persistent Operations Plane host for this workflow.
 - Use free inference only. Do not select paid models, paid fallbacks, credits, auto-recharge or quota workarounds. Stop safely when free inference is unavailable.
-- The agent job is read-only at GitHub level. Never request, expose or use repository write credentials from the OpenCode process.
-- Do not push branches, create PRs, approve reviews, merge, publish releases, deploy or promote to PROD from the agent process. A separate least-privilege publisher job handles successful patch publication and opens a PR for independent review.
+- The OpenCode process is read-only at GitHub level in every environment. Never request, expose or inherit GitHub write credentials, the user's GitHub CLI authentication context, shared-lock credentials or publisher credentials into the OpenCode process. Local coordinator and trusted publisher processes must be isolated from the agent process.
+- Do not push branches, create PRs, approve reviews, merge, publish releases, deploy or promote to PROD from the agent process. A separate least-privilege trusted publisher handles successful patch publication and opens a PR for independent review. For local execution, publication must remain a separate, explicit coordinator action after the agent process has stopped and its patch has been validated.
 - Every run must have a unique execution ID and preserve structured progress, outcome, logs, change summary, test evidence and a verified CRCE checkpoint.
 - Never treat a missing report, timeout, cancellation, failed artifact upload or publisher error as success.
 - Never claim a checkpoint was saved unless durable storage and integrity checks confirm it.
