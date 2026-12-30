@@ -19,12 +19,10 @@ on:
       base_ref:
         description: "Target base branch"
         required: true
-        default: "infra/opencode-github-actions-runner-pr"
+        default: "feat/phases-2-8-mvp-integration"
         type: choice
         options:
-          - main
           - feat/phases-2-8-mvp-integration
-          - infra/opencode-github-actions-runner-pr
       model:
         description: "Free OpenCode model (no paid fallback)"
         required: true
@@ -59,8 +57,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  lock:
+    name: Acquire shared local and Actions execution lock
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      lock_sha: ${{ steps.acquire.outputs.lock_sha }}
+      lock_owner_id: ${{ steps.acquire.outputs.lock_owner_id }}
+    steps:
+      - name: Check out the workflow revision containing the lock protocol
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Acquire shared DEV execution lock
+        id: acquire
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_BRANCH: ${{ inputs.base_ref }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" == "$BASE_BRANCH" ]] || { echo "Dispatch the workflow from the authorised base branch."; exit 2; }
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "Workflow bootstrap checkout is not pinned to the dispatch SHA."; exit 2; }
+          python scripts/runner/shared_lock.py acquire --repo "${GITHUB_REPOSITORY}" --task-id "$TASK_ID" --base-branch "$BASE_BRANCH"
+
   agent:
     name: OpenCode implementation (read-only GitHub access)
+    needs: [lock]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -83,6 +109,17 @@ jobs:
         with:
           ref: ${{ inputs.base_ref }}
           persist-credentials: false
+      - name: Verify runtime commit and shared lock before agent execution
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]] || { echo "Agent checkout differs from the workflow's pinned runtime commit."; exit 1; }
+          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
+          [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing agent execution."; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -98,13 +135,46 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Install pinned OpenCode CLI
-        run: npm install --global @opencode/cli@2.6.4
-
-      - name: Prepare isolated OpenCode home
+        run: npm install --global @opencode/cli@2.7.0
+      - name: Verify pinned OpenCode CLI version
         shell: bash
         run: |
-          mkdir -p "${RUNNER_TEMP}/opencode-home"
-          echo "HOME=${RUNNER_TEMP}/opencode-home" >> "$GITHUB_ENV"
+          set -euo pipefail
+          version="$(opencode --version)"
+          echo "Installed OpenCode CLI: $version"
+          [[ "$version" == *"2.7.0"* ]] || { echo "OpenCode CLI version does not match the reviewed pin."; exit 1; }
+
+      - name: Prepare isolated OpenCode home and credential-free Git environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          home="${RUNNER_TEMP}/opencode-home"
+          mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/tmp" "$home/config/gh"
+          : > "$home/gitconfig"
+          chmod 700 "$home" "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/tmp"
+          chmod 600 "$home/gitconfig"
+          {
+            echo "HOME=$home"
+            echo "USERPROFILE=$home"
+            echo "XDG_CONFIG_HOME=$home/config"
+            echo "XDG_DATA_HOME=$home/data"
+            echo "XDG_CACHE_HOME=$home/cache"
+            echo "XDG_STATE_HOME=$home/state"
+            echo "XDG_RUNTIME_DIR=$home/runtime"
+            echo "TMP=$home/tmp"
+            echo "TEMP=$home/tmp"
+            echo "TMPDIR=$home/tmp"
+            echo "GH_CONFIG_DIR=$home/config/gh"
+            echo "GIT_CONFIG_GLOBAL=$home/gitconfig"
+            echo "GIT_CONFIG_NOSYSTEM=1"
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=credential.helper"
+            echo "GIT_CONFIG_VALUE_0="
+            echo "GIT_CONFIG_KEY_1=core.sshCommand"
+            echo "GIT_CONFIG_VALUE_1="
+            echo "GIT_ALLOW_PROTOCOL=file"
+            echo "GIT_TERMINAL_PROMPT=0"
+          } >> "$GITHUB_ENV"
 
       - name: Prepare task instruction
         env:
@@ -118,7 +188,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TASK_ID" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Invalid task ID"; exit 2; }
-          [[ "$BASE_REF" == "main" || "$BASE_REF" == "feat/phases-2-8-mvp-integration" || "$BASE_REF" == "infra/opencode-github-actions-runner-pr" ]] || { echo "Unauthorised base branch"; exit 2; }
+          [[ "$BASE_REF" == "feat/phases-2-8-mvp-integration" ]] || { echo "Unauthorised base branch"; exit 2; }
           [[ -n "$TASK_INSTRUCTION" && ${#TASK_INSTRUCTION} -le 12000 ]] || { echo "Task instruction is empty or too long"; exit 2; }
           [[ "$MAX_FILES" =~ ^[0-9]+$ && "$MAX_FILES" -ge 1 && "$MAX_FILES" -le 50 ]] || { echo "max_files must be between 1 and 50"; exit 2; }
           [[ "$TIMEOUT_MINUTES" =~ ^[0-9]+$ && "$TIMEOUT_MINUTES" -ge 1 && "$TIMEOUT_MINUTES" -le 40 ]] || { echo "timeout_minutes must be between 1 and 40"; exit 2; }
@@ -171,8 +241,8 @@ jobs:
 
   publish:
     name: Preserve checkpoint and create PR
-    needs: agent
-    if: always() && needs.agent.outputs.execution_id != ''
+    needs: [lock, agent]
+    if: always() && needs.lock.result == 'success' && needs.agent.outputs.execution_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -189,6 +259,17 @@ jobs:
         with:
           ref: ${{ inputs.base_ref }}
           persist-credentials: true
+      - name: Verify runtime commit and shared lock before publication
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          checked_out_sha="$(git rev-parse HEAD)"
+          [[ "$checked_out_sha" == "$GITHUB_SHA" ]] || { echo "Publisher checkout differs from the workflow's pinned runtime commit."; exit 1; }
+          current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/aros-coordination/opencode-active" --jq '.object.sha')"
+          [[ "$current_sha" == "$EXPECTED_LOCK_SHA" ]] || { echo "Shared DEV lock ownership was lost; refusing publication."; exit 1; }
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -236,10 +317,36 @@ jobs:
             --max-files "$MAX_FILES" \
             "${args[@]}"
 
+
+  release-lock:
+    name: Release only this execution's shared lock
+    if: always() && needs.lock.result == 'success'
+    needs: [lock, agent, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the exact lock protocol revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Release owned shared DEV lock
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LOCK_OWNER_ID: ${{ needs.lock.outputs.lock_owner_id }}
+          LOCK_SHA: ${{ needs.lock.outputs.lock_sha }}
+          TASK_ID: ${{ inputs.task_id }}
+          BASE_BRANCH: ${{ inputs.base_ref }}
+        run: |
+          set -euo pipefail
+          python scripts/runner/shared_lock.py release --repo "${GITHUB_REPOSITORY}" --owner-id "$LOCK_OWNER_ID" --task-id "$TASK_ID" --base-branch "$BASE_BRANCH" --lock-sha "$LOCK_SHA"
+
   report:
     name: Always publish execution outcome
     if: always()
-    needs: [agent, publish]
+    needs: [lock, agent, publish]
     runs-on: ubuntu-latest
     permissions:
       contents: read

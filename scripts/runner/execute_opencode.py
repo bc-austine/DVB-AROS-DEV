@@ -23,6 +23,7 @@ from dvbaros.services.execution_reporting import (
     validate_changed_paths,
 )
 from dvbaros.redaction import redact_sensitive_text
+from scripts.runner.linux_sandbox import LinuxSandboxError, build_sandbox_command
 
 FREE_MODELS = frozenset(
     {
@@ -118,11 +119,23 @@ def run_agent(
         prompt,
     ]
     timed_out = False
+    environment = safe_environment()
+    if environment.get("AROS_LINUX_SANDBOX_REQUIRED") == "1":
+        try:
+            command = build_sandbox_command(
+                command,
+                workspace=workspace,
+                isolated_home=Path(environment["HOME"]),
+            )
+        except (LinuxSandboxError, KeyError) as exc:
+            raise RuntimeError(
+                "Linux sandbox validation failed; refusing unsandboxed OpenCode execution."
+            ) from exc
     try:
         completed = subprocess.run(
             command,
             cwd=workspace,
-            env=safe_environment(),
+            env=environment,
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
