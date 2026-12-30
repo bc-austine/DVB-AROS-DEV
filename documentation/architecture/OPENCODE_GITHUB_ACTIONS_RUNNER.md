@@ -6,7 +6,7 @@
 
 ## 1. Purpose and scope
 
-Run OpenCode exclusively on ephemeral GitHub-hosted `ubuntu-latest` runners in the DEV repository. Each run executes one bounded, authorised engineering assignment, preserves evidence and recovery state, and submits successful changes through a pull request. OpenCode must not run in Codespaces or on the Operations Plane.
+Run OpenCode on ephemeral GitHub-hosted `ubuntu-latest` runners or authorised local Windows, macOS and Linux Development Plane workstations in the DEV repository. Each run executes one bounded, authorised engineering assignment, preserves evidence and recovery state, and submits successful changes through a pull request. OpenCode must not run in Codespaces or on the Operations Plane. Local execution must follow ADR-0007 and `OPENCODE_DISTRIBUTED_EXECUTION.md`.
 
 This is a zero-budget design. Use only free model inference and GitHub Actions allowances already available to the repository. No paid fallback, credit purchase, paid runner, automatic top-up or quota circumvention is permitted. If free inference or Actions capacity is unavailable, stop safely and report the condition.
 
@@ -197,3 +197,8 @@ Not yet activated or end-to-end verified:
 - Automatic GitHub run reconciliation by the AROS Operations Plane and AFNB notification delivery.
 
 The first activation must be a small, explicitly authorised DEV smoke task with a narrow allowed-path list and no production or external side effects. The Project Director must review the infrastructure PR before it is merged to the default branch.
+
+
+## 17. Distributed local execution extension
+
+ADR-0007 extends the Actions baseline to authorised local PCs. GitHub Actions concurrency is not a global lock: Actions and local runners must share one atomic DEV execution lock, with a local OS advisory lock and OpenCode process guard. Acquire both before any repository fetch/sync, context refresh or CRCE restoration. Fail closed on dirty/ambiguous worktrees, lock contention or ownership loss; terminate the managed agent on lock loss and prohibit publication. Keep coordinator and publisher credentials outside the OpenCode process. Free-provider failover is optional and must be independently authorised, verified free and quota-scope-aware. Ambiguous quota errors are provider-wide; no paid fallback, trial credits, account rotation or quota evasion. See the distributed execution specification for required ordering, recovery, security controls and acceptance tests.
