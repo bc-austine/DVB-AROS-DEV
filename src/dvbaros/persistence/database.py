@@ -8,11 +8,12 @@ from pathlib import Path
 from typing import Iterator
 
 from dvbaros.persistence.errors import SchemaVersionError
+from dvbaros.persistence.research_schema_v4 import V4_SCHEMA_SQL
 
-SCHEMA_VERSION = 3
-"""Current schema version. Versions 1 and 2 are migrated additively to version 3."""
+SCHEMA_VERSION = 4
+"""Current schema version. Versions 1, 2 and 3 are migrated additively to version 4."""
 
-SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, SCHEMA_VERSION})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, SCHEMA_VERSION})
 """Versions this code can open and migrate without destructive changes."""
 
 V1_SCHEMA_SQL = """
@@ -152,17 +153,19 @@ def _statements(sql: str) -> tuple[str, ...]:
 SCHEMA_V1_STATEMENTS: tuple[str, ...] = _statements(V1_SCHEMA_SQL)
 SCHEMA_V2_STATEMENTS: tuple[str, ...] = _statements(V2_SCHEMA_SQL)
 SCHEMA_V3_STATEMENTS: tuple[str, ...] = _statements(V3_SCHEMA_SQL)
+SCHEMA_V4_STATEMENTS: tuple[str, ...] = _statements(V4_SCHEMA_SQL)
 
-SCHEMA_SQL = V1_SCHEMA_SQL + "\n" + V2_SCHEMA_SQL + "\n" + V3_SCHEMA_SQL
+SCHEMA_SQL = V1_SCHEMA_SQL + "\n" + V2_SCHEMA_SQL + "\n" + V3_SCHEMA_SQL + "\n" + V4_SCHEMA_SQL
 SCHEMA_STATEMENTS: tuple[str, ...] = (
-    SCHEMA_V1_STATEMENTS + SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS
+    SCHEMA_V1_STATEMENTS + SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS
 )
 """All statements for a fresh schema. Kept as a module attribute for test isolation."""
 
-MIGRATION_STATEMENTS: tuple[str, ...] = SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS
+MIGRATION_STATEMENTS: tuple[str, ...] = SCHEMA_V2_STATEMENTS + SCHEMA_V3_STATEMENTS + SCHEMA_V4_STATEMENTS
 """All additive statements applied when migrating a verified version 1 database."""
 
 MIGRATION_V3_STATEMENTS: tuple[str, ...] = SCHEMA_V3_STATEMENTS
+MIGRATION_V4_STATEMENTS: tuple[str, ...] = SCHEMA_V4_STATEMENTS
 """Additive statements applied when migrating a verified version 2 database."""
 
 
@@ -170,46 +173,93 @@ class Database:
     """Own a local SQLite connection and expose explicit transactions."""
 
     def __init__(self, path: str | Path = "./data/dvbaros.db") -> None:
+        import threading
+        import uuid
+
         self.path = str(path)
         self._connection: sqlite3.Connection | None = None
+        self._local = threading.local()
+        self._uri = self.path == ":memory:"
+        self._target = (
+            f"file:dvbaros-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            if self._uri else self.path
+        )
+
+    @staticmethod
+    def _open_connection(target: str, *, uri: bool = False) -> sqlite3.Connection:
+        connection = sqlite3.connect(target, uri=uri, timeout=5.0)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 5000")
+        return connection
 
     def connect(self) -> sqlite3.Connection:
-        if self.path != ":memory:":
+        """Return the database keeper/maintenance connection.
+
+        Application transactions must use transaction(); this connection is retained
+        only to keep a shared in-memory database alive and for schema inspection.
+        """
+        if not self._uri:
             parent = Path(self.path).parent
             if str(parent) not in {"", "."}:
                 parent.mkdir(parents=True, exist_ok=True)
         if self._connection is None:
-            connection = sqlite3.connect(self.path)
-            connection.row_factory = sqlite3.Row
-            connection.execute("PRAGMA foreign_keys = ON")
-            connection.execute("PRAGMA busy_timeout = 5000")
-            self._connection = connection
+            self._connection = self._open_connection(self._target, uri=self._uri)
         return self._connection
 
+    @property
+    def current_connection(self) -> sqlite3.Connection | None:
+        """Return this thread's active transaction connection, if one exists."""
+        return getattr(self._local, "connection", None)
+
     @contextmanager
-    def transaction(self) -> Iterator[sqlite3.Connection]:
-        connection = self.connect()
-        if connection.in_transaction:
-            savepoint = f"dvbaros_sp_{id(connection)}_{connection.total_changes}"
-            connection.execute(f"SAVEPOINT {savepoint}")
+    def _transaction(self, begin_statement: str) -> Iterator[sqlite3.Connection]:
+        """Own one thread-local connection; nested scopes use savepoints."""
+        active = getattr(self._local, "connection", None)
+        if active is not None:
+            savepoint = f"dvbaros_sp_{id(active)}_{active.total_changes}"
+            active.execute(f"SAVEPOINT {savepoint}")
+            try:
+                yield active
+            except Exception:
+                active.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+                raise
+            else:
+                active.execute(f"RELEASE SAVEPOINT {savepoint}")
+            return
+
+        self.connect()
+        connection = self._open_connection(self._target, uri=self._uri)
+        self._local.connection = connection
+        try:
+            connection.execute(begin_statement)
             try:
                 yield connection
             except Exception:
-                connection.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
-                connection.execute(f"RELEASE SAVEPOINT {savepoint}")
+                connection.rollback()
                 raise
             else:
-                connection.execute(f"RELEASE SAVEPOINT {savepoint}")
-            return
+                connection.commit()
+        finally:
+            self._local.connection = None
+            connection.close()
 
-        connection.execute("BEGIN IMMEDIATE")
-        try:
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Own a write-capable transaction, serialising SQLite writers up front."""
+        with self._transaction("BEGIN IMMEDIATE") as connection:
             yield connection
-        except Exception:
-            connection.rollback()
-            raise
-        else:
-            connection.commit()
+
+    @contextmanager
+    def read_transaction(self) -> Iterator[sqlite3.Connection]:
+        """Own a deferred read transaction without reserving SQLite's writer slot.
+
+        Repository calls nested on the same thread reuse this connection through
+        savepoints, allowing a multi-query read model to observe one snapshot.
+        """
+        with self._transaction("BEGIN") as connection:
+            yield connection
 
     @staticmethod
     def _table_exists(connection: sqlite3.Connection, name: str) -> bool:
@@ -259,10 +309,10 @@ class Database:
     def initialize(self) -> None:
         """Initialise or additively migrate a database, never past an unsafe state.
 
-        A fresh database receives all schema statements in one transaction. A version 1
-        database receives additive version 2 and 3 statements; a version 2 database
-        receives only additive version 3 statements. A failure leaves the existing data
-        and version marker unchanged. A current or unsupported database receives no DDL.
+        A fresh database receives all schema statements in one transaction. Legacy versions
+        1, 2 and 3 receive only their missing additive migrations. A failure leaves the
+        existing data and version marker unchanged. A current or unsupported database
+        receives no DDL.
         """
         connection = self.connect()
         with self.transaction() as active:
@@ -274,7 +324,9 @@ class Database:
             elif current == 1:
                 statements = MIGRATION_STATEMENTS
             elif current == 2:
-                statements = MIGRATION_V3_STATEMENTS
+                statements = MIGRATION_V3_STATEMENTS + MIGRATION_V4_STATEMENTS
+            elif current == 3:
+                statements = MIGRATION_V4_STATEMENTS
             else:  # Defensive: unsupported versions are rejected above.
                 raise SchemaVersionError(
                     f"unsupported schema version {current}; refusing to execute DDL"

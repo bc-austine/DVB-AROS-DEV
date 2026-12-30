@@ -98,6 +98,13 @@ class GatedActionType(StrEnum):
     # Additive for the Phases 2-8 local MVP: running an operational task requires
     # a recorded Project Director decision. This is not an external side effect.
     OPERATIONAL_TASK_EXECUTION = "operational_task_execution"
+    RESEARCH_PROJECT_ACTIVATION = "research_project_activation"
+    RESEARCH_PROJECT_SCOPE_CHANGE = "research_project_scope_change"
+    RESEARCH_PROJECT_COMPLETION = "research_project_completion"
+    RESEARCH_METHODOLOGY_APPROVAL = "research_methodology_approval"
+    MILESTONE_COMPLETION_EXCEPTION = "milestone_completion_exception"
+    EXPERIMENT_EXECUTION = "experiment_execution"
+    EXPERIMENT_ARCHIVAL = "experiment_archival"
 
 
 class EvidenceStatus(StrEnum):
@@ -216,3 +223,84 @@ class AuditEventType(StrEnum):
     CHECKPOINT_RECORDED = "checkpoint.recorded"
     CHECKPOINT_RESTORED = "checkpoint.restored"
     HANDOVER_RECORDED = "handover.recorded"
+    RESEARCH_PROJECT_CREATED = "research_project.created"
+    RESEARCH_PROJECT_TRANSITIONED = "research_project.transitioned"
+    RESEARCH_PROJECT_SCOPE_CHANGED = "research_project.scope_changed"
+    RESEARCH_OBJECTIVE_CREATED = "research_objective.created"
+    RESEARCH_QUESTION_CREATED = "research_question.created"
+    RESEARCH_QUESTION_TRANSITIONED = "research_question.transitioned"
+    RESEARCH_METHODOLOGY_CREATED = "research_methodology.created"
+    RESEARCH_METHODOLOGY_REVIEWED = "research_methodology.reviewed"
+    RESEARCH_MILESTONE_CREATED = "research_milestone.created"
+    RESEARCH_MILESTONE_TRANSITIONED = "research_milestone.transitioned"
+    RESEARCH_MILESTONE_DEPENDENCY_ADDED = "research_milestone.dependency_added"
+    RESEARCH_MILESTONE_TASK_LINKED = "research_milestone.task_linked"
+    RESEARCH_PROJECT_TASK_LINKED = "research_project.task_linked"
+    RESEARCH_QUESTION_TASK_LINKED = "research_question.task_linked"
+    PROJECT_DATASET_LINKED = "research_project.dataset_linked"
+    QUESTION_DATASET_LINKED = "research_question.dataset_linked"
+    DATASET_RECORD_CREATED = "dataset.record_created"
+    DATASET_VERSION_REGISTERED = "dataset.version_registered"
+    DATASET_INTEGRITY_CHECKED = "dataset.integrity_checked"
+    EXPERIMENT_CREATED = "experiment.created"
+    EXPERIMENT_TRANSITIONED = "experiment.transitioned"
+    EXPERIMENT_ARCHIVED = "experiment.archived"
+    EXPERIMENT_UPDATED = "experiment.updated"
+    EXPERIMENT_EVIDENCE_RECORDED = "experiment.evidence_recorded"
+
+
+class ResearchProjectStatus(StrEnum):
+    DRAFT = "draft"
+    PLANNING = "planning"
+    ACTIVE = "active"
+    ON_HOLD = "on_hold"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    ARCHIVED = "archived"
+
+
+class ResearchObjectiveStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    DEFERRED = "deferred"
+    CANCELLED = "cancelled"
+
+
+class ResearchQuestionStatus(StrEnum):
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    ANSWERED = "answered"
+    NEEDS_REVISION = "needs_revision"
+    DEFERRED = "deferred"
+    CLOSED = "closed"
+
+
+class ResearchQuestionPriority(StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class MethodologyReviewStatus(StrEnum):
+    DRAFT = "draft"
+    IN_REVIEW = "in_review"
+    APPROVED = "approved"
+    REVISION_REQUIRED = "revision_required"
+    SUPERSEDED = "superseded"
+
+
+class ResearchMilestoneStatus(StrEnum):
+    PLANNED = "planned"
+    IN_PROGRESS = "in_progress"
+    BLOCKED = "blocked"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class DatasetIntegrityStatus(StrEnum):
+    REGISTERED = "registered"
+    LOCALLY_PRESENT = "locally_present"
+    INTEGRITY_VERIFIED = "integrity_verified"
+    SOURCE_AUTHENTICATED = "source_authenticated"

@@ -311,6 +311,7 @@ class ExperimentSpecification(FoundationModel):
     objective: NonEmptyText
     code_commit: NonEmptyText
     dataset_reference: NonEmptyText
+    dataset_version_id: NonEmptyText | None = None
     dataset_version: NonEmptyText
     dataset_hash: NonEmptyText | None = None
     dependency_specification_reference: NonEmptyText

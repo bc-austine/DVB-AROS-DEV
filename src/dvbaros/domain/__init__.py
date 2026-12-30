@@ -8,6 +8,21 @@ from dvbaros.domain.enums import (
     GatedActionType,
     TaskStatus,
 )
+from dvbaros.domain.research_project import (
+    DatasetRecord,
+    DatasetVersion,
+    MilestoneDependency,
+    MilestoneTaskLink,
+    ProjectDatasetLink,
+    ProjectTaskLink,
+    QuestionDatasetLink,
+    QuestionTaskLink,
+    ResearchMilestone,
+    ResearchMethodologyVersion,
+    ResearchObjective,
+    ResearchProject,
+    ResearchQuestion,
+)
 from dvbaros.domain.models import (
     ApprovalDecisionRecord,
     ApprovalRequest,
@@ -17,6 +32,19 @@ from dvbaros.domain.models import (
 )
 
 __all__ = [
+    "DatasetRecord",
+    "DatasetVersion",
+    "MilestoneDependency",
+    "MilestoneTaskLink",
+    "ProjectDatasetLink",
+    "ProjectTaskLink",
+    "QuestionDatasetLink",
+    "QuestionTaskLink",
+    "ResearchMilestone",
+    "ResearchMethodologyVersion",
+    "ResearchObjective",
+    "ResearchProject",
+    "ResearchQuestion",
     "ApprovalDecision",
     "ApprovalDecisionRecord",
     "ApprovalRequest",
