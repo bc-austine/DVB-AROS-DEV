@@ -37,12 +37,16 @@ This DEV change carries forward three previously isolated local-MVP hardening co
 The changes preserve existing service boundaries, SQLite persistence and the deterministic local MVP. SQLite rowid is used only as a tie-breaker in the current adapter; it is not claimed to be portable to a future PostgreSQL adapter. No schema migration, new runtime dependency, network access, model-provider request or production configuration is introduced.
 
 ## Tests Executed
-The full GitHub Actions workflow is the authoritative validation environment. The PR workflow is expected to run source compilation, the tracked-secret/local-database guard, OpenCode workflow YAML validation, the complete pytest suite on Python 3.11/3.12/3.13, and this completion-report validator. Final-head evidence will be recorded after the workflow completes.
+The full GitHub Actions workflow is the authoritative validation environment. Initial code-head PR workflow 52683322112 passed the completion-report validator, source compilation, tracked-secret/local-database guard, OpenCode workflow YAML validation and the full pytest matrix. A branch-scoped integrated MVP demonstration job has now been added and is pending final-head validation.
 
 ## Test Results
-- Status at report creation: awaiting final-head GitHub Actions validation.
-- Do not treat earlier PR #17–#21 workflow runs as validation of this branch.
-- Final results and run links will be added to this report after CI completes.
+- Initial code-head PR workflow: [52683322112](https://github.com/bc-austine/DVB-AROS-DEV/actions/runs/52683322112).
+- Python 3.11: **341 passed, 1 warning**.
+- Python 3.12: **341 passed, 1 warning**.
+- Python 3.13: **341 passed, 1 warning**.
+- PR completion-report validator: passed.
+- Source compilation, tracked-secret/local-database guard and OpenCode workflow YAML validation: passed.
+- The final-head run including the newly added integrated demo is pending.
 
 ## Static Analysis and Quality Checks
 Configured CI checks include Python source compilation, tracked-secret/local-database guard, OpenCode workflow YAML validation and deterministic pytest suite. No separate linter or type checker is claimed.
@@ -51,7 +55,7 @@ Configured CI checks include Python source compilation, tracked-secret/local-dat
 No credentials, secrets, network calls, subprocess execution, new dependencies or external service integrations are introduced. The dispatch change strengthens the existing approval boundary by preventing unauthorised dependency side effects. No production credentials or resources are accessed.
 
 ## CI/CD Evidence
-Pending final-head GitHub Actions workflow. CI success is not merge approval.
+Initial code-head CI passed in run 52683322112. The workflow was then extended with a branch-scoped demo job; final-head CI is pending. CI success is not merge approval.
 
 ## Known Limitations
 - SQLite rowid ordering is specific to the current SQLite persistence adapter.
